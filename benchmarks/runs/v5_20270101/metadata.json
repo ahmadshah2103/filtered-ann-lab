@@ -1,14 +1,16 @@
 {
-  "git_sha": "f246dc394f4c64dc2c7d15f4b6786c2f936e46dc",
+  "git_sha": "efaf3d300f8e4f23b4385f518789a4a43eb59356",
   "version": "v5",
-  "timestamp_utc": "2027-01-01T13:18:31Z",
+  "timestamp_utc": "2027-01-01T13:49:20Z",
   "random_seed": 0,
   "ablation": {
     "n_vectors": 50000,
     "dim": 384,
     "n_queries": 50,
     "unfiltered_recall": 0.968,
-    "build_time_s": 85.21532308600001,
+    "build_time_s": 90.74597734000008,
+    "build_wall_s": 90.74597734000008,
+    "build_cpu_s": 90.733549987,
     "atlas_bytes": 908008,
     "sidecar_bytes": 2400000,
     "M": 16,
@@ -24,7 +26,9 @@
       "efConstruction": 128,
       "efSearch": 100,
       "unfiltered_recall": 0.9866666666666667,
-      "build_time_s": 70.22945975000005,
+      "build_time_s": 73.30095641799971,
+      "build_wall_s": 73.30095641799971,
+      "build_cpu_s": 73.285969411,
       "atlas_k": 514
     },
     {
@@ -35,7 +39,9 @@
       "efConstruction": 128,
       "efSearch": 100,
       "unfiltered_recall": 0.9533333333333334,
-      "build_time_s": 151.19743686900006,
+      "build_time_s": 158.04125633900003,
+      "build_wall_s": 158.04125633900003,
+      "build_cpu_s": 158.02244018700003,
       "atlas_k": 727
     },
     {
@@ -46,7 +52,9 @@
       "efConstruction": 128,
       "efSearch": 100,
       "unfiltered_recall": 0.8733333333333333,
-      "build_time_s": 330.527398058,
+      "build_time_s": 329.78862663200016,
+      "build_wall_s": 329.78862663200016,
+      "build_cpu_s": 329.74786024699995,
       "atlas_k": 1029
     }
   ],
@@ -67,6 +75,365 @@
   "python_version": "3.12.3",
   "numpy_version": "1.26.4",
   "pyroaring_version": "1.2.0",
-  "build_time_s": 637.1696177630001,
-  "total_wall_time_s": 943.634157628
+  "build_time_s": 651.876816729,
+  "build_wall_s": 651.876816729,
+  "build_cpu_s": 651.7898198319999,
+  "total_wall_time_s": 986.3276044019999,
+  "storage": {
+    "ablation": {
+      "components": {
+        "hnsw_graph": {
+          "raw_bytes": 34001750,
+          "compressed_bytes": 4237258
+        },
+        "fp32_vectors": {
+          "raw_bytes": 76800268,
+          "compressed_bytes": 71129485
+        },
+        "roaring_predicate_index": {
+          "raw_bytes": 2001264,
+          "compressed_bytes": 1367485
+        },
+        "quant_1bit_sidecar": {
+          "raw_bytes": 2400266,
+          "compressed_bytes": 2400978
+        },
+        "anchor_atlas": {
+          "raw_bytes": 900316,
+          "compressed_bytes": 848203
+        },
+        "ivf_lists": {
+          "raw_bytes": 0,
+          "compressed_bytes": 0
+        }
+      },
+      "by_method": {
+        "WaldSPRT": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+            "anchor_atlas"
+          ],
+          "raw_bytes": 116103864,
+          "compressed_bytes": 79983409,
+          "ratio_vs_plain_hnsw_raw": 1.0478497241810163,
+          "ratio_vs_plain_hnsw_compressed": 1.0612560104925857,
+          "ratio_vs_fp32_raw": 1.5117637870742846,
+          "ratio_vs_fp32_compressed": 1.1244761437538877
+        },
+        "NaiveWindow": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+            "anchor_atlas"
+          ],
+          "raw_bytes": 116103864,
+          "compressed_bytes": 79983409,
+          "ratio_vs_plain_hnsw_raw": 1.0478497241810163,
+          "ratio_vs_plain_hnsw_compressed": 1.0612560104925857,
+          "ratio_vs_fp32_raw": 1.5117637870742846,
+          "ratio_vs_fp32_compressed": 1.1244761437538877
+        },
+        "BudgetOnly": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+            "anchor_atlas"
+          ],
+          "raw_bytes": 116103864,
+          "compressed_bytes": 79983409,
+          "ratio_vs_plain_hnsw_raw": 1.0478497241810163,
+          "ratio_vs_plain_hnsw_compressed": 1.0612560104925857,
+          "ratio_vs_fp32_raw": 1.5117637870742846,
+          "ratio_vs_fp32_compressed": 1.1244761437538877
+        },
+        "UpfrontOnly": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 112803282,
+          "compressed_bytes": 76734228,
+          "ratio_vs_plain_hnsw_raw": 1.0180616205022548,
+          "ratio_vs_plain_hnsw_compressed": 1.0181444088674496,
+          "ratio_vs_fp32_raw": 1.4687876089182397,
+          "ratio_vs_fp32_compressed": 1.0787963388178616
+        }
+      },
+      "plain_hnsw_raw_bytes": 110802018,
+      "plain_hnsw_compressed_bytes": 75366743,
+      "fp32_raw_bytes": 76800268,
+      "fp32_compressed_bytes": 71129485
+    },
+    "scaling": {
+      "50000": {
+        "components": {
+          "hnsw_graph": {
+            "raw_bytes": 34001750,
+            "compressed_bytes": 4262576
+          },
+          "fp32_vectors": {
+            "raw_bytes": 76800268,
+            "compressed_bytes": 71129485
+          },
+          "roaring_predicate_index": {
+            "raw_bytes": 2001264,
+            "compressed_bytes": 1367485
+          },
+          "quant_1bit_sidecar": {
+            "raw_bytes": 2400266,
+            "compressed_bytes": 2400978
+          },
+          "anchor_atlas": {
+            "raw_bytes": 900316,
+            "compressed_bytes": 848203
+          },
+          "ivf_lists": {
+            "raw_bytes": 0,
+            "compressed_bytes": 0
+          }
+        },
+        "by_method": {
+          "ExactSIMD": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 78801532,
+            "compressed_bytes": 72496970,
+            "ratio_vs_plain_hnsw_raw": 0.7111922095137293,
+            "ratio_vs_plain_hnsw_compressed": 0.9615995243849349,
+            "ratio_vs_fp32_raw": 1.0260580340683185,
+            "ratio_vs_fp32_compressed": 1.019225290327914
+          },
+          "BitsetHNSW": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 112803282,
+            "compressed_bytes": 76759546,
+            "ratio_vs_plain_hnsw_raw": 1.0180616205022548,
+            "ratio_vs_plain_hnsw_compressed": 1.018138315651034,
+            "ratio_vs_fp32_raw": 1.4687876089182397,
+            "ratio_vs_fp32_compressed": 1.0791522812234617
+          },
+          "RACORN1": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 112803282,
+            "compressed_bytes": 76759546,
+            "ratio_vs_plain_hnsw_raw": 1.0180616205022548,
+            "ratio_vs_plain_hnsw_compressed": 1.018138315651034,
+            "ratio_vs_fp32_raw": 1.4687876089182397,
+            "ratio_vs_fp32_compressed": 1.0791522812234617
+          },
+          "AtlasAdaptiveHNSW+QuantCutover": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "quant_1bit_sidecar",
+              "anchor_atlas"
+            ],
+            "raw_bytes": 116103864,
+            "compressed_bytes": 80008727,
+            "ratio_vs_plain_hnsw_raw": 1.0478497241810163,
+            "ratio_vs_plain_hnsw_compressed": 1.061235439630706,
+            "ratio_vs_fp32_raw": 1.5117637870742846,
+            "ratio_vs_fp32_compressed": 1.1248320861594878
+          }
+        },
+        "plain_hnsw_raw_bytes": 110802018,
+        "plain_hnsw_compressed_bytes": 75392061,
+        "fp32_raw_bytes": 76800268,
+        "fp32_compressed_bytes": 71129485
+      },
+      "100000": {
+        "components": {
+          "hnsw_graph": {
+            "raw_bytes": 68001750,
+            "compressed_bytes": 9155148
+          },
+          "fp32_vectors": {
+            "raw_bytes": 153600268,
+            "compressed_bytes": 142258833
+          },
+          "roaring_predicate_index": {
+            "raw_bytes": 4078648,
+            "compressed_bytes": 2828006
+          },
+          "quant_1bit_sidecar": {
+            "raw_bytes": 4800266,
+            "compressed_bytes": 4801709
+          },
+          "anchor_atlas": {
+            "raw_bytes": 1337544,
+            "compressed_bytes": 1263973
+          },
+          "ivf_lists": {
+            "raw_bytes": 0,
+            "compressed_bytes": 0
+          }
+        },
+        "by_method": {
+          "ExactSIMD": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 157678916,
+            "compressed_bytes": 145086839,
+            "ratio_vs_plain_hnsw_raw": 0.7115409752270396,
+            "ratio_vs_plain_hnsw_compressed": 0.9582129605323566,
+            "ratio_vs_fp32_raw": 1.0265536515860767,
+            "ratio_vs_fp32_compressed": 1.0198792998674466
+          },
+          "BitsetHNSW": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 225680666,
+            "compressed_bytes": 154241987,
+            "ratio_vs_plain_hnsw_raw": 1.0184052836558555,
+            "ratio_vs_plain_hnsw_compressed": 1.0186773109149017,
+            "ratio_vs_fp32_raw": 1.4692726056962349,
+            "ratio_vs_fp32_compressed": 1.0842348678623
+          },
+          "RACORN1": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 225680666,
+            "compressed_bytes": 154241987,
+            "ratio_vs_plain_hnsw_raw": 1.0184052836558555,
+            "ratio_vs_plain_hnsw_compressed": 1.0186773109149017,
+            "ratio_vs_fp32_raw": 1.4692726056962349,
+            "ratio_vs_fp32_compressed": 1.0842348678623
+          },
+          "AtlasAdaptiveHNSW+QuantCutover": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "quant_1bit_sidecar",
+              "anchor_atlas"
+            ],
+            "raw_bytes": 231818476,
+            "compressed_bytes": 160307669,
+            "ratio_vs_plain_hnsw_raw": 1.0461027299850671,
+            "ratio_vs_plain_hnsw_compressed": 1.0587375613616552,
+            "ratio_vs_fp32_raw": 1.5092322364958373,
+            "ratio_vs_fp32_compressed": 1.1268732184805705
+          }
+        },
+        "plain_hnsw_raw_bytes": 221602018,
+        "plain_hnsw_compressed_bytes": 151413981,
+        "fp32_raw_bytes": 153600268,
+        "fp32_compressed_bytes": 142258833
+      },
+      "200000": {
+        "components": {
+          "hnsw_graph": {
+            "raw_bytes": 136001750,
+            "compressed_bytes": 19167787
+          },
+          "fp32_vectors": {
+            "raw_bytes": 307200268,
+            "compressed_bytes": 284519600
+          },
+          "roaring_predicate_index": {
+            "raw_bytes": 7983984,
+            "compressed_bytes": 5489116
+          },
+          "quant_1bit_sidecar": {
+            "raw_bytes": 9600266,
+            "compressed_bytes": 9603177
+          },
+          "anchor_atlas": {
+            "raw_bytes": 2025016,
+            "compressed_bytes": 1920398
+          },
+          "ivf_lists": {
+            "raw_bytes": 0,
+            "compressed_bytes": 0
+          }
+        },
+        "by_method": {
+          "ExactSIMD": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 315184252,
+            "compressed_bytes": 290008716,
+            "ratio_vs_plain_hnsw_raw": 0.7111525651943218,
+            "ratio_vs_plain_hnsw_compressed": 0.9549580536250588,
+            "ratio_vs_fp32_raw": 1.025989508576861,
+            "ratio_vs_fp32_compressed": 1.019292575977191
+          },
+          "BitsetHNSW": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 451186002,
+            "compressed_bytes": 309176503,
+            "ratio_vs_plain_hnsw_raw": 1.0180143223084333,
+            "ratio_vs_plain_hnsw_compressed": 1.0180748896232559,
+            "ratio_vs_fp32_raw": 1.4687031523032394,
+            "ratio_vs_fp32_compressed": 1.0866615270090356
+          },
+          "RACORN1": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 451186002,
+            "compressed_bytes": 309176503,
+            "ratio_vs_plain_hnsw_raw": 1.0180143223084333,
+            "ratio_vs_plain_hnsw_compressed": 1.0180748896232559,
+            "ratio_vs_fp32_raw": 1.4687031523032394,
+            "ratio_vs_fp32_compressed": 1.0866615270090356
+          },
+          "AtlasAdaptiveHNSW+QuantCutover": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "quant_1bit_sidecar",
+              "anchor_atlas"
+            ],
+            "raw_bytes": 462811284,
+            "compressed_bytes": 320700078,
+            "ratio_vs_plain_hnsw_raw": 1.044244532298136,
+            "ratio_vs_plain_hnsw_compressed": 1.056020406932475,
+            "ratio_vs_fp32_raw": 1.5065458341331917,
+            "ratio_vs_fp32_compressed": 1.1271633940157375
+          }
+        },
+        "plain_hnsw_raw_bytes": 443202018,
+        "plain_hnsw_compressed_bytes": 303687387,
+        "fp32_raw_bytes": 307200268,
+        "fp32_compressed_bytes": 284519600
+      }
+    }
+  }
 }

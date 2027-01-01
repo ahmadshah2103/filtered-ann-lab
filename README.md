@@ -55,10 +55,10 @@ Live v5 run: trigger ablation on **N=50,000**, **D=384**, **Q=50** `hard_intrins
 
 | Policy | Trap Recall@10 | Trap p50 ms | Trap detector fire | Trap TTD evals | Uncorr. FP cutover | Uncorr. detector fire |
 |---|---:|---:|---:|---:|---:|---:|
-| WaldSPRT | 0.976 | 4.793 | 10% | 73.7 | 56% | 0% |
-| NaiveWindow | 0.975 | 5.199 | 100% | 304.9 | 72% | 100% |
-| BudgetOnly | 0.976 | 5.009 | 0% | 5000.0 | 56% | 0% |
-| UpfrontOnly | 0.455 | 3.804 | 0% | — | 0% | 0% |
+| WaldSPRT | 0.976 | 5.280 | 10% | 73.7 | 56% | 0% |
+| NaiveWindow | 0.975 | 5.578 | 100% | 304.9 | 72% | 100% |
+| BudgetOnly | 0.976 | 5.128 | 0% | 5000.0 | 56% | 0% |
+| UpfrontOnly | 0.455 | 4.383 | 0% | — | 0% | 0% |
 
 Honest verdict: NaiveWindow does not match WaldSPRT, and WaldSPRT does not win the detection task. WaldSPRT fires on only **10%** of extreme-trap queries and otherwise falls through to the hard budget, matching BudgetOnly Recall@10 **0.976**. NaiveWindow detects every trap query and also fires on **100%** of uncorrelated false-alarm queries. Recall is restored by QuantCutover either way; UpfrontOnly drops to **0.455** on the trap.
 
@@ -66,11 +66,11 @@ Honest verdict: NaiveWindow does not match WaldSPRT, and WaldSPRT does not win t
 
 | N | Build s | Unfiltered Recall@10 | Atlas mean speedup vs ExactSIMD | Atlas mean speedup vs BitsetHNSW | Atlas RAM vs graph |
 |---:|---:|---:|---:|---:|---:|
-| 50,000 | 70.23 | 0.987 | 0.94× | 13.73× | 1.158 |
-| 100,000 | 151.20 | 0.953 | 1.20× | 6.37× | 1.151 |
-| 200,000 | 330.53 | 0.873 | 1.81× | 3.95× | 1.144 |
+| 50,000 | 73.30 | 0.987 | 0.95× | 15.28× | 1.158 |
+| 100,000 | 158.04 | 0.953 | 1.21× | 5.90× | 1.151 |
+| 200,000 | 329.79 | 0.873 | 1.86× | 4.06× | 1.144 |
 
-Atlas vs ExactSIMD speedup grows with N, driven by the 25% cells. `efConstruction=128` keeps the 200K build practical, but unfiltered HNSW Recall@10 falls to **0.873**.
+Atlas vs ExactSIMD speedup grows with N, driven by the 25% cells. `efConstruction=128` keeps the 200K build practical, but unfiltered HNSW Recall@10 falls to **0.873**. Per-query CPU ms (`time.process_time()`) and serialized on-disk raw/compressed footprints are in the Storage & CPU Footprint section of [`benchmarks/latest_report.md`](benchmarks/latest_report.md). At 50K, Atlas on-disk raw size is **116,103,864 bytes** (**1.048×** plain HNSW, **1.512×** FP32 vectors).
 
 ## Layout
 
