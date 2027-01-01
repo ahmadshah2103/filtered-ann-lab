@@ -148,6 +148,9 @@ def test_adaptive_router_uses_v11_map_and_small_match_exact():
     assert highd["config"]["rerank_k"] == 4000
     wide_k = route_method(768, 100, 20_000, 0.98, n_vectors=100_000)
     assert wide_k["method"] == "ExactSIMD"
+    big = route_method(768, 10, 47_000, 0.98, n_vectors=200_000)
+    assert big["method"] == "UpfrontQuantExactSIMD"
+    assert big["config"]["rerank_k"] == 8000
     entry = pareto_entry(768, 10, 0.98, n_vectors=100_000)
     assert entry["winner"] == "UpfrontQuantExactSIMD"
     assert exact_scan_cutoff(100_000, 1536) <= exact_scan_cutoff(100_000, 768)

@@ -327,7 +327,7 @@ def _apply_tier_configs(methods: dict[str, Any], dim: int, k: int, tier: float, 
         apply_method_config(
             name,
             method,
-            recall_safe_config(name, entry["methods"][name], tier),
+            recall_safe_config(name, entry["methods"][name], tier, n_vectors=n_vectors),
         )
     return entry
 

@@ -204,6 +204,7 @@ def route_method(
         dict(entry["methods"].get(method) or {"name": "exact"}),
         target_recall,
         n_match=n_match,
+        n_vectors=n_vectors,
     )
     return {
         "method": method,
@@ -224,6 +225,7 @@ def recall_safe_config(
     config: dict[str, Any],
     target_recall: float,
     n_match: int | None = None,
+    n_vectors: int = 100_000,
 ) -> dict[str, Any]:
     """Lift frozen v11 shortlists that fail on correlated real-world filters.
 
@@ -235,6 +237,8 @@ def recall_safe_config(
     target_recall = float(target_recall)
     if method_name == "UpfrontQuantExactSIMD":
         floor = 4000 if target_recall + 1e-12 >= 0.95 else 400
+        if int(n_vectors) >= 150_000:
+            floor = max(floor, 8000)
         out["rerank_k"] = int(max(int(out.get("rerank_k", floor)), floor))
         out["name"] = f"rerank_{out['rerank_k']}"
     elif method_name == "UpfrontSQ4FastScan":
