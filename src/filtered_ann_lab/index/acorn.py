@@ -24,12 +24,12 @@ class ACORN1:
     def search(
         self,
         query: np.ndarray,
-        authorized_mask: np.ndarray,
+        match_mask: np.ndarray,
         k: int = 10,
     ) -> tuple[np.ndarray, np.ndarray, SearchStats]:
         ids, dists, stats = self.index.search_filtered(
             query,
-            authorized_mask,
+            match_mask,
             ef=max(self.ef_search, k),
             mode=MODE_ACORN,
             k=k,

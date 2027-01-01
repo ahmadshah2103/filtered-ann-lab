@@ -21,17 +21,15 @@ def test_benchmark_runner_and_report(tmp_path: Path):
         seed=1,
         selectivities=(0.05, 0.25),
         regimes=("uncorrelated", "adversarial"),
-        n_narrow=4,
-        n_union=4,
+        predicate_types=("equality", "range"),
     )
-    assert results["revocation"]["leak_rate"] == 0.0
-    assert results["ram"]["epoch_bridges_ratio"] < 1.3
-    cell = results["cells"]["adversarial"]["0.05"]["ExactSIMD"]
+    assert results["ram"]["bridge_ratio"] < 1.3
+    cell = results["cells"]["equality"]["adversarial"]["0.05"]["ExactSIMD"]
     assert cell["recall"] == 1.0
     md = render_report(results)
     assert "Recall@10" in md
-    assert "Revocation Leak Rate" in md
-    assert "EpochBridgeHNSW" in md
+    assert "AdaptiveBridgeHNSW" in md
+    assert "equality" in md
     out = write_report(results, tmp_path / "report.md")
     assert out.exists()
     text = out.read_text(encoding="utf-8")
@@ -54,10 +52,8 @@ def test_cli_writes_report(tmp_path: Path):
             "16",
             "--ef-search",
             "24",
-            "--narrow-queries",
-            "3",
-            "--union-queries",
-            "3",
+            "--predicate-types",
+            "equality",
             "--output",
             str(out),
         ]

@@ -1,4 +1,4 @@
-"""ExactSIMD: vectorized pre-filter scan over authorized offsets (ground truth)."""
+"""ExactSIMD: vectorized pre-filter scan over predicate-matching offsets (ground truth)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from filtered_ann_lab.index.hnsw import SearchStats
 
 
 class ExactSIMD:
-    """Exact top-k over an authorized subset using a BLAS/NumPy GEMV."""
+    """Exact top-k over a predicate match set using a BLAS/NumPy GEMV."""
 
     name = "ExactSIMD"
 
@@ -18,10 +18,10 @@ class ExactSIMD:
     def search(
         self,
         query: np.ndarray,
-        authorized_ids: np.ndarray,
+        matching_ids: np.ndarray,
         k: int = 10,
     ) -> tuple[np.ndarray, np.ndarray, SearchStats]:
-        ids = np.asarray(authorized_ids, dtype=np.int32)
+        ids = np.asarray(matching_ids, dtype=np.int32)
         n_auth = int(ids.shape[0])
         if n_auth == 0:
             empty_i = np.empty(0, dtype=np.int32)

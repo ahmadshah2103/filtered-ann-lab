@@ -1,6 +1,6 @@
 """Numba-compiled HNSW graph kernel and shared L2 distance evaluations.
 
-Every graph baseline and EpochBridgeHNSW call into this module so hop counts
+Every graph baseline and AdaptiveBridgeHNSW call into this module so hop counts
 and distance-evaluation counters are comparable.
 """
 

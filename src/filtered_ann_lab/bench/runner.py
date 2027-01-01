@@ -1,25 +1,23 @@
-"""End-to-end filtered ANN benchmark runner."""
+"""End-to-end general predicate-filtered ANN benchmark runner."""
 
 from __future__ import annotations
 
 import time
 from typing import Any
 
-import numpy as np
-
-from filtered_ann_lab.bench.metrics import leak_rate, percentiles_ms, recall_at_k
+from filtered_ann_lab.bench.metrics import percentiles_ms, recall_at_k
 from filtered_ann_lab.index.acorn import ACORN1
+from filtered_ann_lab.index.adaptive_bridge import AdaptiveBridgeHNSW
 from filtered_ann_lab.index.bitset import BitsetHNSW
-from filtered_ann_lab.index.epoch_bridge import EpochBridgeHNSW, bitmap_to_ids
 from filtered_ann_lab.index.exact import ExactSIMD
 from filtered_ann_lab.index.hnsw import HNSWIndex
 from filtered_ann_lab.index.postfilter import PostFilterHNSW
 from filtered_ann_lab.workloads.filters import (
     CORRELATION_REGIMES,
     SELECTIVITIES,
-    generate_filter_workload,
+    generate_predicate_workload,
 )
-from filtered_ann_lab.workloads.hierarchy import generate_hierarchy_workload, union_ids
+from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES
 from filtered_ann_lab.workloads.vectors import generate_clustered_dataset
 
 METHODS = (
@@ -27,8 +25,8 @@ METHODS = (
     "PostFilterHNSW",
     "BitsetHNSW",
     "ACORN1",
-    "EpochBridgeHNSW",
-    "EpochBridgeHNSW+Bridges",
+    "AdaptiveBridgeHNSW",
+    "AdaptiveBridgeHNSW+Bridges",
 )
 
 
@@ -57,177 +55,93 @@ def _cell_from_runs(recalls, lats, dists, cutover=None) -> dict[str, Any]:
     return cell
 
 
-def _eval_method_on_filter_queries(method_name, method, exact, queries, k: int):
+def _eval_method_on_filter_queries(method_name, method, exact, workload, k: int):
+    queries = workload.queries
     recalls: list[float] = []
     lats: list[float] = []
     dists: list[float] = []
-    # Warmup
     if queries:
         q0 = queries[0]
         if method_name == "ExactSIMD":
-            method.search(q0.query, q0.authorized_ids, k=k)
-        elif method_name.startswith("EpochBridge"):
-            method.install_flat_bitmap(q0.authorized_ids)
-            method.search(q0.query, k=k, selectivity_hint=q0.selectivity)
+            method.search(q0.query, q0.matching_ids, k=k)
+        elif method_name.startswith("AdaptiveBridge"):
+            method.install_predicate_index(workload.index)
+            method.search(q0.query, k=k, predicate=q0.predicate, selectivity_hint=q0.selectivity)
         else:
-            method.search(q0.query, q0.authorized_mask, k=k)
+            method.search(q0.query, q0.matching_mask, k=k)
 
     cut_counts = {"exact_floor": 0, "sprt_cutover": 0, "graph_completed": 0}
     for fq in queries:
-        truth_ids, _, _ = exact.search(fq.query, fq.authorized_ids, k=k)
+        truth_ids, _, _ = exact.search(fq.query, fq.matching_ids, k=k)
         if method_name == "ExactSIMD":
-            (pred, _, stats), dt = _time_call(lambda fq=fq: method.search(fq.query, fq.authorized_ids, k=k))
-        elif method_name.startswith("EpochBridge"):
-            method.install_flat_bitmap(fq.authorized_ids)
+            (pred, _, stats), dt = _time_call(
+                lambda fq=fq: method.search(fq.query, fq.matching_ids, k=k)
+            )
+        elif method_name.startswith("AdaptiveBridge"):
+            method.install_predicate_index(workload.index)
 
             def _run(fq=fq, method=method):
-                return method.search(fq.query, k=k, selectivity_hint=fq.selectivity)
+                return method.search(
+                    fq.query, k=k, predicate=fq.predicate, selectivity_hint=fq.selectivity
+                )
 
             (pred, _, stats), dt = _time_call(_run)
             cut_counts[method.last_cutover] = cut_counts.get(method.last_cutover, 0) + 1
         else:
             (pred, _, stats), dt = _time_call(
-                lambda fq=fq: method.search(fq.query, fq.authorized_mask, k=k)
+                lambda fq=fq: method.search(fq.query, fq.matching_mask, k=k)
             )
         recalls.append(recall_at_k(pred, truth_ids, k=k))
         lats.append(dt)
         dists.append(float(stats.dist_evals))
     cutover = None
-    if method_name.startswith("EpochBridge"):
+    if method_name.startswith("AdaptiveBridge"):
         total = max(sum(cut_counts.values()), 1)
         cutover = {key: cut_counts[key] / total for key in cut_counts}
-        # Reset aggregator used by the object so later workloads start clean.
         method.cutover.exact_floor = 0
         method.cutover.sprt_cutover = 0
         method.cutover.graph_completed = 0
-    return _cell_from_runs(recalls, lats, dists, cutover=cutover)
-
-
-def _eval_hierarchy(method_name, method, exact, hierarchy, grant_queries, k: int):
-    recalls: list[float] = []
-    lats: list[float] = []
-    dists: list[float] = []
-    n = hierarchy.node_members[next(iter(hierarchy.node_members))].shape[0]
-    # n above is wrong if first node is a leaf of size 1. Use max id + 1 from members.
-    n = 0
-    for members in hierarchy.node_members.values():
-        if members.size:
-            n = max(n, int(members.max()) + 1)
-    for gq in grant_queries:
-        auth_ids = union_ids(hierarchy, gq.roots)
-        mask = np.zeros(n, dtype=np.uint8)
-        if auth_ids.size:
-            mask[auth_ids] = 1
-        truth_ids, _, _ = exact.search(gq.query, auth_ids, k=k)
-        if method_name == "ExactSIMD":
-            (pred, _, stats), dt = _time_call(
-                lambda gq=gq, auth_ids=auth_ids: method.search(gq.query, auth_ids, k=k)
-            )
-        elif method_name.startswith("EpochBridge"):
-            method.install_hierarchy(hierarchy.path_of, hierarchy.node_members)
-            method.grant(list(gq.roots))
-            sel = float(auth_ids.size) / float(max(n, 1))
-
-            def _run(gq=gq, method=method, sel=sel):
-                return method.search(gq.query, k=k, selectivity_hint=sel)
-
-            (pred, _, stats), dt = _time_call(_run)
-        else:
-            (pred, _, stats), dt = _time_call(
-                lambda gq=gq, mask=mask: method.search(gq.query, mask, k=k)
-            )
-        recalls.append(recall_at_k(pred, truth_ids, k=k))
-        lats.append(dt)
-        dists.append(float(stats.dist_evals))
-    return _cell_from_runs(recalls, lats, dists)
-
-
-def _revocation_leak_test(bridge: EpochBridgeHNSW, workload, k: int = 10) -> dict[str, Any]:
-    hierarchy = workload.hierarchy
-    bridge.install_hierarchy(hierarchy.path_of, hierarchy.node_members)
-    seq = workload.revoke_sequence
-    if not seq:
-        return {"n_queries": 0, "n_returned": 0, "leak_rate": 0.0}
-    bridge.grant(list(seq[0]))
-    returned: list[np.ndarray] = []
-    allowed: list[set[int]] = []
-    queries = workload.dataset.queries
-    n_q = 0
-    for step, roots in enumerate(seq):
-        # Interleave: apply the live grant set (revocation), then immediately query.
-        if step == 0:
-            bridge.grant(list(roots))
-        else:
-            prev = set(seq[step - 1])
-            now = set(roots)
-            dropped = tuple(prev - now)
-            added = tuple(now - prev)
-            if dropped:
-                bridge.revoke(list(dropped))
-            if added:
-                # Re-grant remaining union by publishing the current roots.
-                bridge.grant(list(roots))
-            elif not dropped:
-                bridge.grant(list(roots))
-        q = queries[step % queries.shape[0]]
-        ids, _, _ = bridge.search(q, k=k)
-        live = set(int(x) for x in bitmap_to_ids(bridge._auth_bitmap))
-        returned.append(ids)
-        allowed.append(live)
-        n_q += 1
-        # Immediate second query after the same epoch to catch stale caches.
-        ids2, _, _ = bridge.search(queries[(step + 1) % queries.shape[0]], k=k)
-        live2 = set(int(x) for x in bitmap_to_ids(bridge._auth_bitmap))
-        returned.append(ids2)
-        allowed.append(live2)
-        n_q += 1
-    n_returned = int(sum(int(a.size) for a in returned))
-    return {
-        "n_queries": n_q,
-        "n_returned": n_returned,
-        "leak_rate": leak_rate(returned, allowed),
-    }
+    cell = _cell_from_runs(recalls, lats, dists, cutover=cutover)
+    cell["mean_selectivity"] = _mean([fq.selectivity for fq in queries])
+    return cell
 
 
 def _takeaways(results: dict[str, Any]) -> list[str]:
     items = []
-    leak = results["revocation"]["leak_rate"]
-    items.append(
-        f"Revocation Leak Rate measured at {100.0 * leak:.2f}% "
-        f"across {results['revocation']['n_queries']} interleaved grant/query steps."
-    )
     ram = results["ram"]
     items.append(
-        f"Subtree-hub bridges + Roaring bitmaps use {ram['epoch_bridges_ratio']:.3f}× "
-        f"plain HNSW graph RAM (budget 1.3×)."
+        f"Predicate-agnostic overlay + predicate index use "
+        f"{ram['bridge_ratio']:.3f}× plain HNSW graph RAM (budget 1.3×)."
     )
-    # Compare unhappy middle 0.5%–10% mean recall for adversarial regime.
     mid = [0.005, 0.01, 0.05, 0.10]
-    def avg_recall(method, regime):
+
+    def avg_recall(method: str, regime: str, ptype: str) -> float:
         vals = []
+        block = results["cells"].get(ptype, {}).get(regime, {})
         for sel in mid:
             key = str(sel)
-            if key in results["cells"][regime]:
-                vals.append(results["cells"][regime][key][method]["recall"])
+            if key in block:
+                vals.append(block[key][method]["recall"])
         return _mean(vals)
 
-    if "adversarial" in results["cells"]:
-        eb = avg_recall("EpochBridgeHNSW", "adversarial")
-        ac = avg_recall("ACORN1", "adversarial")
-        pf = avg_recall("PostFilterHNSW", "adversarial")
+    if "equality" in results["cells"] and "adversarial" in results["cells"]["equality"]:
+        ab = avg_recall("AdaptiveBridgeHNSW", "adversarial", "equality")
+        ac = avg_recall("ACORN1", "adversarial", "equality")
+        pf = avg_recall("PostFilterHNSW", "adversarial", "equality")
         items.append(
-            f"Adversarial 0.5%–10% mean Recall@10: EpochBridgeHNSW={eb:.3f}, "
+            f"Equality adversarial 0.5%–10% mean Recall@10: AdaptiveBridgeHNSW={ab:.3f}, "
             f"ACORN1={ac:.3f}, PostFilterHNSW={pf:.3f}."
         )
-        ebb = avg_recall("EpochBridgeHNSW+Bridges", "adversarial")
-        ex = avg_recall("ExactSIMD", "adversarial")
+        abb = avg_recall("AdaptiveBridgeHNSW+Bridges", "adversarial", "equality")
+        ex = avg_recall("ExactSIMD", "adversarial", "equality")
         items.append(
-            f"Bridges ablation on the same adversarial band: "
-            f"EpochBridgeHNSW+Bridges={ebb:.3f} vs ExactSIMD={ex:.3f}."
+            f"Overlay ablation on the same adversarial equality band: "
+            f"AdaptiveBridgeHNSW+Bridges={abb:.3f} vs ExactSIMD={ex:.3f}."
         )
     items.append(
-        "ExactSIMD is the recall ceiling (1.000) and the latency baseline for tiny authorized sets; "
-        "EpochBridge uses that floor whenever |A| is below the calibrated threshold."
+        "ExactSIMD is the recall ceiling (1.000). AdaptiveBridgeHNSW evaluates the "
+        "runtime predicate into a Roaring match set and uses the exact SIMD floor "
+        "whenever |A| is below the calibrated threshold."
     )
     return items
 
@@ -243,38 +157,31 @@ def run_benchmark(
     seed: int = 0,
     selectivities: tuple[float, ...] = SELECTIVITIES,
     regimes: tuple[str, ...] = CORRELATION_REGIMES,
+    predicate_types: tuple[str, ...] = PREDICATE_TYPES,
     exact_scan_threshold: int | None = None,
-    n_narrow: int = 20,
-    n_union: int = 20,
 ) -> dict[str, Any]:
     dataset = generate_clustered_dataset(
         n_vectors=n_vectors, dim=dim, n_queries=n_queries, seed=seed
     )
-    index = HNSWIndex(
-        dataset.vectors, m=m, ef_construction=ef_construction, seed=seed
-    )
+    index = HNSWIndex(dataset.vectors, m=m, ef_construction=ef_construction, seed=seed)
     t_build0 = time.perf_counter()
     index.build()
     build_s = time.perf_counter() - t_build0
 
     if exact_scan_threshold is None:
-        # Break-even: exact scan of a few thousand 128-d vectors is cheaper than a
-        # filtered beam on this CPU kernel; keep the floor inside the unhappy middle.
-        # Break-even on this kernel: exact scan stays cheaper through a few
-        # thousand authorized 128-d vectors; above that the graph path + SPRT runs.
         exact_scan_threshold = int(min(2500, max(512, n_vectors // 20)))
 
     exact = ExactSIMD(dataset.vectors)
     post = PostFilterHNSW(index, ef_search=ef_search, overfetch=8)
     bitset = BitsetHNSW(index, ef_search=ef_search)
     acorn = ACORN1(index, ef_search=ef_search, twohop_cap=m)
-    epoch = EpochBridgeHNSW(
+    adaptive = AdaptiveBridgeHNSW(
         index,
         use_bridges=False,
         ef_search=ef_search,
         exact_scan_threshold=exact_scan_threshold,
     )
-    epoch_b = EpochBridgeHNSW(
+    adaptive_b = AdaptiveBridgeHNSW(
         index,
         use_bridges=True,
         ef_search=ef_search,
@@ -285,45 +192,50 @@ def run_benchmark(
         "PostFilterHNSW": post,
         "BitsetHNSW": bitset,
         "ACORN1": acorn,
-        "EpochBridgeHNSW": epoch,
-        "EpochBridgeHNSW+Bridges": epoch_b,
+        "AdaptiveBridgeHNSW": adaptive,
+        "AdaptiveBridgeHNSW+Bridges": adaptive_b,
     }
 
     cells: dict[str, Any] = {}
-    for regime in regimes:
-        cells[regime] = {}
-        for sel in selectivities:
-            wl = generate_filter_workload(dataset, regime, sel, seed=seed)
-            cells[regime][str(sel)] = {}
-            for name in METHODS:
-                cells[regime][str(sel)][name] = _eval_method_on_filter_queries(
-                    name, method_objs[name], exact, wl.queries, k
+    last_workload = None
+    attr_cache: dict[str, tuple] = {}
+    for ptype in predicate_types:
+        cells[ptype] = {}
+        for regime in regimes:
+            cells[ptype][regime] = {}
+            if regime not in attr_cache:
+                base = generate_predicate_workload(
+                    dataset, regime, selectivities[0], predicate_type=ptype, seed=seed
                 )
+                attr_cache[regime] = (base.attrs, base.index)
+            attrs, pindex = attr_cache[regime]
+            for sel in selectivities:
+                wl = generate_predicate_workload(
+                    dataset,
+                    regime,
+                    sel,
+                    predicate_type=ptype,
+                    seed=seed,
+                    attrs=attrs,
+                    pindex=pindex,
+                )
+                last_workload = wl
+                cells[ptype][regime][str(sel)] = {}
+                for name in METHODS:
+                    cells[ptype][regime][str(sel)][name] = _eval_method_on_filter_queries(
+                        name, method_objs[name], exact, wl, k
+                    )
 
-    hier = generate_hierarchy_workload(
-        dataset, n_narrow=n_narrow, n_union=n_union, seed=seed + 1
-    )
-    # Install hierarchy once so RAM includes bitmaps + optional bridges.
-    epoch.install_hierarchy(hier.hierarchy.path_of, hier.hierarchy.node_members)
-    epoch_b.install_hierarchy(hier.hierarchy.path_of, hier.hierarchy.node_members)
-
-    hierarchy_results = {"narrow": {}, "union": {}}
-    for name in METHODS:
-        hierarchy_results["narrow"][name] = _eval_hierarchy(
-            name, method_objs[name], exact, hier.hierarchy, hier.narrow_queries, k
-        )
-        hierarchy_results["union"][name] = _eval_hierarchy(
-            name, method_objs[name], exact, hier.hierarchy, hier.union_queries, k
-        )
-
-    revocation = _revocation_leak_test(epoch, hier, k=k)
+    if last_workload is not None:
+        adaptive.install_predicate_index(last_workload.index)
+        adaptive_b.install_predicate_index(last_workload.index)
 
     ram = {
         "plain_hnsw_bytes": index.graph_nbytes(),
-        "epoch_bytes": epoch.index_nbytes(),
-        "epoch_bridges_bytes": epoch_b.index_nbytes(),
-        "epoch_ratio": epoch.ram_overhead_ratio(),
-        "epoch_bridges_ratio": epoch_b.ram_overhead_ratio(),
+        "adaptive_bytes": adaptive.index_nbytes(),
+        "bridge_bytes": adaptive_b.index_nbytes(),
+        "adaptive_ratio": adaptive.ram_overhead_ratio(),
+        "bridge_ratio": adaptive_b.ram_overhead_ratio(),
     }
 
     results: dict[str, Any] = {
@@ -342,9 +254,8 @@ def run_benchmark(
         "methods": list(METHODS),
         "regimes": list(regimes),
         "selectivities": list(selectivities),
+        "predicate_types": list(predicate_types),
         "cells": cells,
-        "hierarchy": hierarchy_results,
-        "revocation": revocation,
         "ram": ram,
     }
     results["takeaways"] = _takeaways(results)

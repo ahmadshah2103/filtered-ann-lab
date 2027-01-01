@@ -9,12 +9,16 @@ from pathlib import Path
 
 from filtered_ann_lab.bench.report import write_report
 from filtered_ann_lab.bench.runner import run_benchmark
+from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="filtered-ann-bench",
-        description="Benchmark EpochBridgeHNSW against ExactSIMD / PostFilter / Bitset / ACORN-1.",
+        description=(
+            "Benchmark AdaptiveBridgeHNSW against ExactSIMD / PostFilter / Bitset / ACORN-1 "
+            "on general equality, range, and compound predicates."
+        ),
     )
     p.add_argument("--n-vectors", type=int, default=50_000)
     p.add_argument("--dim", type=int, default=128)
@@ -27,8 +31,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--exact-scan-threshold", type=int, default=None)
     p.add_argument("--output", type=str, default="benchmarks/latest_report.md")
     p.add_argument("--json-output", type=str, default=None)
-    p.add_argument("--narrow-queries", type=int, default=20)
-    p.add_argument("--union-queries", type=int, default=20)
+    p.add_argument(
+        "--predicate-types",
+        type=str,
+        default=",".join(PREDICATE_TYPES),
+        help="Comma-separated subset of equality,range,compound",
+    )
     return p
 
 
@@ -37,6 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.n_vectors > 1_000_000:
         print("n-vectors is capped at 1,000,000", file=sys.stderr)
         return 2
+    ptypes = tuple(t.strip() for t in args.predicate_types.split(",") if t.strip())
     results = run_benchmark(
         n_vectors=args.n_vectors,
         dim=args.dim,
@@ -47,16 +56,14 @@ def main(argv: list[str] | None = None) -> int:
         ef_search=args.ef_search,
         seed=args.seed,
         exact_scan_threshold=args.exact_scan_threshold,
-        n_narrow=args.narrow_queries,
-        n_union=args.union_queries,
+        predicate_types=ptypes,
     )
     out = write_report(results, args.output)
     print(f"Wrote {out}")
     print(
         f"N={args.n_vectors} D={args.dim} Q={args.queries}  "
         f"build={results['meta']['build_seconds']:.2f}s  "
-        f"leak={results['revocation']['leak_rate']:.4%}  "
-        f"RAM+bridges={results['ram']['epoch_bridges_ratio']:.3f}x"
+        f"RAM+bridges={results['ram']['bridge_ratio']:.3f}x"
     )
     if args.json_output:
         Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")

@@ -1,4 +1,4 @@
-"""Baselines and EpochBridgeHNSW share the graph and return authorized IDs."""
+"""Baselines and AdaptiveBridgeHNSW share the graph and return matching IDs."""
 
 from __future__ import annotations
 
@@ -6,14 +6,14 @@ import numpy as np
 
 from filtered_ann_lab.bench.metrics import recall_at_k
 from filtered_ann_lab.index.acorn import ACORN1
+from filtered_ann_lab.index.adaptive_bridge import AdaptiveBridgeHNSW
 from filtered_ann_lab.index.bitset import BitsetHNSW
-from filtered_ann_lab.index.epoch_bridge import EpochBridgeHNSW
 from filtered_ann_lab.index.exact import ExactSIMD
 from filtered_ann_lab.index.postfilter import PostFilterHNSW
-from filtered_ann_lab.workloads.filters import generate_filter_workload
+from filtered_ann_lab.workloads.filters import generate_predicate_workload
 
 
-def _assert_authorized(ids, mask):
+def _assert_matching(ids, mask):
     for i in ids:
         assert mask[int(i)] == 1
 
@@ -31,49 +31,61 @@ def test_unfiltered_hnsw_recall(small_dataset, small_index):
     assert float(np.mean(recalls)) >= 0.80
 
 
-def test_all_methods_return_authorized_ids(small_dataset, small_index):
-    wl = generate_filter_workload(small_dataset, "positive", 0.20, seed=9)
+def test_all_methods_return_matching_ids(small_dataset, small_index):
+    wl = generate_predicate_workload(
+        small_dataset, "positive", 0.20, predicate_type="equality", seed=9
+    )
     fq = wl.queries[0]
     exact = ExactSIMD(small_dataset.vectors)
     post = PostFilterHNSW(small_index, ef_search=48, overfetch=8)
     bitset = BitsetHNSW(small_index, ef_search=48)
     acorn = ACORN1(small_index, ef_search=48, twohop_cap=8)
-    epoch = EpochBridgeHNSW(small_index, use_bridges=False, ef_search=48, exact_scan_threshold=32)
-    epoch_b = EpochBridgeHNSW(small_index, use_bridges=True, ef_search=48, exact_scan_threshold=32)
+    adaptive = AdaptiveBridgeHNSW(
+        small_index, use_bridges=False, ef_search=48, exact_scan_threshold=32
+    )
+    adaptive_b = AdaptiveBridgeHNSW(
+        small_index, use_bridges=True, ef_search=48, exact_scan_threshold=32
+    )
 
-    truth, _, _ = exact.search(fq.query, fq.authorized_ids, k=10)
-    assert truth.size == 10
+    truth, _, _ = exact.search(fq.query, fq.matching_ids, k=10)
+    assert truth.size == min(10, fq.matching_ids.size)
 
-    for method, pred in (
-        ("ExactSIMD", exact.search(fq.query, fq.authorized_ids, k=10)[0]),
-        ("PostFilter", post.search(fq.query, fq.authorized_mask, k=10)[0]),
-        ("Bitset", bitset.search(fq.query, fq.authorized_mask, k=10)[0]),
-        ("ACORN1", acorn.search(fq.query, fq.authorized_mask, k=10)[0]),
+    for pred in (
+        exact.search(fq.query, fq.matching_ids, k=10)[0],
+        post.search(fq.query, fq.matching_mask, k=10)[0],
+        bitset.search(fq.query, fq.matching_mask, k=10)[0],
+        acorn.search(fq.query, fq.matching_mask, k=10)[0],
     ):
-        _assert_authorized(pred, fq.authorized_mask)
+        _assert_matching(pred, fq.matching_mask)
         assert pred.size <= 10
 
-    epoch.install_flat_bitmap(fq.authorized_ids)
-    pred, _, _ = epoch.search(fq.query, k=10, selectivity_hint=fq.selectivity)
-    _assert_authorized(pred, fq.authorized_mask)
+    adaptive.install_predicate_index(wl.index)
+    pred, _, _ = adaptive.search(
+        fq.query, k=10, predicate=fq.predicate, selectivity_hint=fq.selectivity
+    )
+    _assert_matching(pred, fq.matching_mask)
 
-    epoch_b.install_flat_bitmap(fq.authorized_ids)
-    pred_b, _, _ = epoch_b.search(fq.query, k=10, selectivity_hint=fq.selectivity)
-    _assert_authorized(pred_b, fq.authorized_mask)
+    adaptive_b.install_predicate_index(wl.index)
+    pred_b, _, _ = adaptive_b.search(
+        fq.query, k=10, predicate=fq.predicate, selectivity_hint=fq.selectivity
+    )
+    _assert_matching(pred_b, fq.matching_mask)
 
 
 def test_exact_floor_gives_perfect_recall(small_dataset, small_index):
-    wl = generate_filter_workload(small_dataset, "adversarial", 0.05, seed=11)
-    fq = wl.queries[0]
+    wl = generate_predicate_workload(
+        small_dataset, "adversarial", 0.05, predicate_type="range", seed=11
+    )
+    fq = next(q for q in wl.queries if q.matching_ids.size >= 10)
     exact = ExactSIMD(small_dataset.vectors)
-    epoch = EpochBridgeHNSW(
+    adaptive = AdaptiveBridgeHNSW(
         small_index, use_bridges=False, ef_search=32, exact_scan_threshold=10_000
     )
-    epoch.install_flat_bitmap(fq.authorized_ids)
-    pred, _, _ = epoch.search(fq.query, k=10)
-    truth, _, _ = exact.search(fq.query, fq.authorized_ids, k=10)
+    adaptive.install_predicate_index(wl.index)
+    pred, _, _ = adaptive.search(fq.query, k=10, predicate=fq.predicate)
+    truth, _, _ = exact.search(fq.query, fq.matching_ids, k=10)
     assert recall_at_k(pred, truth, k=10) == 1.0
-    assert epoch.last_cutover == "exact_floor"
+    assert adaptive.last_cutover == "exact_floor"
 
 
 def test_graph_visibility(small_index):

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "filtered-ann-lab"
 version = "0.1.0"
-description = "Reproducible Filtered ANN benchmark lab: EpochBridgeHNSW vs ExactSIMD, PostFilter, Bitset, and ACORN-1 on a shared HNSW graph."
+description = "Reproducible general predicate-filtered ANN lab: AdaptiveBridgeHNSW vs ExactSIMD, PostFilter, Bitset, and ACORN-1 on a shared HNSW graph."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
