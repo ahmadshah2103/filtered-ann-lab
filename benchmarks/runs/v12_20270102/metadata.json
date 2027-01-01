@@ -1,0 +1,411 @@
+{
+  "git_sha": "b256bbc049591a30f86a7ddbf9a2221939ce5234",
+  "version": "v12",
+  "timestamp_utc": "2027-01-01T23:46:05Z",
+  "random_seed": 0,
+  "n_vectors": 100000,
+  "dims": [
+    768,
+    1536
+  ],
+  "scenarios": [
+    "multi_tenant_acl",
+    "ecommerce_compound",
+    "time_window_drift",
+    "multilabel_and_not",
+    "geo_compliance"
+  ],
+  "n_queries": 12,
+  "k": 10,
+  "hnsw_params": {
+    "M": 16,
+    "efConstruction": 128,
+    "efSearch": 100
+  },
+  "cpu_model": "Intel(R) Xeon(R) Processor",
+  "cpu_simd": {
+    "avx2": true,
+    "avx512f": true,
+    "avx512": true,
+    "fma": true,
+    "popcnt": true
+  },
+  "ram_total_bytes": 16780632064,
+  "python_version": "3.12.3",
+  "numpy_version": "2.5.5",
+  "pyroaring_version": "1.2.0",
+  "compiled": true,
+  "c99_compile_flags": "-O3 -march=native -shared -fPIC -std=c99",
+  "isa": {
+    "isa_flags": 31,
+    "isa_flag_names": [
+      "AVX2",
+      "AVX512",
+      "FMA",
+      "POPCNT",
+      "FASTSCAN_AVX2"
+    ],
+    "fastscan_uses_avx2": true,
+    "c99_compile_flags": "-O3 -march=native -shared -fPIC -std=c99"
+  },
+  "fastscan_uses_avx2": true,
+  "isa_flag_names": [
+    "AVX2",
+    "AVX512",
+    "FMA",
+    "POPCNT",
+    "FASTSCAN_AVX2"
+  ],
+  "total_wall_time_s": 4352.473679164999,
+  "recall_tiers": [
+    0.95,
+    0.98
+  ],
+  "methods": [
+    "ExactSIMD",
+    "UpfrontQuantExactSIMD",
+    "UpfrontSQ4FastScan",
+    "MaskSwitchedIVF",
+    "BudgetQuantHNSW",
+    "AdaptiveFilteredRouter"
+  ],
+  "run_200k_768": true,
+  "scales": [
+    {
+      "scale": "n100000_d768",
+      "n_vectors": 100000,
+      "dim": 768,
+      "n_queries": 12,
+      "hnsw_build_wall_s": 656.3455692660004,
+      "ivf_build_wall_s": 23.96788750200085
+    },
+    {
+      "scale": "n100000_d1536",
+      "n_vectors": 100000,
+      "dim": 1536,
+      "n_queries": 12,
+      "hnsw_build_wall_s": 1381.7816562149992,
+      "ivf_build_wall_s": 56.07576577499913
+    },
+    {
+      "scale": "n200000_d768",
+      "n_vectors": 200000,
+      "dim": 768,
+      "n_queries": 8,
+      "hnsw_build_wall_s": 1642.4630919799993,
+      "ivf_build_wall_s": 59.83662140599972
+    }
+  ],
+  "scenario_configs": {
+    "n100000_d768/multi_tenant_acl": {
+      "config": {
+        "n_tenants": 256,
+        "n_acl_groups": 12,
+        "whale_tenant": 0,
+        "medium_tenant": 58,
+        "tiny_tenant": 2,
+        "whale_size": 25000,
+        "medium_size": 1965,
+        "tiny_size": 100,
+        "deleted_rate": 0.05,
+        "filter": "tenant_id = T AND acl_group IN (...) AND deleted = false"
+      },
+      "variants": [
+        "tiny_0.1pct",
+        "medium_2pct",
+        "whale_25pct"
+      ],
+      "seed": 0,
+      "build_wall_s": 142.3678281360003,
+      "ivf_build_wall_s": 4.2585810499995205,
+      "unfiltered_recall": 0.8666666666666667
+    },
+    "n100000_d768/ecommerce_compound": {
+      "config": {
+        "n_categories": 20,
+        "n_subclusters": 4,
+        "in_stock_rate": 0.82,
+        "filter": "category = X AND price BETWEEN [low, high] AND in_stock = true AND rating >= 4.0"
+      },
+      "variants": [
+        "tight_range",
+        "mid_range",
+        "wide_range"
+      ],
+      "seed": 0,
+      "build_wall_s": 101.107447804,
+      "ivf_build_wall_s": 4.584661751000567,
+      "unfiltered_recall": 0.9916666666666667
+    },
+    "n100000_d768/time_window_drift": {
+      "config": {
+        "horizon_days": 300.0,
+        "now_day": 300.0,
+        "n_sources": 10,
+        "windows": {
+          "7d": 7.0,
+          "30d": 30.0,
+          "90d": 90.0
+        },
+        "target_selectivity": {
+          "7d": 0.02,
+          "30d": 0.1,
+          "90d": 0.3
+        },
+        "filter": "timestamp >= now - window AND source IN (...)",
+        "temporal_drift": true
+      },
+      "variants": [
+        "7d",
+        "30d",
+        "90d"
+      ],
+      "seed": 0,
+      "build_wall_s": 118.01269674800005,
+      "ivf_build_wall_s": 4.579087802000686,
+      "unfiltered_recall": 0.9083333333333333
+    },
+    "n100000_d768/multilabel_and_not": {
+      "config": {
+        "n_tags": 32,
+        "deprecated_rate": 0.08,
+        "filter_and": "tag_a IN tags AND tag_b IN tags AND NOT deprecated",
+        "filter_or": "tag IN (...) AND NOT deprecated"
+      },
+      "variants": [
+        "and_sparse_rare",
+        "and_sparse_mid",
+        "or_broad_15",
+        "or_broad_40"
+      ],
+      "seed": 0,
+      "build_wall_s": 124.97134152299986,
+      "ivf_build_wall_s": 5.298707765000472,
+      "unfiltered_recall": 0.9583333333333334
+    },
+    "n100000_d768/geo_compliance": {
+      "config": {
+        "n_regions": 8,
+        "n_doc_types": 6,
+        "pii_cleared_rate": 0.72,
+        "filter": "region IN (...) AND pii_cleared = true AND doc_type = X"
+      },
+      "variants": [
+        "single_region",
+        "neighbor_regions",
+        "bloc_regions"
+      ],
+      "seed": 0,
+      "build_wall_s": 169.88625505500022,
+      "ivf_build_wall_s": 5.2468491339996035,
+      "unfiltered_recall": 0.6083333333333333
+    },
+    "n100000_d1536/multi_tenant_acl": {
+      "config": {
+        "n_tenants": 256,
+        "n_acl_groups": 12,
+        "whale_tenant": 0,
+        "medium_tenant": 58,
+        "tiny_tenant": 2,
+        "whale_size": 25000,
+        "medium_size": 1965,
+        "tiny_size": 100,
+        "deleted_rate": 0.05,
+        "filter": "tenant_id = T AND acl_group IN (...) AND deleted = false"
+      },
+      "variants": [
+        "tiny_0.1pct",
+        "medium_2pct",
+        "whale_25pct"
+      ],
+      "seed": 0,
+      "build_wall_s": 320.0344336419994,
+      "ivf_build_wall_s": 10.09979933500017,
+      "unfiltered_recall": 0.7166666666666667
+    },
+    "n100000_d1536/ecommerce_compound": {
+      "config": {
+        "n_categories": 20,
+        "n_subclusters": 4,
+        "in_stock_rate": 0.82,
+        "filter": "category = X AND price BETWEEN [low, high] AND in_stock = true AND rating >= 4.0"
+      },
+      "variants": [
+        "tight_range",
+        "mid_range",
+        "wide_range"
+      ],
+      "seed": 0,
+      "build_wall_s": 214.8758702389996,
+      "ivf_build_wall_s": 11.42131934399913,
+      "unfiltered_recall": 0.975
+    },
+    "n100000_d1536/time_window_drift": {
+      "config": {
+        "horizon_days": 300.0,
+        "now_day": 300.0,
+        "n_sources": 10,
+        "windows": {
+          "7d": 7.0,
+          "30d": 30.0,
+          "90d": 90.0
+        },
+        "target_selectivity": {
+          "7d": 0.02,
+          "30d": 0.1,
+          "90d": 0.3
+        },
+        "filter": "timestamp >= now - window AND source IN (...)",
+        "temporal_drift": true
+      },
+      "variants": [
+        "7d",
+        "30d",
+        "90d"
+      ],
+      "seed": 0,
+      "build_wall_s": 250.7680958559995,
+      "ivf_build_wall_s": 11.510399435000181,
+      "unfiltered_recall": 0.975
+    },
+    "n100000_d1536/multilabel_and_not": {
+      "config": {
+        "n_tags": 32,
+        "deprecated_rate": 0.08,
+        "filter_and": "tag_a IN tags AND tag_b IN tags AND NOT deprecated",
+        "filter_or": "tag IN (...) AND NOT deprecated"
+      },
+      "variants": [
+        "and_sparse_rare",
+        "and_sparse_mid",
+        "or_broad_15",
+        "or_broad_40"
+      ],
+      "seed": 0,
+      "build_wall_s": 257.5962100710003,
+      "ivf_build_wall_s": 11.249010427999565,
+      "unfiltered_recall": 0.9833333333333334
+    },
+    "n100000_d1536/geo_compliance": {
+      "config": {
+        "n_regions": 8,
+        "n_doc_types": 6,
+        "pii_cleared_rate": 0.72,
+        "filter": "region IN (...) AND pii_cleared = true AND doc_type = X"
+      },
+      "variants": [
+        "single_region",
+        "neighbor_regions",
+        "bloc_regions"
+      ],
+      "seed": 0,
+      "build_wall_s": 338.5070464070004,
+      "ivf_build_wall_s": 11.79523723300008,
+      "unfiltered_recall": 0.625
+    },
+    "n200000_d768/multi_tenant_acl": {
+      "config": {
+        "n_tenants": 256,
+        "n_acl_groups": 12,
+        "whale_tenant": 0,
+        "medium_tenant": 58,
+        "tiny_tenant": 2,
+        "whale_size": 50000,
+        "medium_size": 3937,
+        "tiny_size": 200,
+        "deleted_rate": 0.05,
+        "filter": "tenant_id = T AND acl_group IN (...) AND deleted = false"
+      },
+      "variants": [
+        "tiny_0.1pct",
+        "medium_2pct",
+        "whale_25pct"
+      ],
+      "seed": 0,
+      "build_wall_s": 339.0955578869998,
+      "ivf_build_wall_s": 13.507750513000246,
+      "unfiltered_recall": 0.7125
+    },
+    "n200000_d768/ecommerce_compound": {
+      "config": {
+        "n_categories": 20,
+        "n_subclusters": 4,
+        "in_stock_rate": 0.82,
+        "filter": "category = X AND price BETWEEN [low, high] AND in_stock = true AND rating >= 4.0"
+      },
+      "variants": [
+        "tight_range",
+        "mid_range",
+        "wide_range"
+      ],
+      "seed": 0,
+      "build_wall_s": 276.5066671550003,
+      "ivf_build_wall_s": 12.07433269000012,
+      "unfiltered_recall": 0.925
+    },
+    "n200000_d768/time_window_drift": {
+      "config": {
+        "horizon_days": 300.0,
+        "now_day": 300.0,
+        "n_sources": 10,
+        "windows": {
+          "7d": 7.0,
+          "30d": 30.0,
+          "90d": 90.0
+        },
+        "target_selectivity": {
+          "7d": 0.02,
+          "30d": 0.1,
+          "90d": 0.3
+        },
+        "filter": "timestamp >= now - window AND source IN (...)",
+        "temporal_drift": true
+      },
+      "variants": [
+        "7d",
+        "30d",
+        "90d"
+      ],
+      "seed": 0,
+      "build_wall_s": 304.18894568199994,
+      "ivf_build_wall_s": 11.919602627999666,
+      "unfiltered_recall": 0.9
+    },
+    "n200000_d768/multilabel_and_not": {
+      "config": {
+        "n_tags": 32,
+        "deprecated_rate": 0.08,
+        "filter_and": "tag_a IN tags AND tag_b IN tags AND NOT deprecated",
+        "filter_or": "tag IN (...) AND NOT deprecated"
+      },
+      "variants": [
+        "and_sparse_rare",
+        "and_sparse_mid",
+        "or_broad_15",
+        "or_broad_40"
+      ],
+      "seed": 0,
+      "build_wall_s": 337.7000041029996,
+      "ivf_build_wall_s": 11.588649680999879,
+      "unfiltered_recall": 0.8875000000000001
+    },
+    "n200000_d768/geo_compliance": {
+      "config": {
+        "n_regions": 8,
+        "n_doc_types": 6,
+        "pii_cleared_rate": 0.72,
+        "filter": "region IN (...) AND pii_cleared = true AND doc_type = X"
+      },
+      "variants": [
+        "single_region",
+        "neighbor_regions",
+        "bloc_regions"
+      ],
+      "seed": 0,
+      "build_wall_s": 384.9719171529996,
+      "ivf_build_wall_s": 10.746285893999811,
+      "unfiltered_recall": 0.4125
+    }
+  },
+  "timing_boundary": "Filter bitmask evaluation (columnar/bitmap predicate evaluation + match-id materialization) is timed separately from ANN search. Every ANN method then receives the same matching-id array. AdaptiveFilteredRouter pays only the dispatch plus the chosen primitive."
+}

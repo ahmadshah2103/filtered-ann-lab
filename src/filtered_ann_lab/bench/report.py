@@ -1406,7 +1406,7 @@ def render_v12_report(results: dict[str, Any]) -> str:
     lines.append("## Real-World Scenario Winner Table")
     lines.append("")
     lines.append(
-        "| Scale | Scenario | Variant | R tier | `|S|` | sel | Filter p50 ms | Winner | Winner p50 / minR | Router p50 / minR / route |"
+        "| Scale | Scenario | Variant | R tier | mean |S| | sel | Filter p50 ms | Winner | Winner p50 / minR | Router p50 / minR / route |"
     )
     lines.append("|---|---|---|---|---:|---:|---:|---|---|---|")
     for row in results.get("winner_table") or []:
