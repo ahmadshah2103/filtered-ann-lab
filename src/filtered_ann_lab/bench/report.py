@@ -611,8 +611,284 @@ def render_v6_report(results: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _render_v7_dataset(block: dict[str, Any]) -> list[str]:
+    meta = block["meta"]
+    lines: list[str] = []
+    dataset = meta.get("dataset", "hard_intrinsic")
+    lines.append(f"## Dataset `{dataset}`")
+    lines.append("")
+    source = meta.get("source") or {}
+    if source.get("source_url"):
+        lines.append(
+            f"Public source **{source.get('dataset_name', dataset)}** from "
+            f"`{source['source_url']}` (SHA-256 `{source.get('sha256', '')}`). "
+            f"Deterministic subset **N={meta['n_vectors']}**, **D={meta['dim']}**, "
+            f"**Q={meta['n_queries']}**, unit-normalized."
+        )
+        lines.append("")
+    lines.append(
+        f"Measured on **N={meta['n_vectors']}**, **D={meta['dim']}**, "
+        f"**Q={meta['n_queries']}** `{dataset}` vectors. "
+        f"HNSW `M={meta['m']}`, `efConstruction={meta['ef_construction']}`, "
+        f"`efSearch={meta['ef_search']}`."
+    )
+    lines.append("")
+    lines.append(
+        f"Build wall **{meta.get('build_wall_s', meta['build_seconds']):.2f}s**, "
+        f"build CPU **{meta.get('build_cpu_s', 0.0):.2f}s**. "
+        f"Sidecar build wall/CPU **{meta.get('sidecar_build_seconds', 0.0):.2f}s / "
+        f"{meta.get('sidecar_build_cpu_s', 0.0):.2f}s**. "
+        f"Unfiltered Recall@10 = **{meta.get('unfiltered_recall', 0.0):.4f}**. "
+        f"Exact-scan floor **{meta.get('exact_scan_threshold', 0)}**. "
+        f"BudgetQuant `r_hw={meta.get('r_hw', 0.0):.3f}`, `alpha_lat={meta.get('alpha_lat', 0.0):.3f}`. "
+        f"QuantGraph `r_hw={meta.get('quant_graph_r_hw', 0.0):.3f}`, "
+        f"`alpha_lat={meta.get('quant_graph_alpha_lat', 0.0):.3f}`, "
+        f"FP32 floor={meta.get('quant_graph_use_fp32_floor', True)}."
+    )
+    lines.append("")
+    lines.append(meta.get("timing_boundary", TIMING_FALLBACK))
+    lines.append("")
+    lines.append("### Pareto summary")
+    lines.append("")
+    lines.append(
+        "| Method | Recall@10 | min Recall@10 | p50 ms | p99 ms | CPU p50 ms | CPU p99 ms | CPU mean ms | Mean dist evals | RAM bytes | RAM ratio vs graph |"
+    )
+    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for row in block.get("pareto", []):
+        lines.append(
+            f"| `{row['method']}` | {row['recall']:.3f} | {row.get('min_recall', row['recall']):.3f} | "
+            f"{_fmt_ms(row['p50_ms'])} | {_fmt_ms(row['p99_ms'])} | "
+            f"{_fmt_ms(row.get('cpu_p50_ms', 0.0))} | {_fmt_ms(row.get('cpu_p99_ms', 0.0))} | "
+            f"{_fmt_ms(row.get('cpu_mean_ms', 0.0))} | {row['mean_dist_evals']:.1f} | "
+            f"{row.get('ram_bytes', 0)} | {row.get('ram_ratio', 0.0):.3f} |"
+        )
+    lines.append("")
+    ram = block.get("ram", {})
+    lines.append(
+        f"Plain HNSW graph **{ram.get('plain_hnsw_bytes', 0)} bytes**, "
+        f"FP32 vectors **{ram.get('fp32_vector_bytes', 0)} bytes**, "
+        f"1-bit sidecar **{ram.get('sidecar_bytes', 0)} bytes**, "
+        f"predicate index **{ram.get('predicate_index_bytes', 0)} bytes**."
+    )
+    lines.append("")
+    lines.append("### Cell-by-cell results")
+    lines.append("")
+    lines.append(
+        "| Predicate | Regime | Selectivity | Method | Recall@10 | p50 ms | p99 ms | CPU p50 ms | CPU p99 ms | Mean dist evals |"
+    )
+    lines.append("|---|---|---:|---|---:|---:|---:|---:|---:|---:|")
+    for ptype in block["predicate_types"]:
+        for regime in block["regimes"]:
+            for sel in block["selectivities"]:
+                cell_block = block["cells"][ptype][regime][str(sel)]
+                for method in block["methods"]:
+                    cell = cell_block[method]
+                    lines.append(
+                        f"| `{ptype}` | `{regime}` | {_fmt_pct(sel)} | `{method}` | "
+                        f"{cell['recall']:.3f} | {_fmt_ms(cell['p50_ms'])} | "
+                        f"{_fmt_ms(cell['p99_ms'])} | {_fmt_ms(cell.get('cpu_p50_ms', 0.0))} | "
+                        f"{_fmt_ms(cell.get('cpu_p99_ms', 0.0))} | {cell['mean_dist_evals']:.1f} |"
+                    )
+    lines.append("")
+    if block.get("win_loss"):
+        lines.append("### Win/loss vs ExactSIMD and UpfrontQuantExactSIMD")
+        lines.append("")
+        for method, wl in block["win_loss"].items():
+            lines.append(
+                f"- `{method}`: ≤ ExactSIMD p50 in {wl['faster_or_eq_exact_p50']}/{wl['cells']} cells; "
+                f"≤ UpfrontQuantExactSIMD p50 in {wl.get('faster_or_eq_upfront_p50', 0)}/{wl['cells']} cells; "
+                f"{wl['recall_below_098']}/{wl['cells']} cells below 0.98 recall "
+                f"(worst {wl.get('worst_recall', 0.0):.3f})."
+            )
+        lines.append("")
+    storage = block.get("storage")
+    if storage:
+        lines.append("### Storage footprint")
+        lines.append("")
+        lines.append("| Component | Raw bytes | Compressed bytes |")
+        lines.append("|---|---:|---:|")
+        for name, info in storage.get("components", {}).items():
+            lines.append(
+                f"| `{name}` | {info.get('raw_bytes', 0)} | {info.get('compressed_bytes', 0)} |"
+            )
+        lines.append("")
+        lines.extend(_storage_method_table(storage, block["methods"]))
+    return lines
+
+
+def _render_v7_scale_block(n_key: str, block: dict[str, Any]) -> list[str]:
+    lines = [f"## Scaling `hard_intrinsic` N={n_key}", ""]
+    lines.extend(_render_v7_dataset(block))
+    sweep = block.get("rerank_sweep") or {}
+    if sweep:
+        lines.append("### UpfrontQuantExactSIMD rerank sweep (equality / uncorrelated)")
+        lines.append("")
+        lines.append(
+            "| Selectivity | rerank_k | Recall@10 | p50 ms | p99 ms | CPU p50 ms |"
+        )
+        lines.append("|---:|---:|---:|---:|---:|---:|")
+        for sel, by_rk in sweep.items():
+            for rk, cell in by_rk.items():
+                lines.append(
+                    f"| {_fmt_pct(float(sel))} | {rk} | {cell['recall']:.3f} | "
+                    f"{_fmt_ms(cell['p50_ms'])} | {_fmt_ms(cell['p99_ms'])} | "
+                    f"{_fmt_ms(cell.get('cpu_p50_ms', 0.0))} |"
+                )
+        lines.append("")
+        lines.append(
+            "Primary apples-to-apples comparison stays at top-`4k`. "
+            "`8k`/`16k` rows are a diagnostic of 1-bit ranking quality."
+        )
+        lines.append("")
+    return lines
+
+
+def _render_v7_probe(probe: dict[str, Any]) -> list[str]:
+    meta = probe["meta"]
+    lines = [
+        "## 1M `UpfrontQuantExactSIMD` latency probe",
+        "",
+        f"N=**{meta['n_vectors']}**, D=**{meta['dim']}**, Q=**{meta['n_queries']}**, "
+        f"`hard_intrinsic`, `{meta['predicate_type']}` / `{meta['regime']}`. "
+        f"HNSW graph built: **{meta.get('hnsw_built', False)}**. "
+        f"Sidecar build wall/CPU **{meta.get('sidecar_build_seconds', 0.0):.2f}s / "
+        f"{meta.get('sidecar_build_cpu_s', 0.0):.2f}s**.",
+        "",
+        meta.get("timing_boundary", TIMING_FALLBACK),
+        "",
+        "| Selectivity | Method | Recall@10 | p50 ms | p99 ms | CPU p50 ms | CPU p99 ms | CPU mean ms | Mean dist evals |",
+        "|---:|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for sel, cell in probe.get("cells", {}).items():
+        for method in probe.get("methods", []):
+            row = cell[method]
+            lines.append(
+                f"| {_fmt_pct(float(sel))} | `{method}` | {row['recall']:.3f} | "
+                f"{_fmt_ms(row['p50_ms'])} | {_fmt_ms(row['p99_ms'])} | "
+                f"{_fmt_ms(row.get('cpu_p50_ms', 0.0))} | {_fmt_ms(row.get('cpu_p99_ms', 0.0))} | "
+                f"{_fmt_ms(row.get('cpu_mean_ms', 0.0))} | {row['mean_dist_evals']:.1f} |"
+            )
+        sweep = cell.get("rerank_sweep") or {}
+        for rk, srow in sweep.items():
+            lines.append(
+                f"| {_fmt_pct(float(sel))} | `UpfrontQuantExactSIMD@{rk}` | {srow['recall']:.3f} | "
+                f"{_fmt_ms(srow['p50_ms'])} | {_fmt_ms(srow['p99_ms'])} | "
+                f"{_fmt_ms(srow.get('cpu_p50_ms', 0.0))} | {_fmt_ms(srow.get('cpu_p99_ms', 0.0))} | "
+                f"{_fmt_ms(srow.get('cpu_mean_ms', 0.0))} | {srow['mean_dist_evals']:.1f} |"
+            )
+    lines.append("")
+    ram = probe.get("ram", {})
+    lines.append(
+        f"RAM: FP32 vectors **{ram.get('fp32_vector_bytes', 0)} bytes**, "
+        f"1-bit sidecar **{ram.get('sidecar_bytes', 0)} bytes**, "
+        f"predicate index **{ram.get('predicate_index_bytes', 0)} bytes**, "
+        f"UpfrontQuant total **{ram.get('upfront_bytes', 0)} bytes**."
+    )
+    lines.append("")
+    storage = probe.get("storage")
+    if storage:
+        lines.append("### 1M storage footprint")
+        lines.append("")
+        lines.extend(_storage_component_table(storage))
+        lines.extend(_storage_method_table(storage, probe.get("methods", [])))
+    return lines
+
+
+def render_v7_report(results: dict[str, Any]) -> str:
+    meta = results["meta"]
+    lines: list[str] = []
+    lines.append("# Filtered ANN Lab — v7 Benchmark Report")
+    lines.append("")
+    lines.append(
+        f"v7 killer-baseline suite: methods `{', '.join(meta.get('methods', []))}`. "
+        f"Scale N=`{', '.join(str(n) for n in meta.get('scale_ns', []))}`. "
+        f"Wall time **{meta.get('wall_seconds', 0.0):.2f}s**."
+    )
+    lines.append("")
+    lines.append(meta.get("timing_boundary", TIMING_FALLBACK))
+    lines.append("")
+    real = meta.get("real_embedding") or {}
+    if real.get("ok"):
+        lines.append(
+            f"Real embedding dataset `{real.get('dataset_name')}` from `{real.get('source_url')}` "
+            f"SHA-256 `{real.get('sha256')}`, file **{real.get('file_bytes', 0)} bytes**, "
+            f"source train **{real.get('source_train_count')}** × **{real.get('source_dim')}d**."
+        )
+        lines.append("")
+    elif real.get("attempted"):
+        lines.append(
+            f"Real embedding download failed: `{real.get('error', 'unknown error')}`."
+        )
+        lines.append("")
+    scaling = results.get("scaling_curve") or {}
+    for n_key, block in (scaling.get("by_n") or {}).items():
+        lines.extend(_render_v7_scale_block(n_key, block))
+    real_block = results.get("real_public")
+    if real_block is not None:
+        lines.append("## Public `glove-100-angular`")
+        lines.append("")
+        lines.extend(_render_v7_dataset(real_block))
+        sweep = real_block.get("rerank_sweep") or {}
+        if sweep:
+            lines.append("### GloVe UpfrontQuantExactSIMD rerank sweep")
+            lines.append("")
+            lines.append("| Selectivity | rerank_k | Recall@10 | p50 ms | p99 ms |")
+            lines.append("|---:|---:|---:|---:|---:|")
+            for sel, by_rk in sweep.items():
+                for rk, cell in by_rk.items():
+                    lines.append(
+                        f"| {_fmt_pct(float(sel))} | {rk} | {cell['recall']:.3f} | "
+                        f"{_fmt_ms(cell['p50_ms'])} | {_fmt_ms(cell['p99_ms'])} |"
+                    )
+            lines.append("")
+    probe = results.get("million_probe")
+    if probe is not None:
+        lines.extend(_render_v7_probe(probe))
+    crossover = results.get("crossover") or {}
+    if crossover:
+        lines.append("## Scale crossover vs `UpfrontQuantExactSIMD`")
+        lines.append("")
+        lines.append(
+            f"BudgetQuantHNSW beat UpfrontQuantExactSIMD p50 in "
+            f"**{crossover.get('budget_win_cells', 0)}/{crossover.get('n_cells', 0)}** cells. "
+            f"QuantGraphBudgetHNSW beat UpfrontQuantExactSIMD p50 in "
+            f"**{crossover.get('quant_graph_win_cells', 0)}/{crossover.get('n_cells', 0)}** cells."
+        )
+        lines.append("")
+        first_b = crossover.get("first_budget_win")
+        first_q = crossover.get("first_quant_graph_win")
+        if first_b:
+            lines.append(
+                f"First BudgetQuantHNSW win: N={first_b['n_vectors']} "
+                f"{first_b['predicate_type']}/{first_b['regime']}/s={first_b['selectivity']} "
+                f"(Budget {first_b['budget_p50_ms']:.3f} ms vs Upfront {first_b['upfront_p50_ms']:.3f} ms)."
+            )
+        else:
+            lines.append("BudgetQuantHNSW never beat UpfrontQuantExactSIMD p50 on the 50K–200K grid.")
+        if first_q:
+            lines.append(
+                f"First QuantGraphBudgetHNSW win: N={first_q['n_vectors']} "
+                f"{first_q['predicate_type']}/{first_q['regime']}/s={first_q['selectivity']} "
+                f"(QuantGraph {first_q['quant_graph_p50_ms']:.3f} ms vs Upfront {first_q['upfront_p50_ms']:.3f} ms)."
+            )
+        else:
+            lines.append(
+                "QuantGraphBudgetHNSW never beat UpfrontQuantExactSIMD p50 on the 50K–200K grid."
+            )
+        lines.append("")
+    if results.get("verdict"):
+        lines.append("## Honest verdict")
+        lines.append("")
+        for item in results["verdict"]:
+            lines.append(f"- {item}")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def render_report(results: dict[str, Any]) -> str:
     version = results.get("meta", {}).get("version")
+    if version == "v7" or "million_probe" in results or "scaling_curve" in results and "crossover" in results:
+        return render_v7_report(results)
     if version == "v6" or "hard_intrinsic" in results and "real_public" in results:
         return render_v6_report(results)
     if version == "v5" or "trigger_ablation" in results:

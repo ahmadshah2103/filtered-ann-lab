@@ -62,6 +62,30 @@ V5_CSV_COLUMNS = (
     "disk_ratio_vs_fp32_raw",
 )
 
+V7_CSV_COLUMNS = (
+    "experiment",
+    "n_vectors",
+    "dataset",
+    "predicate_type",
+    "regime",
+    "selectivity",
+    "method",
+    "recall_at_10",
+    "p50_ms",
+    "p99_ms",
+    "cpu_p50_ms",
+    "cpu_p99_ms",
+    "cpu_mean_ms",
+    "mean_dist_evals",
+    "ram_bytes",
+    "ram_ratio_vs_graph",
+    "ram_ratio_vs_graph_fp32",
+    "disk_raw_bytes",
+    "disk_compressed_bytes",
+    "disk_ratio_vs_plain_hnsw_raw",
+    "disk_ratio_vs_fp32_raw",
+)
+
 V6_CSV_COLUMNS = (
     "experiment",
     "n_vectors",
@@ -268,7 +292,114 @@ def collect_v6_metadata(results: dict[str, Any], version: str) -> dict[str, Any]
     }
 
 
+def collect_v7_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    meta = results.get("meta", {})
+    scaling = results.get("scaling_curve", {})
+    per_n = []
+    for n_key, block in scaling.get("by_n", {}).items():
+        bm = block.get("meta", {})
+        per_n.append(
+            {
+                "n_vectors": bm.get("n_vectors", int(n_key) if str(n_key).isdigit() else n_key),
+                "dim": bm.get("dim"),
+                "n_queries": bm.get("n_queries"),
+                "M": bm.get("m"),
+                "efConstruction": bm.get("ef_construction"),
+                "efSearch": bm.get("ef_search"),
+                "unfiltered_recall": bm.get("unfiltered_recall"),
+                "build_time_s": bm.get("build_seconds"),
+                "build_wall_s": bm.get("build_wall_s", bm.get("build_seconds")),
+                "build_cpu_s": bm.get("build_cpu_s"),
+                "sidecar_build_seconds": bm.get("sidecar_build_seconds"),
+                "sidecar_build_cpu_s": bm.get("sidecar_build_cpu_s"),
+            }
+        )
+    real = meta.get("real_embedding") or {}
+    probe = results.get("million_probe") or {}
+    pmeta = probe.get("meta", {})
+    datasets = []
+    real_block = results.get("real_public")
+    if real_block is not None:
+        dmeta = real_block.get("meta", {})
+        datasets.append(
+            {
+                "name": dmeta.get("dataset"),
+                "n_vectors": dmeta.get("n_vectors"),
+                "dim": dmeta.get("dim"),
+                "n_queries": dmeta.get("n_queries"),
+                "unfiltered_recall": dmeta.get("unfiltered_recall"),
+                "build_wall_s": dmeta.get("build_wall_s", dmeta.get("build_seconds")),
+                "build_cpu_s": dmeta.get("build_cpu_s"),
+                "source": dmeta.get("source") or {},
+            }
+        )
+    return {
+        "git_sha": git_sha(),
+        "version": version,
+        "timestamp_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "random_seed": meta.get("seed"),
+        "scaling": per_n,
+        "datasets": datasets,
+        "hnsw_params": {
+            "M": meta.get("m"),
+            "efConstruction_50k": meta.get("ef_construction"),
+            "efConstruction_scale": meta.get("scale_ef_construction"),
+            "efSearch": meta.get("ef_search"),
+        },
+        "cpu_model": cpu_model(),
+        "ram_total_bytes": ram_total_bytes(),
+        "python_version": sys.version.split()[0],
+        "numpy_version": _pkg_version("numpy"),
+        "pyroaring_version": _pkg_version("pyroaring"),
+        "build_time_s": float(meta.get("build_seconds") or 0.0),
+        "build_wall_s": float(meta.get("build_seconds") or 0.0),
+        "build_cpu_s": float(
+            sum(float(item.get("build_cpu_s") or 0.0) for item in per_n)
+            + float((real_block or {}).get("meta", {}).get("build_cpu_s") or 0.0)
+            + float(pmeta.get("build_cpu_s") or 0.0)
+        ),
+        "total_wall_time_s": float(meta.get("wall_seconds") or 0.0),
+        "real_embedding": {
+            "dataset_name": real.get("dataset_name"),
+            "source_url": real.get("source_url"),
+            "sha256": real.get("sha256"),
+            "file_bytes": real.get("file_bytes"),
+            "n_vectors": real.get("n_vectors"),
+            "dim": real.get("dim"),
+            "n_queries": real.get("n_queries"),
+            "source_train_count": real.get("source_train_count"),
+            "source_test_count": real.get("source_test_count"),
+            "source_dim": real.get("source_dim"),
+            "ok": real.get("ok"),
+            "error": real.get("error"),
+        },
+        "million_probe": {
+            "n_vectors": pmeta.get("n_vectors"),
+            "dim": pmeta.get("dim"),
+            "n_queries": pmeta.get("n_queries"),
+            "hnsw_built": pmeta.get("hnsw_built"),
+            "sidecar_build_seconds": pmeta.get("sidecar_build_seconds"),
+            "sidecar_build_cpu_s": pmeta.get("sidecar_build_cpu_s"),
+        },
+        "storage": {
+            "scaling": {
+                n_key: block.get("storage", {})
+                for n_key, block in scaling.get("by_n", {}).items()
+            },
+            "real_public": (real_block or {}).get("storage", {}),
+            "million_probe": probe.get("storage", {}),
+        },
+        "crossover": {
+            "budget_win_cells": (results.get("crossover") or {}).get("budget_win_cells"),
+            "quant_graph_win_cells": (results.get("crossover") or {}).get("quant_graph_win_cells"),
+            "n_cells": (results.get("crossover") or {}).get("n_cells"),
+        },
+    }
+
+
 def collect_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    if version == "v7" or results.get("meta", {}).get("version") == "v7":
+        return collect_v7_metadata(results, version=version)
     if version == "v6" or results.get("meta", {}).get("version") == "v6":
         return collect_v6_metadata(results, version=version)
     if version == "v5" or results.get("meta", {}).get("version") == "v5":
@@ -453,7 +584,123 @@ def iter_v6_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def _v7_cell_row(
+    *,
+    experiment: str,
+    n_vectors,
+    dataset: str,
+    predicate_type: str,
+    regime: str,
+    selectivity,
+    method: str,
+    cell: dict[str, Any],
+    ram: dict[str, Any],
+    disk: dict[str, Any],
+) -> dict[str, Any]:
+    info = ram.get(method, {})
+    return {
+        "experiment": experiment,
+        "n_vectors": n_vectors,
+        "dataset": dataset,
+        "predicate_type": predicate_type,
+        "regime": regime,
+        "selectivity": selectivity,
+        "method": method,
+        "recall_at_10": cell["recall"],
+        "p50_ms": cell["p50_ms"],
+        "p99_ms": cell["p99_ms"],
+        "cpu_p50_ms": cell.get("cpu_p50_ms", 0.0),
+        "cpu_p99_ms": cell.get("cpu_p99_ms", 0.0),
+        "cpu_mean_ms": cell.get("cpu_mean_ms", 0.0),
+        "mean_dist_evals": cell["mean_dist_evals"],
+        "ram_bytes": info.get("bytes", ""),
+        "ram_ratio_vs_graph": info.get("ratio", ""),
+        "ram_ratio_vs_graph_fp32": info.get("ratio_graph_vectors", ""),
+        "disk_raw_bytes": disk.get("raw_bytes", ""),
+        "disk_compressed_bytes": disk.get("compressed_bytes", ""),
+        "disk_ratio_vs_plain_hnsw_raw": disk.get("ratio_vs_plain_hnsw_raw", ""),
+        "disk_ratio_vs_fp32_raw": disk.get("ratio_vs_fp32_raw", ""),
+    }
+
+
+def iter_v7_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    scaling = results.get("scaling_curve", {})
+    for n_key, block in scaling.get("by_n", {}).items():
+        ram = block.get("ram", {}).get("by_method", {})
+        disk_by_method = block.get("storage", {}).get("by_method", {})
+        n_vectors = block.get("meta", {}).get("n_vectors", n_key)
+        for ptype in block["predicate_types"]:
+            for regime in block["regimes"]:
+                for sel in block["selectivities"]:
+                    cell_block = block["cells"][ptype][regime][str(sel)]
+                    for method in block["methods"]:
+                        rows.append(
+                            _v7_cell_row(
+                                experiment="scaling_curve",
+                                n_vectors=n_vectors,
+                                dataset="hard_intrinsic",
+                                predicate_type=ptype,
+                                regime=regime,
+                                selectivity=sel,
+                                method=method,
+                                cell=cell_block[method],
+                                ram=ram,
+                                disk=disk_by_method.get(method, {}),
+                            )
+                        )
+    real = results.get("real_public")
+    if real is not None:
+        ram = real.get("ram", {}).get("by_method", {})
+        disk_by_method = real.get("storage", {}).get("by_method", {})
+        n_vectors = real.get("meta", {}).get("n_vectors")
+        dataset_name = real.get("meta", {}).get("dataset", "glove-100-angular")
+        for ptype in real["predicate_types"]:
+            for regime in real["regimes"]:
+                for sel in real["selectivities"]:
+                    cell_block = real["cells"][ptype][regime][str(sel)]
+                    for method in real["methods"]:
+                        rows.append(
+                            _v7_cell_row(
+                                experiment="real_public",
+                                n_vectors=n_vectors,
+                                dataset=dataset_name,
+                                predicate_type=ptype,
+                                regime=regime,
+                                selectivity=sel,
+                                method=method,
+                                cell=cell_block[method],
+                                ram=ram,
+                                disk=disk_by_method.get(method, {}),
+                            )
+                        )
+    probe = results.get("million_probe")
+    if probe is not None:
+        ram = probe.get("ram", {}).get("by_method", {})
+        disk_by_method = probe.get("storage", {}).get("by_method", {})
+        pmeta = probe.get("meta", {})
+        for sel, cell_block in probe.get("cells", {}).items():
+            for method in probe.get("methods", []):
+                rows.append(
+                    _v7_cell_row(
+                        experiment="million_probe",
+                        n_vectors=pmeta.get("n_vectors"),
+                        dataset=pmeta.get("dataset", "hard_intrinsic"),
+                        predicate_type=pmeta.get("predicate_type", "equality"),
+                        regime=pmeta.get("regime", "uncorrelated"),
+                        selectivity=float(sel),
+                        method=method,
+                        cell=cell_block[method],
+                        ram=ram,
+                        disk=disk_by_method.get(method, {}),
+                    )
+                )
+    return rows
+
+
 def iter_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
+    if results.get("meta", {}).get("version") == "v7" or "million_probe" in results:
+        return iter_v7_csv_rows(results)
     if results.get("meta", {}).get("version") == "v6" or (
         "hard_intrinsic" in results and "real_public" in results
     ):
@@ -525,7 +772,9 @@ def write_run_archive(
     metadata = collect_metadata(results, version=version)
     (run_dir / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     rows = iter_csv_rows(results)
-    if version == "v6" or results.get("meta", {}).get("version") == "v6":
+    if version == "v7" or results.get("meta", {}).get("version") == "v7":
+        columns = V7_CSV_COLUMNS
+    elif version == "v6" or results.get("meta", {}).get("version") == "v6":
         columns = V6_CSV_COLUMNS
     elif version == "v5" or results.get("meta", {}).get("version") == "v5":
         columns = V5_CSV_COLUMNS

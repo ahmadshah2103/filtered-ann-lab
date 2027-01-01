@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "filtered-ann-lab"
-version = "0.6.0"
-description = "Reproducible general predicate-filtered ANN lab: v6 Occam BudgetQuantHNSW ablation and real public embedding validation."
+version = "0.7.0"
+description = "Reproducible general predicate-filtered ANN lab: v7 UpfrontQuantExactSIMD killer baseline, QuantGraphBudgetHNSW, and 1M crossover probe."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -34,6 +34,7 @@ real = [
 filtered-ann-bench = "filtered_ann_lab.bench.cli:main"
 filtered-ann-v5 = "filtered_ann_lab.bench.cli:main_v5"
 filtered-ann-v6 = "filtered_ann_lab.bench.cli:main_v6"
+filtered-ann-v7 = "filtered_ann_lab.bench.cli:main_v7"
 
 [tool.setuptools.packages.find]
 where = ["src"]
