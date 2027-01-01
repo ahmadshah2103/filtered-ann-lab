@@ -88,3 +88,24 @@ Chronological record of hypotheses, measured outcomes, and falsified ideas. Live
 - Atlas vs ExactSIMD speedup grows with N, but 1% cells stay slower than ExactSIMD once `|A|` exceeds the 512 floor, and 25% BitsetHNSW remains competitive with Atlas p50.
 - Full v5 wall **986.33s** missed a 6–8 minute scaling budget because three HNSW builds alone took **73.30 + 158.04 + 329.79s**.
 - Process CPU time did not reveal a hidden ExactSIMD multi-thread advantage on this host: CPU ms and wall ms stayed within a few hundredths of a millisecond.
+
+## v6 — Occam BudgetQuantHNSW + public GloVe-100
+
+**Hypothesis.** After v5 showed that Wald-SPRT is unnecessary for trap recall, the remaining hybrid can drop both Wald-SPRT and the 908 KB Anchor Atlas. Pure `BudgetQuantHNSW` (HNSW + Roaring floor + hard `dist_evals <= alpha * |A|` + 1-bit QuantCutover over `A \ visited` + top-`4k` FP32 rerank) should match `AtlasBudgetQuantHNSW` on the full general-predicate suite and remain competitive on a genuine public embedding set.
+
+**Measured outcomes.** Live suite wall **581.41s**. Archive: [`benchmarks/runs/v6_20270101/`](../benchmarks/runs/v6_20270101/). Experiment 1: `hard_intrinsic`, N=50,000, D=384, Q=50, `M=16`, `efConstruction=200`, `efSearch=100`, unfiltered Recall@10 **0.968**, build wall/CPU **85.84 / 85.83s**, exact-scan floor **8500**, `alpha_lat=0.500`. Experiment 2: ann-benchmarks `glove-100-angular` from `https://ann-benchmarks.com/glove-100-angular.hdf5`, SHA-256 `544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4`, file **485,413,888** bytes, source train **1,183,514 × 100d**, deterministic prefix **N=50,000** plus **Q=50** held-out test queries, unit-normalized. Unfiltered Recall@10 on that GloVe subset is **0.772**.
+
+- `hard_intrinsic` grid-mean Recall@10 / p50 / p99 / CPU p50: ExactSIMD **1.000 / 4.260 / 5.735 / 4.255 ms**; BitsetHNSW **0.937 / 29.321 / 33.886 / 29.312 ms**; RACORN1 **0.934 / 10.480 / 12.336 / 10.477 ms**; BudgetQuantHNSW **0.9998 / 2.471 / 2.946 / 2.468 ms**; AtlasBudgetQuantHNSW **0.9998 / 2.423 / 2.821 / 2.421 ms**.
+- BudgetQuantHNSW vs AtlasBudgetQuantHNSW on `hard_intrinsic`: Δrecall **0.0000**, Δp50 **0.048 ms**. Atlas extra RAM **908,008** bytes. Sidecar **2,400,000** bytes. BudgetQuantHNSW RAM **1.130×** graph; on-disk raw **115,170,508** bytes (**1.039×** plain HNSW, **1.500×** FP32).
+- BudgetQuantHNSW `hard_intrinsic`: **0/72** cells below 0.98 recall; ≤ ExactSIMD p50 in **30/72** cells; ≤ BitsetHNSW p50 in **56/72** cells; adversarial 10%–25% slower than ExactSIMD p50 in **0/6** cells. Every 25% and 50% cell beat ExactSIMD p50.
+- GloVe-100 grid-mean Recall@10 / p50 / p99 / CPU p50: ExactSIMD **1.000 / 1.598 / 1.830 / 1.596 ms**; BitsetHNSW **0.914 / 27.679 / 32.355 / 27.673 ms**; RACORN1 **0.911 / 6.941 / 8.158 / 6.938 ms**; BudgetQuantHNSW **0.998 / 1.418 / 1.654 / 1.416 ms**; AtlasBudgetQuantHNSW **0.998 / 1.446 / 1.659 / 1.444 ms**. Min BudgetQuantHNSW cell recall **0.986**. Atlas extra RAM **324,104** bytes. On-disk raw **56,766,128** bytes (**1.051×** plain HNSW, **2.838×** FP32).
+- GloVe BudgetQuantHNSW: **0/72** cells below 0.98 recall; adversarial 10%–25% slower than ExactSIMD p50 in **0/6** cells. AtlasBudgetQuantHNSW lost **2/6** of those cells.
+
+**Honest verdict.** Dropping Wald-SPRT and the Anchor Atlas does not cost recall or latency on either suite. The hard work budget plus 1-bit residual scan is the Occam champion. The atlas is unused at query time under BudgetOnly and is therefore pure overhead.
+
+**Falsified / diagnosed.**
+- The claim that the 908 KB Atlas is required once SPRT is removed is false on this suite: BudgetQuantHNSW matches AtlasBudgetQuantHNSW.
+- Low-selectivity cells below the 8500 floor are a few hundredths of a millisecond slower than ExactSIMD because of bind/sidecar setup; grid-mean p50 still wins because 25%–50% cells dominate.
+- Default `efSearch=100` under-recalls unfiltered GloVe-100 (**0.772**). Filtered BudgetQuantHNSW still reaches **0.998** via residual fill, which is an exact backstop rather than a graph success.
+- Predicate attributes on the public embedding run remain synthetic; only the vectors and queries are real.
+- Figures in `docs/figures/` are generated from `benchmarks/runs/` JSON by `scripts/generate_figures.py`.

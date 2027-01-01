@@ -1,39 +1,40 @@
 # filtered-ann-lab
 
-Reproducible **general predicate-filtered ANN** benchmark lab. Every graph method shares the **same HNSW graph and L2 kernel**, so Recall@10, latency, distance evaluations, and RAM are comparable.
+Reproducible **general predicate-filtered ANN** benchmark lab. Every graph method shares the **same HNSW graph and L2 kernel**, so Recall@10, latency, distance evaluations, RAM, and on-disk bytes are comparable.
 
-The constructive hybrid is **CostBoundedAdaptiveHNSW**. v4 adds lazy Anchor-Atlas teleportation and a head-to-head against two non-HNSW families: `BitmapPrunedIVF-RaBitQ` and `SOAR-BitmapIVF-RaBitQ`. v5 ablates the mid-search trigger (`WaldSPRT`, `NaiveWindow`, `BudgetOnly`, `UpfrontOnly`) and measures the Atlas hybrid from 50K to 200K vectors.
+v6 ships the Occam champion **`BudgetQuantHNSW`**: HNSW (`M=16`, `efConstruction=200`, `efSearch=100`) + Roaring predicate index + upfront SIMD floor + hard work budget `dist_evals <= alpha * |A|` + 1-bit packed scan of `A \ visited` + top-`4k` FP32 rerank. **No Wald-SPRT. No Anchor Atlas.**
+
+## Headline figures
+
+![Recall@10 vs latency](docs/figures/pareto_recall_latency.png)
+
+![Scaling 50K to 200K](docs/figures/scaling_50k_to_200k.png)
+
+![Trigger ablation](docs/figures/trigger_ablation.png)
+
+![Storage and RAM breakdown](docs/figures/storage_ram_breakdown.png)
+
+Figures are regenerated from immutable `benchmarks/runs/` JSON by `scripts/generate_figures.py`. SVG copies live next to the PNGs under [`docs/figures/`](docs/figures/).
 
 ## Architecture
 
 | Method | Role |
 |---|---|
 | `ExactSIMD` | Pre-filter vectorized scan over the predicate match set. Ground truth and exact-scan latency baseline. |
-| `PostFilterHNSW` | Unfiltered HNSW over-fetch, then drop non-matching IDs. |
 | `BitsetHNSW` | In-traversal bitmap check: non-matching nodes may be walked, only matching IDs enter results. |
-| `ACORN1` | Predicate-subgraph walk on the same plain HNSW graph; 2-hop expansion when a 1-hop neighbor fails the filter. |
-| `RACORN1` | ACORN-1 plus Adaptive Search Fallback (arXiv:2607.00768): stride-sampled failing neighbors enter the candidate queue as transient bridges. |
-| `CostBoundedAdaptiveHNSW` | v2 hybrid: Roaring cardinality floor, zero-tax path at `s >= 0.20`, RACORN-1 traversal, Wald-SPRT, hard work-budget cutover. |
-| `CostBoundedAdaptiveHNSW+Teleport+QuantCutover` | Full v3: eager stratified teleportation, calibrated residual cutover, 1-bit sidecar, FP32 top-`4k` rerank. |
-| `AtlasAdaptiveHNSW+QuantCutover` | v4 lazy Anchor Atlas: start on the v2 HNSW path; teleport only after Wald-SPRT collapse. |
-| `BitmapPrunedIVF-RaBitQ` | Non-HNSW family 1: coarse k-means, per-cluster Roaring skip, 1-bit residual RaBitQ, density-adaptive scan, exact cutover. |
-| `SOAR-BitmapIVF-RaBitQ` | Non-HNSW family 2: SOAR orthogonality-amplified dual assignment on top of BitmapPrunedIVF-RaBitQ. |
+| `RACORN1` | ACORN-1 plus Adaptive Search Fallback (arXiv:2607.00768). |
+| `BudgetQuantHNSW` | v6 Occam hybrid: Roaring floor, RACORN/Bitset walk, hard work budget, 1-bit QuantCutover, no SPRT, no Atlas. |
+| `AtlasBudgetQuantHNSW` | Same query path as BudgetQuantHNSW plus the v4/v5 Anchor Atlas, kept only to measure atlas RAM/disk. |
 
-v4 mechanisms:
-
-1. **Lazy Anchor Atlas (`~0.027×` graph RAM).** Coarse k-means with `K=514` at `N=50,000` plus per-cluster Roaring bitmaps `B_i`. Every mid/high-selectivity query starts on v2's zero-tax HNSW path. Atlas work runs only when Wald-SPRT fires: one vectorized centroid matmul, `O(1)` empty-cluster skip via `B_i.intersection_cardinality(A) == 0`, then layer-0 seeds from the nearest non-empty clusters. The 1-bit QuantCutover sidecar remains the hard-budget backstop over `A \ visited`.
-2. **Bitmap-pruned IVF-RaBitQ.** `K=896` Voronoi lists, per-cluster Roaring bitmaps, centered residual 1-bit RaBitQ with a random orthogonal rotation, density-adaptive sparse/dense cluster scan, FP32 rerank, and a hard work-budget exact-SIMD cutover. IVF stores no HNSW edges; RAM is reported as total bytes and as ratios against both the plain HNSW graph and graph+FP32 vectors.
-3. **SOAR dual assignment.** Each vector is stored in its primary centroid and in the secondary centroid that minimizes `||x-c2||^2 + λ (r1ᵀ(c2-c1))^2 / ||r1||^2`. Query-time IDs are deduplicated across probed lists.
+Earlier hybrids (`CostBoundedAdaptiveHNSW`, `AtlasAdaptiveHNSW+QuantCutover`, `BitmapPrunedIVF-RaBitQ`, `SOAR-BitmapIVF-RaBitQ`) remain in the tree and in the v3–v5 archives.
 
 Workloads (`src/filtered_ann_lab/workloads/`):
 
-- `clustered`: v2 unit-normalized Gaussian clusters (default **50,000 × 384d**).
-- `hard_intrinsic`: looser mixture calibrated so unfiltered HNSW `M=16, efConstruction=200, efSearch=100` lands near **0.96–0.985 Recall@10**.
+- `hard_intrinsic`: looser mixture calibrated so unfiltered HNSW lands near **0.96–0.985 Recall@10**.
+- Public embeddings: deterministic 50K subset of ann-benchmarks GloVe-100 (see v6 metadata).
 - Selectivity sweep `s ∈ {0.05%, 0.1%, 0.5%, 1%, 5%, 10%, 25%, 50%}`.
 - Correlation regimes: uncorrelated, positively correlated, adversarial anti-correlated.
 - Predicate types: equality, numeric range, compound AND/OR.
-
-Base HNSW defaults: `M=16`, `efConstruction=200`, `efSearch=100`. Default query count is **Q=50**.
 
 ## Reproduce
 
@@ -41,46 +42,56 @@ Base HNSW defaults: `M=16`, `efConstruction=200`, `efSearch=100`. Default query 
 python -m pip install -e ".[dev]"
 ruff check src tests
 pytest
-filtered-ann-v5 --output benchmarks/latest_report.md
-# equivalent: filtered-ann-bench --suite v5 --output benchmarks/latest_report.md
+filtered-ann-v6 --output benchmarks/latest_report.md
+python scripts/generate_figures.py
 ```
 
-Each v5 CLI run writes an immutable archive under `benchmarks/runs/v5_<YYYYMMDD>/` containing `results.json`, `results.csv`, `metadata.json`, and `report.md`. The v4 suite remains available as `filtered-ann-bench` without `--suite v5`.
+Each v6 CLI run writes an immutable archive under `benchmarks/runs/v6_<YYYYMMDD>/` containing `results.json`, `results.csv`, `metadata.json`, and `report.md`. The GloVe HDF5 is downloaded to `/tmp/ann-data/` (or `$FILTERED_ANN_DATA`) and is not committed. Unit tests never download external datasets.
 
-## Measured results
+v5 remains `filtered-ann-v5`. v4 remains `filtered-ann-bench`.
 
-Live v5 run: trigger ablation on **N=50,000**, **D=384**, **Q=50** `hard_intrinsic`, plus scaling **N=50K → 100K → 200K**, **Q=30**. Timing includes runtime Roaring predicate evaluation. Full tables: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v5_20270101/`](benchmarks/runs/v5_20270101/). Prior v4 archive: [`benchmarks/runs/v4_20270101/`](benchmarks/runs/v4_20270101/).
+## Measured v6 results
 
-### Trigger ablation (`hard_intrinsic`, unfiltered Recall@10 = 0.968)
+Live v6 run: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v6_20270101/`](benchmarks/runs/v6_20270101/). Paper outline: [`docs/paper_draft_outline.md`](docs/paper_draft_outline.md). Wall **581.41s**.
 
-| Policy | Trap Recall@10 | Trap p50 ms | Trap detector fire | Trap TTD evals | Uncorr. FP cutover | Uncorr. detector fire |
+### Experiment 1 — `hard_intrinsic` (N=50,000, D=384, Q=50, unfiltered Recall@10 = 0.968)
+
+| Method | Recall@10 | p50 ms | p99 ms | CPU p50 ms | Mean dist evals | RAM vs graph |
 |---|---:|---:|---:|---:|---:|---:|
-| WaldSPRT | 0.976 | 5.280 | 10% | 73.7 | 56% | 0% |
-| NaiveWindow | 0.975 | 5.578 | 100% | 304.9 | 72% | 100% |
-| BudgetOnly | 0.976 | 5.128 | 0% | 5000.0 | 56% | 0% |
-| UpfrontOnly | 0.455 | 4.383 | 0% | — | 0% | 0% |
+| ExactSIMD | 1.000 | 4.260 | 5.735 | 4.255 | 5993.9 | 2.259 |
+| BitsetHNSW | 0.937 | 29.321 | 33.886 | 29.312 | 26887.8 | 3.259 |
+| RACORN1 | 0.934 | 10.480 | 12.336 | 10.477 | 26843.2 | 3.259 |
+| BudgetQuantHNSW | 1.000 | 2.471 | 2.946 | 2.468 | 7934.7 | 1.130 |
+| AtlasBudgetQuantHNSW | 1.000 | 2.423 | 2.821 | 2.421 | 7934.7 | 1.157 |
 
-Honest verdict: NaiveWindow does not match WaldSPRT, and WaldSPRT does not win the detection task. WaldSPRT fires on only **10%** of extreme-trap queries and otherwise falls through to the hard budget, matching BudgetOnly Recall@10 **0.976**. NaiveWindow detects every trap query and also fires on **100%** of uncorrelated false-alarm queries. Recall is restored by QuantCutover either way; UpfrontOnly drops to **0.455** on the trap.
+BudgetQuantHNSW matches AtlasBudgetQuantHNSW within noise (Δp50 **0.048 ms**) and saves the **908,008**-byte atlas. On-disk raw size **115,170,508** bytes (**1.039×** plain HNSW, **1.500×** FP32 vectors). Recall@10 stayed `>= 0.98` in **72/72** cells. Adversarial 10%–25%: slower than ExactSIMD p50 in **0/6** cells.
 
-### Scaling curve (`hard_intrinsic`, Q=30, efConstruction=128)
+### Experiment 2 — public GloVe-100 (N=50,000, D=100, Q=50)
 
-| N | Build s | Unfiltered Recall@10 | Atlas mean speedup vs ExactSIMD | Atlas mean speedup vs BitsetHNSW | Atlas RAM vs graph |
-|---:|---:|---:|---:|---:|---:|
-| 50,000 | 73.30 | 0.987 | 0.95× | 15.28× | 1.158 |
-| 100,000 | 158.04 | 0.953 | 1.21× | 5.90× | 1.151 |
-| 200,000 | 329.79 | 0.873 | 1.86× | 4.06× | 1.144 |
+Source: `https://ann-benchmarks.com/glove-100-angular.hdf5`  
+SHA-256: `544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4`  
+Unfiltered HNSW Recall@10 = **0.772**.
 
-Atlas vs ExactSIMD speedup grows with N, driven by the 25% cells. `efConstruction=128` keeps the 200K build practical, but unfiltered HNSW Recall@10 falls to **0.873**. Per-query CPU ms (`time.process_time()`) and serialized on-disk raw/compressed footprints are in the Storage & CPU Footprint section of [`benchmarks/latest_report.md`](benchmarks/latest_report.md). At 50K, Atlas on-disk raw size is **116,103,864 bytes** (**1.048×** plain HNSW, **1.512×** FP32 vectors).
+| Method | Recall@10 | p50 ms | p99 ms | CPU p50 ms | Mean dist evals |
+|---|---:|---:|---:|---:|---:|
+| ExactSIMD | 1.000 | 1.598 | 1.830 | 1.596 | 5972.7 |
+| BitsetHNSW | 0.914 | 27.679 | 32.355 | 27.673 | 25861.1 |
+| RACORN1 | 0.911 | 6.941 | 8.158 | 6.938 | 25673.3 |
+| BudgetQuantHNSW | 0.998 | 1.418 | 1.654 | 1.416 | 7578.7 |
+| AtlasBudgetQuantHNSW | 0.998 | 1.446 | 1.659 | 1.444 | 7680.6 |
+
+BudgetQuantHNSW grid-mean p50 **1.418 ms** beats ExactSIMD **1.598 ms**. Atlas extra RAM on this 100d subset is **324,104** bytes.
 
 ## Layout
 
 ```
 src/filtered_ann_lab/
-  index/          # shared HNSW kernel, baselines, RACORN-1, CostBounded v2/v3, atlas v4, trigger policies, IVF-RaBitQ
-  workloads/      # clustered + hard_intrinsic vectors, predicate index, extreme-trap workloads
-  bench/          # runner, v5 ablation/scaling suite, metrics, Markdown report, immutable run archives, CLI
-docs/             # literature review archive and research log
-tests/            # pytest coverage for predicates, kernels, SPRT, v3/v4/v5 mechanisms, archives
+  index/          # shared HNSW kernel, baselines, RACORN-1, CostBounded, atlas, BudgetQuantHNSW
+  workloads/      # clustered + hard_intrinsic vectors, public embedding loader, predicates
+  bench/          # runner, v5/v6 suites, metrics, Markdown report, immutable archives, CLI
+docs/             # literature reviews, research log, paper outline, publication figures
+scripts/          # generate_figures.py (loads benchmarks/runs only)
+tests/            # pytest coverage, including v6 methods and figure smoke test
 benchmarks/       # latest_report.md and per-run archives
 ```
 
