@@ -30,6 +30,31 @@ CSV_COLUMNS = (
     "ram_ratio",
 )
 
+V5_CSV_COLUMNS = (
+    "experiment",
+    "n_vectors",
+    "dataset",
+    "predicate_type",
+    "regime",
+    "family",
+    "selectivity",
+    "method",
+    "recall_at_10",
+    "p50_ms",
+    "p99_ms",
+    "mean_dist_evals",
+    "false_positive_cutover_rate",
+    "detector_fire_rate",
+    "time_to_detect_hops",
+    "time_to_detect_evals",
+    "midsearch_cutover_rate",
+    "ram_bytes",
+    "ram_ratio_vs_graph",
+    "ram_ratio_vs_graph_fp32",
+    "speedup_vs_exact",
+    "speedup_vs_bitset",
+)
+
 
 def git_sha() -> str:
     try:
@@ -68,7 +93,69 @@ def _pkg_version(name: str) -> str:
         return "missing"
 
 
+def collect_v5_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    meta = results.get("meta", {})
+    ablation = results.get("trigger_ablation", {}).get("meta", {})
+    scaling = results.get("scaling_curve", {})
+    per_n = []
+    for block in scaling.get("by_n", {}).values():
+        bm = block.get("meta", {})
+        per_n.append(
+            {
+                "n_vectors": bm.get("n_vectors"),
+                "dim": bm.get("dim"),
+                "n_queries": bm.get("n_queries"),
+                "M": bm.get("m"),
+                "efConstruction": bm.get("ef_construction"),
+                "efSearch": bm.get("ef_search"),
+                "unfiltered_recall": bm.get("unfiltered_recall"),
+                "build_time_s": bm.get("build_seconds"),
+                "atlas_k": bm.get("atlas_k"),
+            }
+        )
+    return {
+        "git_sha": git_sha(),
+        "version": version,
+        "timestamp_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "random_seed": meta.get("seed"),
+        "ablation": {
+            "n_vectors": ablation.get("n_vectors"),
+            "dim": ablation.get("dim"),
+            "n_queries": ablation.get("n_queries"),
+            "unfiltered_recall": ablation.get("unfiltered_recall"),
+            "build_time_s": ablation.get("build_seconds"),
+            "atlas_bytes": ablation.get("atlas_bytes"),
+            "sidecar_bytes": ablation.get("sidecar_bytes"),
+            "M": ablation.get("m"),
+            "efConstruction": ablation.get("ef_construction"),
+            "efSearch": ablation.get("ef_search"),
+        },
+        "scaling": per_n,
+        "hnsw_params": {
+            "ablation": {
+                "M": ablation.get("m"),
+                "efConstruction": ablation.get("ef_construction"),
+                "efSearch": ablation.get("ef_search"),
+            },
+            "scaling": {
+                "M": meta.get("m"),
+                "efConstruction": meta.get("scale_ef_construction"),
+                "efSearch": meta.get("ef_search"),
+            },
+        },
+        "cpu_model": cpu_model(),
+        "ram_total_bytes": ram_total_bytes(),
+        "python_version": sys.version.split()[0],
+        "numpy_version": _pkg_version("numpy"),
+        "pyroaring_version": _pkg_version("pyroaring"),
+        "build_time_s": float(meta.get("build_seconds") or 0.0),
+        "total_wall_time_s": float(meta.get("wall_seconds") or 0.0),
+    }
+
+
 def collect_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    if version == "v5" or results.get("meta", {}).get("version") == "v5":
+        return collect_v5_metadata(results, version=version)
     meta = results.get("meta", {})
     datasets = []
     for name, block in results.get("datasets", {}).items():
@@ -107,7 +194,84 @@ def collect_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
     }
 
 
+def iter_v5_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    ablation = results["trigger_ablation"]
+    am = ablation["meta"]
+    for cell in ablation["cells"].values():
+        for policy, row in cell["policies"].items():
+            rows.append(
+                {
+                    "experiment": "trigger_ablation",
+                    "n_vectors": am["n_vectors"],
+                    "dataset": am["dataset"],
+                    "predicate_type": am.get("predicate_type", "equality"),
+                    "regime": cell["regime"],
+                    "family": cell["family"],
+                    "selectivity": cell["selectivity"],
+                    "method": policy,
+                    "recall_at_10": row["recall"],
+                    "p50_ms": row["p50_ms"],
+                    "p99_ms": row["p99_ms"],
+                    "mean_dist_evals": row["mean_dist_evals"],
+                    "false_positive_cutover_rate": row.get("false_positive_cutover_rate", 0.0),
+                    "detector_fire_rate": row.get("detector_fire_rate", 0.0),
+                    "time_to_detect_hops": row.get("mean_time_to_detect_hops", 0.0),
+                    "time_to_detect_evals": row.get("mean_time_to_detect_evals", 0.0),
+                    "midsearch_cutover_rate": row.get("midsearch_cutover_rate", 0.0),
+                    "ram_bytes": am.get("atlas_bytes", 0) + am.get("sidecar_bytes", 0),
+                    "ram_ratio_vs_graph": "",
+                    "ram_ratio_vs_graph_fp32": "",
+                    "speedup_vs_exact": "",
+                    "speedup_vs_bitset": "",
+                }
+            )
+    scaling = results["scaling_curve"]
+    for n_key, block in scaling["by_n"].items():
+        ram = block["ram"]["by_method"]
+        speed = {(r["regime"], r["selectivity"]): r for r in block["speedups"]}
+        for regime in scaling["meta"]["regimes"]:
+            for sel in scaling["meta"]["selectivities"]:
+                for method in scaling["meta"]["methods"]:
+                    cell = block["cells"][regime][str(sel)][method]
+                    info = ram[method]
+                    sp = speed.get((regime, sel), {})
+                    rows.append(
+                        {
+                            "experiment": "scaling_curve",
+                            "n_vectors": int(n_key),
+                            "dataset": "hard_intrinsic",
+                            "predicate_type": "equality",
+                            "regime": regime,
+                            "family": "scaling",
+                            "selectivity": sel,
+                            "method": method,
+                            "recall_at_10": cell["recall"],
+                            "p50_ms": cell["p50_ms"],
+                            "p99_ms": cell["p99_ms"],
+                            "mean_dist_evals": cell["mean_dist_evals"],
+                            "false_positive_cutover_rate": "",
+                            "detector_fire_rate": "",
+                            "time_to_detect_hops": "",
+                            "time_to_detect_evals": "",
+                            "midsearch_cutover_rate": "",
+                            "ram_bytes": info["bytes"],
+                            "ram_ratio_vs_graph": info["ratio_vs_graph"],
+                            "ram_ratio_vs_graph_fp32": info["ratio_vs_graph_fp32"],
+                            "speedup_vs_exact": sp.get("speedup_vs_exact", "")
+                            if method == "AtlasAdaptiveHNSW+QuantCutover"
+                            else "",
+                            "speedup_vs_bitset": sp.get("speedup_vs_bitset", "")
+                            if method == "AtlasAdaptiveHNSW+QuantCutover"
+                            else "",
+                        }
+                    )
+    return rows
+
+
 def iter_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
+    if results.get("meta", {}).get("version") == "v5" or "trigger_ablation" in results:
+        return iter_v5_csv_rows(results)
     rows: list[dict[str, Any]] = []
     datasets = results.get("datasets")
     if not datasets:
@@ -173,8 +337,9 @@ def write_run_archive(
     metadata = collect_metadata(results, version=version)
     (run_dir / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     rows = iter_csv_rows(results)
+    columns = V5_CSV_COLUMNS if (version == "v5" or results.get("meta", {}).get("version") == "v5") else CSV_COLUMNS
     with (run_dir / "results.csv").open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(CSV_COLUMNS))
+        writer = csv.DictWriter(fh, fieldnames=list(columns))
         writer.writeheader()
         for row in rows:
             writer.writerow(row)

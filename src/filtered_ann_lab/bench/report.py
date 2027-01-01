@@ -190,7 +190,161 @@ def _render_dataset(results: dict[str, Any], heading_prefix: str = "") -> list[s
     return lines
 
 
+def _fmt_rate(x: float) -> str:
+    return f"{100.0 * x:.2f}%"
+
+
+def render_v5_report(results: dict[str, Any]) -> str:
+    meta = results["meta"]
+    ablation = results["trigger_ablation"]
+    scaling = results["scaling_curve"]
+    am = ablation["meta"]
+    lines: list[str] = []
+    lines.append("# Filtered ANN Lab — v5 Benchmark Report")
+    lines.append("")
+    lines.append(
+        f"v5 suite: trigger ablation on **N={am['n_vectors']}**, **D={am['dim']}**, "
+        f"**Q={am['n_queries']}** `hard_intrinsic`, plus scaling "
+        f"**N={' → '.join(str(n) for n in scaling['meta']['ns'])}**, "
+        f"**Q={scaling['meta']['n_queries']}**. Wall time **{meta.get('wall_seconds', 0.0):.2f}s**."
+    )
+    lines.append("")
+    lines.append(meta.get("timing_boundary", TIMING_FALLBACK))
+    lines.append("")
+    lines.append("## Experiment 1 — Trigger-mechanism ablation")
+    lines.append("")
+    lines.append(
+        f"Shared graph `M={am['m']}`, `efConstruction={am['ef_construction']}`, "
+        f"`efSearch={am['ef_search']}`. Build **{am['build_seconds']:.2f}s**. "
+        f"Unfiltered Recall@10 = **{am['unfiltered_recall']:.4f}**. "
+        f"Atlas `K={am['atlas_k']}` (**{am['atlas_bytes']} bytes**), "
+        f"1-bit sidecar **{am['sidecar_bytes']} bytes**. "
+        f"Exact-scan floor held at **{am['exact_scan_threshold']}** so 10%–25% cells "
+        f"exercise the mid-search trigger rather than the v4 cardinality floor."
+    )
+    lines.append("")
+    lines.append(
+        "Policies vary only the mid-search trigger: `WaldSPRT`, `NaiveWindow` "
+        "(W=30, pass rate < 5%), `BudgetOnly`, and `UpfrontOnly`."
+    )
+    lines.append("")
+    if ablation.get("trap_checks"):
+        lines.append("### Extreme-trap generator checks")
+        lines.append("")
+        lines.append("| Selectivity | Local k | Mean local match rate | Max local match rate | Mean global selectivity |")
+        lines.append("|---:|---:|---:|---:|---:|")
+        for sel, check in ablation["trap_checks"].items():
+            lines.append(
+                f"| {_fmt_pct(float(sel))} | {check['local_k']} | "
+                f"{_fmt_rate(check['mean_local_match_rate'])} | "
+                f"{_fmt_rate(check['max_local_match_rate'])} | "
+                f"{_fmt_rate(check['mean_global_selectivity'])} |"
+            )
+        lines.append("")
+    lines.append("### Ablation cells")
+    lines.append("")
+    lines.append(
+        "| Family | Regime | Selectivity | Policy | Recall@10 | p50 ms | p99 ms | Mean dist evals | FP cutover | Detector fire | Time-to-detect hops | Time-to-detect evals | Mid-search cutover |"
+    )
+    lines.append("|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for cell in ablation["cells"].values():
+        for policy, row in cell["policies"].items():
+            fp = (
+                _fmt_rate(row["false_positive_cutover_rate"])
+                if cell["family"] == "false_alarm"
+                else "—"
+            )
+            lines.append(
+                f"| `{cell['family']}` | `{cell['regime']}` | {_fmt_pct(cell['selectivity'])} | "
+                f"`{policy}` | {row['recall']:.3f} | {_fmt_ms(row['p50_ms'])} | "
+                f"{_fmt_ms(row['p99_ms'])} | {row['mean_dist_evals']:.1f} | {fp} | "
+                f"{_fmt_rate(row['detector_fire_rate'])} | "
+                f"{row['mean_time_to_detect_hops']:.1f} | {row['mean_time_to_detect_evals']:.1f} | "
+                f"{_fmt_rate(row['midsearch_cutover_rate'])} |"
+            )
+    lines.append("")
+    lines.append("### Honest verdict")
+    lines.append("")
+    for item in results.get("verdict", []):
+        lines.append(f"- {item}")
+    lines.append("")
+    lines.append("## Experiment 2 — Scaling curve")
+    lines.append("")
+    sm = scaling["meta"]
+    lines.append(
+        f"`hard_intrinsic`, **D={sm['dim']}**, **Q={sm['n_queries']}**, equality predicates, "
+        f"regimes `{', '.join(sm['regimes'])}`, selectivities "
+        f"{', '.join(_fmt_pct(s) for s in sm['selectivities'])}. {sm.get('note', '')}"
+    )
+    lines.append("")
+    lines.append("### Build parameters and unfiltered HNSW Recall@10")
+    lines.append("")
+    lines.append("| N | M | efConstruction | efSearch | Build s | Unfiltered Recall@10 | Atlas K |")
+    lines.append("|---:|---:|---:|---:|---:|---:|---:|")
+    for n_key, block in scaling["by_n"].items():
+        bm = block["meta"]
+        lines.append(
+            f"| {bm['n_vectors']} | {bm['m']} | {bm['ef_construction']} | {bm['ef_search']} | "
+            f"{bm['build_seconds']:.2f} | {bm['unfiltered_recall']:.4f} | {bm['atlas_k']} |"
+        )
+    lines.append("")
+    for n_key, block in scaling["by_n"].items():
+        bm = block["meta"]
+        ram = block["ram"]
+        lines.append(f"### N={bm['n_vectors']}")
+        lines.append("")
+        lines.append(
+            "| Regime | Selectivity | Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | RAM bytes | RAM vs graph | RAM vs graph+FP32 |"
+        )
+        lines.append("|---|---:|---|---:|---:|---:|---:|---:|---:|---:|")
+        for regime in sm["regimes"]:
+            for sel in sm["selectivities"]:
+                for method in sm["methods"]:
+                    cell = block["cells"][regime][str(sel)][method]
+                    info = ram["by_method"][method]
+                    lines.append(
+                        f"| `{regime}` | {_fmt_pct(sel)} | `{method}` | {cell['recall']:.3f} | "
+                        f"{_fmt_ms(cell['p50_ms'])} | {_fmt_ms(cell['p99_ms'])} | "
+                        f"{cell['mean_dist_evals']:.1f} | {info['bytes']} | "
+                        f"{info['ratio_vs_graph']:.3f} | {info['ratio_vs_graph_fp32']:.3f} |"
+                    )
+        lines.append("")
+        lines.append("| Regime | Selectivity | Atlas p50 ms | ExactSIMD p50 ms | BitsetHNSW p50 ms | Speedup vs ExactSIMD | Speedup vs BitsetHNSW |")
+        lines.append("|---|---:|---:|---:|---:|---:|---:|")
+        for row in block["speedups"]:
+            lines.append(
+                f"| `{row['regime']}` | {_fmt_pct(row['selectivity'])} | "
+                f"{_fmt_ms(row['atlas_p50_ms'])} | {_fmt_ms(row['exact_p50_ms'])} | "
+                f"{_fmt_ms(row['bitset_p50_ms'])} | {row['speedup_vs_exact']:.2f}× | "
+                f"{row['speedup_vs_bitset']:.2f}× |"
+            )
+        lines.append("")
+        lines.append(
+            f"Atlas RAM at N={bm['n_vectors']}: atlas **{ram['atlas_bytes']} bytes**, "
+            f"sidecar **{ram['sidecar_bytes']} bytes**, method **{ram['atlas_method_bytes']} bytes** "
+            f"plus FP32 vectors."
+        )
+        lines.append("")
+    lines.append("### Speedup versus N")
+    lines.append("")
+    lines.append("| N | Mean Atlas speedup vs ExactSIMD | Mean Atlas speedup vs BitsetHNSW |")
+    lines.append("|---:|---:|---:|")
+    for n_key, block in scaling["by_n"].items():
+        vs_e = [row["speedup_vs_exact"] for row in block["speedups"]]
+        vs_b = [row["speedup_vs_bitset"] for row in block["speedups"]]
+        mean_e = sum(vs_e) / len(vs_e) if vs_e else 0.0
+        mean_b = sum(vs_b) / len(vs_b) if vs_b else 0.0
+        lines.append(f"| {n_key} | {mean_e:.2f}× | {mean_b:.2f}× |")
+    lines.append("")
+    return "\n".join(lines)
+
+
+TIMING_FALLBACK = "Timing includes runtime predicate evaluation for every method."
+
+
 def render_report(results: dict[str, Any]) -> str:
+    if results.get("meta", {}).get("version") == "v5" or "trigger_ablation" in results:
+        return render_v5_report(results)
     lines: list[str] = []
     lines.append("# Filtered ANN Lab — Benchmark Report")
     lines.append("")

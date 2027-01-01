@@ -22,6 +22,8 @@ from filtered_ann_lab.workloads.vectors import ClusteredDataset
 
 SELECTIVITIES: tuple[float, ...] = (0.0005, 0.001, 0.005, 0.01, 0.05, 0.10, 0.25, 0.50)
 CORRELATION_REGIMES: tuple[str, ...] = ("uncorrelated", "positive", "adversarial")
+EXTREME_TRAP_REGIME = "extreme_trap"
+V5_ABLATION_REGIMES: tuple[str, ...] = ("extreme_trap", "uncorrelated", "adversarial")
 
 
 @dataclass
@@ -45,6 +47,7 @@ class FilterWorkload:
     selectivity: float
     predicate_type: str
     queries: list[FilterQuery]
+    query_indexes: list[PredicateIndex] | None = None
 
 
 def _target_count(n: int, selectivity: float) -> int:
@@ -441,6 +444,115 @@ def generate_filter_workload(
     return generate_predicate_workload(
         dataset, regime, selectivity, predicate_type=predicate_type, seed=seed
     )
+
+
+def nearest_query_ids(
+    dataset: ClusteredDataset,
+    query: np.ndarray,
+    local_k: int,
+) -> np.ndarray:
+    """Return the `local_k` corpus IDs closest to `query`."""
+    qi = _query_index(dataset, query)
+    if qi >= 0:
+        d2 = _query_distance_table(dataset)[qi]
+    else:
+        diff = dataset.vectors - query
+        d2 = np.einsum("ij,ij->i", diff, diff)
+    take = max(1, min(int(local_k), dataset.n))
+    if take >= dataset.n:
+        return np.arange(dataset.n, dtype=np.int32)
+    pick = np.argpartition(d2, take - 1)[:take]
+    return pick.astype(np.int32)
+
+
+def local_match_rate(matching_mask: np.ndarray, neighbor_ids: np.ndarray) -> float:
+    if neighbor_ids.size == 0:
+        return 0.0
+    return float(np.mean(matching_mask[neighbor_ids] != 0))
+
+
+def default_trap_local_k(n: int) -> int:
+    return int(max(200, min(n, int(round(0.01 * n)))))
+
+
+def generate_extreme_trap_workload(
+    dataset: ClusteredDataset,
+    selectivity: float,
+    seed: int = 0,
+    local_k: int | None = None,
+    predicate_type: str = "equality",
+) -> FilterWorkload:
+    """Anti-correlated trap: nearest neighbors almost never match, global s stays high.
+
+    Each query gets its own equality predicate. The closest `local_k` vectors
+    (default max(200, 1% of N)) are excluded from the match set so HNSW walks an
+    adversarial desert around the query, while the far side of the corpus is
+    filled to the requested 15%–25% global selectivity.
+    """
+    if predicate_type != "equality":
+        raise ValueError("extreme trap currently materializes equality predicates")
+    if local_k is None:
+        local_k = default_trap_local_k(dataset.n)
+    rng = np.random.default_rng(seed + 911)
+    target = _target_count(dataset.n, selectivity)
+    queries: list[FilterQuery] = []
+    indexes: list[PredicateIndex] = []
+    dummy_attrs = None
+    dummy_index = None
+    for qi in range(dataset.queries.shape[0]):
+        query = dataset.queries[qi]
+        near = nearest_query_ids(dataset, query, local_k)
+        banned = np.zeros(dataset.n, dtype=bool)
+        banned[near] = True
+        eligible = np.flatnonzero(~banned).astype(np.int32)
+        take = min(target, int(eligible.size))
+        chosen = rng.choice(eligible, size=take, replace=False).astype(np.int32)
+        category = np.zeros(dataset.n, dtype=np.int32)
+        category[chosen] = 1
+        attrs = AttributeTable(
+            category=np.ascontiguousarray(category, dtype=np.int32),
+            price=np.zeros(dataset.n, dtype=np.float64),
+            timestamp=np.zeros(dataset.n, dtype=np.float64),
+            n_categories=2,
+        )
+        pindex = PredicateIndex(attrs)
+        pred = Eq(attr="category", values=(1,))
+        bitmap = pindex.evaluate(pred)
+        ids = bitmap_to_ids(bitmap)
+        mask = mask_from_bitmap(dataset.n, bitmap)
+        queries.append(
+            FilterQuery(
+                query=query,
+                predicate=pred,
+                matching_ids=ids,
+                matching_mask=mask,
+                selectivity=float(ids.size) / float(dataset.n),
+                regime=EXTREME_TRAP_REGIME,
+                predicate_type=predicate_type,
+                query_cluster=int(dataset.query_labels[qi]),
+            )
+        )
+        indexes.append(pindex)
+        dummy_attrs = attrs
+        dummy_index = pindex
+    if dummy_attrs is None or dummy_index is None:
+        raise ValueError("extreme trap workload requires at least one query")
+    return FilterWorkload(
+        dataset=dataset,
+        attrs=dummy_attrs,
+        index=dummy_index,
+        regime=EXTREME_TRAP_REGIME,
+        selectivity=selectivity,
+        predicate_type=predicate_type,
+        queries=queries,
+        query_indexes=indexes,
+    )
+
+
+def workload_index_for_query(workload: FilterWorkload, query_i: int) -> PredicateIndex:
+    if workload.query_indexes is not None:
+        return workload.query_indexes[query_i]
+    return workload.index
 
 
 def mean_matching_cluster_distance(

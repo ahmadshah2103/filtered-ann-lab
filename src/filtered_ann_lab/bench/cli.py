@@ -10,6 +10,7 @@ from pathlib import Path
 from filtered_ann_lab.bench.archive import write_run_archive
 from filtered_ann_lab.bench.report import render_report, write_report
 from filtered_ann_lab.bench.runner import run_benchmark
+from filtered_ann_lab.bench.v5 import run_v5_benchmark
 from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES
 from filtered_ann_lab.workloads.vectors import DATASET_KINDS
 
@@ -38,6 +39,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json-output", type=str, default=None)
     p.add_argument("--run-root", type=str, default="benchmarks/runs")
     p.add_argument("--version-tag", type=str, default="v4")
+    p.add_argument("--suite", type=str, default="v4", choices=("v4", "v5"))
+    p.add_argument("--scale-queries", type=int, default=30)
+    p.add_argument("--scale-ns", type=str, default="50000,100000,200000")
+    p.add_argument("--scale-ef-construction", type=int, default=128)
     p.add_argument("--no-archive", action="store_true")
     p.add_argument(
         "--datasets",
@@ -54,8 +59,51 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _run_v5(args: argparse.Namespace) -> int:
+    scale_ns = tuple(int(x.strip()) for x in args.scale_ns.split(",") if x.strip())
+    results = run_v5_benchmark(
+        ablation_n=args.n_vectors,
+        ablation_q=args.queries,
+        scale_q=args.scale_queries,
+        dim=args.dim,
+        seed=args.seed,
+        scale_ns=scale_ns,
+        ablation_ef_construction=args.ef_construction,
+        scale_ef_construction=args.scale_ef_construction,
+        ef_search=args.ef_search,
+        m=args.m,
+        k=args.k,
+        sidecar_kind=args.sidecar_kind,
+        rerank_k=args.rerank_k,
+    )
+    report_md = render_report(results)
+    out = write_report(results, args.output)
+    print(f"Wrote {out}")
+    version = "v5"
+    if not args.no_archive:
+        run_dir = write_run_archive(
+            results,
+            report_md,
+            root=args.run_root,
+            version=version,
+        )
+        print(f"Archived immutable run to {run_dir}")
+    print(
+        f"v5 ablation N={args.n_vectors} D={args.dim} Q={args.queries}  "
+        f"scale_ns={','.join(str(n) for n in scale_ns)}  "
+        f"wall={results['meta']['wall_seconds']:.2f}s"
+    )
+    for item in results.get("verdict", []):
+        print(f"  {item}")
+    if args.json_output:
+        Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.suite == "v5":
+        return _run_v5(args)
     if args.n_vectors > 1_000_000:
         print("n-vectors is capped at 1,000,000", file=sys.stderr)
         return 2
@@ -105,6 +153,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.json_output:
         Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")
     return 0
+
+
+def main_v5(argv: list[str] | None = None) -> int:
+    args = list(argv) if argv is not None else sys.argv[1:]
+    if "--suite" not in args:
+        args = ["--suite", "v5", *args]
+    return main(args)
 
 
 if __name__ == "__main__":

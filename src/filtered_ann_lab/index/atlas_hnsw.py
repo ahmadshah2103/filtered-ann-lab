@@ -11,6 +11,15 @@ from filtered_ann_lab.index.hnsw import HNSWIndex, SearchStats
 from filtered_ann_lab.index.kernels import MODE_BITSET, MODE_RACORN
 from filtered_ann_lab.index.quant import merge_topk
 from filtered_ann_lab.index.sprt import sprt_config_for_selectivity
+from filtered_ann_lab.index.triggers import (
+    NAIVE_RATE_THRESHOLD,
+    NAIVE_WINDOW,
+    TRIGGER_POLICIES,
+    atlas_cutover_enabled,
+    budget_enabled,
+    detector_enabled,
+    trigger_mode_for_policy,
+)
 from filtered_ann_lab.workloads.predicates import Predicate
 
 
@@ -33,14 +42,22 @@ class AtlasAdaptiveHNSW(CostBoundedAdaptiveHNSW):
         teleport_clusters: int = 8,
         teleport_per_cluster: int = 4,
         teleport_max_seeds: int = 16,
+        trigger_policy: str = "WaldSPRT",
+        naive_window: int = NAIVE_WINDOW,
+        naive_threshold: float = NAIVE_RATE_THRESHOLD,
         **kwargs,
     ) -> None:
+        if trigger_policy not in TRIGGER_POLICIES:
+            raise ValueError(f"unknown trigger policy {trigger_policy}")
         kwargs.setdefault("use_teleport", False)
-        kwargs.setdefault("use_quant_cutover", True)
-        kwargs.setdefault("calibrate_budget", True)
+        kwargs.setdefault("use_quant_cutover", trigger_policy != "UpfrontOnly")
+        kwargs.setdefault("calibrate_budget", trigger_policy != "UpfrontOnly")
         kwargs.setdefault("use_ema", False)
         kwargs.setdefault("name", "AtlasAdaptiveHNSW+QuantCutover")
         super().__init__(index, **kwargs)
+        self.trigger_policy = trigger_policy
+        self.naive_window = int(naive_window)
+        self.naive_threshold = float(naive_threshold)
         self.atlas = atlas if atlas is not None else AnchorAtlas(
             index.vectors, k=atlas_k, seed=atlas_seed
         )
@@ -51,6 +68,10 @@ class AtlasAdaptiveHNSW(CostBoundedAdaptiveHNSW):
         self.last_atlas_empty_skips = 0
         self.last_atlas_probes = 0
         self.last_first_pass_sprt_abort = False
+        self.last_trigger_fired = False
+        self.last_trigger_hops = 0
+        self.last_trigger_dist_evals = 0
+        self.last_midsearch_cutover = False
         self.atlas_trigger_count = 0
         self.cutover = CutoverStats()
 
@@ -110,6 +131,9 @@ class AtlasAdaptiveHNSW(CostBoundedAdaptiveHNSW):
             use_bridges=self.use_ema,
             dist_budget=budget,
             racorn_b=self.racorn_b,
+            trigger_mode=trigger_mode_for_policy(self.trigger_policy),
+            naive_w=self.naive_window,
+            naive_thresh=self.naive_threshold,
         )
 
     def search(
@@ -132,6 +156,10 @@ class AtlasAdaptiveHNSW(CostBoundedAdaptiveHNSW):
         self.last_atlas_empty_skips = 0
         self.last_atlas_probes = 0
         self.last_first_pass_sprt_abort = False
+        self.last_trigger_fired = False
+        self.last_trigger_hops = 0
+        self.last_trigger_dist_evals = 0
+        self.last_midsearch_cutover = False
         self.atlas.reset_query_stats()
 
         if n_match == 0:
@@ -146,7 +174,10 @@ class AtlasAdaptiveHNSW(CostBoundedAdaptiveHNSW):
             return self._keep_matching(out_ids, out_d, stats)
 
         sel = selectivity_hint if selectivity_hint is not None else (n_match / max(self.index.n, 1))
-        budget = self.work_budget(n_match)
+        use_budget = budget_enabled(self.trigger_policy)
+        use_detector = detector_enabled(self.trigger_policy)
+        use_cutover = atlas_cutover_enabled(self.trigger_policy)
+        budget = self.work_budget(n_match) if use_budget else 0
         cfg = sprt_config_for_selectivity(sel, window=self.sprt_window)
         high_s = sel >= self.high_selectivity
         mode = MODE_BITSET if high_s else MODE_RACORN
@@ -160,13 +191,18 @@ class AtlasAdaptiveHNSW(CostBoundedAdaptiveHNSW):
             budget=budget,
             cfg=cfg,
             seeds=None,
-            sprt_enable=True,
+            sprt_enable=use_detector,
         )
         self.last_graph_dist_evals = int(stats.dist_evals)
         self.last_first_pass_sprt_abort = bool(stats.sprt_abort)
+        if stats.sprt_abort or stats.budget_abort:
+            self.last_trigger_fired = bool(stats.sprt_abort)
+            self.last_trigger_hops = int(stats.hops)
+            self.last_trigger_dist_evals = int(stats.dist_evals)
+            self.last_midsearch_cutover = True
 
         atlas_evals = 0
-        if stats.sprt_abort:
+        if stats.sprt_abort and use_cutover:
             bitmap = self._ensure_bitmap()
             seeds = self.atlas.teleport_seeds(
                 query,
@@ -180,7 +216,7 @@ class AtlasAdaptiveHNSW(CostBoundedAdaptiveHNSW):
             self.last_atlas_empty_skips = int(self.atlas.last_empty_skips)
             self.last_atlas_probes = int(self.atlas.last_nonempty_probes)
             atlas_evals = int(self.atlas.last_centroid_evals) + int(seeds.size)
-            remain = max(budget - self.last_graph_dist_evals, 1)
+            remain = max(budget - self.last_graph_dist_evals, 1) if use_budget else 0
             if seeds.size:
                 seed_ids, seed_d, seed_stats = self._graph_search(
                     query,
@@ -217,12 +253,13 @@ class AtlasAdaptiveHNSW(CostBoundedAdaptiveHNSW):
             matching_hits = int(np.count_nonzero(mask[out_ids] != 0))
 
         cutover_kind = None
-        if stats.sprt_abort:
-            cutover_kind = "sprt_cutover"
-        elif stats.budget_abort or self.last_graph_dist_evals >= budget:
-            cutover_kind = "budget_cutover"
-        elif matching_hits < min(k, n_match):
-            cutover_kind = "budget_cutover"
+        if use_cutover:
+            if stats.sprt_abort:
+                cutover_kind = "sprt_cutover"
+            elif use_budget and (stats.budget_abort or self.last_graph_dist_evals >= budget):
+                cutover_kind = "budget_cutover"
+            elif matching_hits < min(k, n_match):
+                cutover_kind = "budget_cutover"
 
         if cutover_kind is not None:
             # Residual QuantCutover over A \ visited. Enable the v3 residual path.
@@ -251,10 +288,18 @@ class AtlasAdaptiveHNSW(CostBoundedAdaptiveHNSW):
 
 def make_atlas_method(index: HNSWIndex, **kwargs) -> AtlasAdaptiveHNSW:
     kwargs.setdefault("name", "AtlasAdaptiveHNSW+QuantCutover")
+    kwargs.setdefault("trigger_policy", "WaldSPRT")
+    return AtlasAdaptiveHNSW(index, **kwargs)
+
+
+def make_atlas_policy(index: HNSWIndex, trigger_policy: str, **kwargs) -> AtlasAdaptiveHNSW:
+    kwargs["trigger_policy"] = trigger_policy
+    kwargs.setdefault("name", f"AtlasAdaptiveHNSW+QuantCutover[{trigger_policy}]")
     return AtlasAdaptiveHNSW(index, **kwargs)
 
 
 __all__ = [
     "AtlasAdaptiveHNSW",
     "make_atlas_method",
+    "make_atlas_policy",
 ]
