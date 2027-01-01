@@ -27,6 +27,8 @@ The v10 question is whether a graph-free IVF can close the remaining Fast + Nove
 
 The v11 question is whether that ranking is stable across dimension, top-`k`, and target recall. The same five compiled methods are retuned independently at `D ∈ {128, 384, 768, 1536, 2048}` and `k ∈ {1, 10, 50, 100}` for target Recall@`k` `{0.90, 0.95, 0.98, 0.99}`.
 
+The v12 question is whether those winners survive production VectorDB filters at `D=768/1536`, and whether a zero-tuning router over `(D, k, |S|, target_recall)` can beat every static method without dropping recall.
+
 ## 2. Method: BudgetQuantHNSW
 
 `BudgetQuantHNSW` (`src/filtered_ann_lab/index/budget_quant.py`) keeps four mechanisms and drops two:
@@ -55,6 +57,7 @@ v1 and v2 numbers are recorded in [`docs/research_log.md`](research_log.md) (tho
 | v9 | [`benchmarks/runs/v9_20270101/`](../benchmarks/runs/v9_20270101/) | AVX2 `vpshufb` UpfrontSQ4FastScan vs ExactSIMD / 1-bit / scalar SQ4 / BudgetQuant; 50K–200K; GloVe; real 1M graph |
 | v10 | [`benchmarks/runs/v10_20270101/`](../benchmarks/runs/v10_20270101/) | MaskSwitched-IVF vs ExactSIMD / FastScan / BudgetQuant, plus fixed-`nprobe` and always-FastScan ablations; 50K–200K; GloVe; real 1M |
 | v11 | [`benchmarks/runs/v11_20270102/`](../benchmarks/runs/v11_20270102/) | Dimension × k × Recall Pareto sweep of ExactSIMD / 1-bit / FastScan / MaskSwitchedIVF / BudgetQuant; packed-SQ4 IVF disk trim |
+| v12 | [`benchmarks/runs/v12_20270102/`](../benchmarks/runs/v12_20270102/) | Five real-world filtered-retrieval scenarios at D=768/1536 plus AdaptiveFilteredRouter |
 
 ### 3.1 v3 `hard_intrinsic` (N=50,000, D=384, Q=50)
 
@@ -187,6 +190,23 @@ UpfrontQuantExactSIMD **0.994 / 1.232 ms**, worst **0.930**, **8/72** below 0.98
 
 `N=1,000,000`, `D=128`, `M=16`, `efC=128`, `efS=100`, build **553.98 / 553.89 s**, RAM graph **680,000,000** + FP32 **512,000,000**. Uncorrelated 25%: UpfrontQuant **0.770 / 39.398 ms**, UpfrontSQ4 **1.000 / 60.258 ms**, BudgetQuant **0.907 / 43.192 ms**, BudgetSQ4 **1.000 / 65.718 ms**, ExactSIMD **1.000 / 50.270 ms**. BudgetQuant beat UpfrontQuant p50 in **1/8** cells and beat UpfrontSQ4 in **8/8** only because SQ4 is slower. No compiled graph method is Pareto-optimal at 1M once recall `>= 0.98` is required.
 
+### 3.8 v12 — real-world VectorDB filtered-retrieval scenarios
+
+Source: [`benchmarks/runs/v12_20270102/results.json`](../benchmarks/runs/v12_20270102/results.json). Wall **4352.47 s**. Filter evaluation and ANN search are timed separately.
+
+#### Real-World Scenario Winner Table
+
+| Scale | Best recall-holding static | Static p50 / minR | Router p50 / minR | Router beats every static |
+|---|---|---|---|---|
+| 100K / D=768 / R≥0.95 | UpfrontQuantExactSIMD | 0.840 / 1.000 | 0.899 / 1.000 | no |
+| 100K / D=768 / R≥0.98 | UpfrontQuantExactSIMD | 0.817 / 1.000 | 0.896 / 1.000 | no |
+| 100K / D=1536 / R≥0.95 | BudgetQuantHNSW | 1.095 / 1.000 | 1.346 / 1.000 | no |
+| 100K / D=1536 / R≥0.98 | BudgetQuantHNSW | 1.052 / 1.000 | 1.322 / 1.000 | no |
+| 200K / D=768 / R≥0.95 | UpfrontQuantExactSIMD | 1.941 / 1.000 | 1.960 / 1.000 | no |
+| 200K / D=768 / R≥0.98 | UpfrontQuantExactSIMD | 1.759 / 1.000 | 1.911 / 1.000 | no |
+
+Per-cell winners: ExactSIMD **54/96**, BudgetQuantHNSW **25/96**, MaskSwitchedIVF **10/96**, 1-bit **4/96**, router **3/96**. Full cell table: [`benchmarks/runs/v12_20270102/report.md`](../benchmarks/runs/v12_20270102/report.md).
+
 ## 4. Honest falsifications
 
 1. **Geometry-only `+Bridges`.** v1 AdaptiveBridgeHNSW `+Bridges` moved Recall@10 by **+0.001**. Cluster bridges that ignore the predicate do not repair adversarial deserts.
@@ -201,6 +221,7 @@ UpfrontQuantExactSIMD **0.994 / 1.232 ms**, worst **0.930**, **8/72** below 0.98
 10. **AVX2 SQ4 FastScan Pareto crown.** v9 FastScan keeps min Recall@10 **1.000** and beats scalar SQ4 p50 in **208/224** cells, including **8/8** at 1M. Grid-mean p50 still belongs to ExactSIMD at 50K (**1.434 vs 2.173 ms**) and GloVe (**1.070 vs 1.370 ms**), and to 1-bit at 100K/200K. FastScan is therefore not the overall Pareto winner.
 11. **MaskSwitched-IVF 2×–5× ExactSIMD claim.** v10 MaskSwitchedIVF holds min Recall@10 **1.000** on 50K–200K, GloVe, and all eight 1M cells, and 1M IVF build is **15.98s** versus HNSW **692.00s**. It beats ExactSIMD p50 in only **2/8** 1M cells and never reaches 2× ExactSIMD at 5%–25%. Fixed-`nprobe` recall collapses (1M uncorrelated 1% **0.507**). Density-switch beats always-FastScan p50 in **130/224** cells and **38/58** cells at 1%–5%, which is a real kernel win and still not an ExactSIMD crossover.
 12. **One global compiled winner.** v11 shows the Pareto winner moves with `D` and `k`. At `k=10`, FastScan wins `D=128` because 1-bit min-cell Recall@10 stops at **0.963**; 1-bit wins `D=768/1536/2048` at every listed recall tier, reaching **2.75×** ExactSIMD at `D=1536` `R≥0.90`. At `D=384` `k=100`, ExactSIMD wins every tier because 1-bit best min-cell Recall@100 is **0.942**. MaskSwitchedIVF disk at 100K/`D=384` is **1.157×** raw FP32 after the packed-SQ4 trim.
+13. **v11 winners transfer unchanged, and a zero-tuning router beats every static method.** v12 shows frozen v11 1-bit/IVF shortlists miss whale-tenant recall. After a recall-safe lift, the router holds min Recall@10 **1.000** on every scenario and still loses aggregate p50 to 1-bit at `D=768` (**0.896 vs 0.817 ms** at 100K `R≥0.98`) and to BudgetQuantHNSW at 100K/`D=1536` (**1.322 vs 1.052 ms**).
 
 ## 5. Related work
 
@@ -209,14 +230,14 @@ Cite the archived literature reviews rather than restating them:
 - [`docs/literature_review/general_filtered_ann_pass2.md`](literature_review/general_filtered_ann_pass2.md) — ACORN, RACORN-1, EMA, NaviX, SIEVE, FAVOR, and production engines; prior-art check on SPRT + hard work-budget cutover.
 - [`docs/literature_review/non_hnsw_filtered_ann_families.md`](literature_review/non_hnsw_filtered_ann_families.md) — Bitmap-pruned IVF-RaBitQ, SOAR dual assignment, expander graphs, and the fiber-atlas idea later measured as Anchor Atlas.
 
-The empirical contribution of v6 was the Occam reduction to BudgetQuantHNSW. The empirical contribution of v7 is the correction: against a fair 1-bit scan of `A`, that graph hybrid is not the latency champion. Its remaining advantage is recall, because residual fill plus FP32 graph ranking holds `>= 0.98` where top-`4k` 1-bit rerank does not. The empirical contribution of v8 is the compiled confirmation: equal C99 footing does not create a graph crossover through 1M, and SQ4 rather than HNSW is what repairs the 1-bit recall holes. The empirical contribution of v9 is the SIMD follow-up: AVX2 FastScan removes most of the scalar SQ4 tax and can beat ExactSIMD on two 1M 25% cells, but it does not take the recall-constrained latency crown. The empirical contribution of v10 is the IVF follow-up: MaskSwitched-IVF keeps 1.000 recall with a graph-free build two orders of magnitude faster than 1M HNSW, and density-switching helps at low selectivity, but holding 0.98 recall required scoring essentially all of `A`, so the method does not deliver the hoped-for 2×–5× ExactSIMD win. The empirical contribution of v11 is the frontier: 1-bit scan becomes a multi-x ExactSIMD winner as dimension grows at `k=10`, while raising `k` to 50–100 returns the high-recall crown to ExactSIMD.
+The empirical contribution of v6 was the Occam reduction to BudgetQuantHNSW. The empirical contribution of v7 is the correction: against a fair 1-bit scan of `A`, that graph hybrid is not the latency champion. Its remaining advantage is recall, because residual fill plus FP32 graph ranking holds `>= 0.98` where top-`4k` 1-bit rerank does not. The empirical contribution of v8 is the compiled confirmation: equal C99 footing does not create a graph crossover through 1M, and SQ4 rather than HNSW is what repairs the 1-bit recall holes. The empirical contribution of v9 is the SIMD follow-up: AVX2 FastScan removes most of the scalar SQ4 tax and can beat ExactSIMD on two 1M 25% cells, but it does not take the recall-constrained latency crown. The empirical contribution of v10 is the IVF follow-up: MaskSwitched-IVF keeps 1.000 recall with a graph-free build two orders of magnitude faster than 1M HNSW, and density-switching helps at low selectivity, but holding 0.98 recall required scoring essentially all of `A`, so the method does not deliver the hoped-for 2×–5× ExactSIMD win. The empirical contribution of v11 is the frontier: 1-bit scan becomes a multi-x ExactSIMD winner as dimension grows at `k=10`, while raising `k` to 50–100 returns the high-recall crown to ExactSIMD. The empirical contribution of v12 is the production-filter check: real compound bitmaps are cheap except ecommerce ranges, ExactSIMD owns small match sets, IVF owns intra-tenant whales, BudgetQuant wins several broad filters and then misses 200K recall, and a zero-tuning router can hold recall without becoming the aggregate latency winner.
 
 ## 6. Honest limitations and future work
 
 - **Scale.** v8 builds a real 1M HNSW at `D=128`. A 1M×384d compiled build was not run on this VM. Unfiltered 1M Recall@10 is **0.643** at `efSearch=100`.
 - **Top-`4k` recall.** 1-bit top-`4k` still misses 0.98 at 200K, on GloVe, and severely at 1M (**0.770** at uncorrelated 25%). SQ4 + `4k` holds **1.000** on those suites. BudgetQuant residual 1-bit fill also misses 0.98 at 1M.
 - **Unfiltered GloVe recall.** v8 C99 HNSW unfiltered Recall@10 on the 50K GloVe-100 subset is **0.918** at `efSearch=100`. Filtered SQ4 methods still reach **1.000** via residual fill.
-- **Synthetic predicates on real vectors.** Experiment 2 uses genuine public GloVe vectors and held-out queries; category/price/timestamp attributes are still generated. A fully real metadata corpus is future work.
+- **Synthetic predicates on real vectors.** Experiment 2 uses genuine public GloVe vectors and held-out queries; category/price/timestamp attributes are still generated. v12 adds production-shaped synthetic metadata and correlated embeddings, still not a live tenant corpus.
 - **Dynamic updates.** The lab is bulk-build only. Inserts, deletes, and predicate-index maintenance are not measured.
 - **Multi-thread throughput.** Timings are single-process query latency (`perf_counter` and `time.process_time()`). Concurrent QPS is out of scope.
 - **Low-selectivity tax.** Below the 8500 floor, BudgetQuantHNSW is a few hundredths of a millisecond slower than ExactSIMD because of mask bind and sidecar setup. Grid-mean p50 still beats ExactSIMD because 25%–50% cells dominate the average.
@@ -228,7 +249,7 @@ The empirical contribution of v6 was the Occam reduction to BudgetQuantHNSW. The
 python -m pip install -e ".[dev]"
 ruff check src tests scripts
 pytest
-filtered-ann-v11 --output benchmarks/latest_report.md
+filtered-ann-v12 --output benchmarks/latest_report.md --run-200k-768
 python scripts/generate_figures.py
 ```
 

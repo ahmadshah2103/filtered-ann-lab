@@ -113,6 +113,37 @@ V11_CSV_COLUMNS = (
     "winner",
 )
 
+V12_CSV_COLUMNS = (
+    "scale",
+    "n_vectors",
+    "dim",
+    "scenario",
+    "variant",
+    "recall_tier",
+    "method",
+    "mean_selectivity",
+    "mean_n_match",
+    "filter_p50_ms",
+    "filter_p95_ms",
+    "filter_p99_ms",
+    "recall_at_10",
+    "min_recall",
+    "p50_ms",
+    "p95_ms",
+    "p99_ms",
+    "cpu_p50_ms",
+    "cpu_p99_ms",
+    "e2e_p50_ms",
+    "build_wall_s",
+    "ivf_build_wall_s",
+    "ram_bytes",
+    "disk_raw_bytes",
+    "disk_compressed_bytes",
+    "disk_ratio_vs_fp32_raw",
+    "route_mode",
+    "winner",
+)
+
 V6_CSV_COLUMNS = (
     "experiment",
     "n_vectors",
@@ -656,7 +687,72 @@ def collect_v11_metadata(results: dict[str, Any], version: str) -> dict[str, Any
     }
 
 
+def collect_v12_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    meta = results.get("meta", {})
+    isa = meta.get("isa") or {}
+    cpu = cpu_simd_flags()
+    scales = []
+    scenario_configs = {}
+    for scale_key, scale in (results.get("scales") or {}).items():
+        sm = scale.get("meta") or {}
+        scales.append(
+            {
+                "scale": scale_key,
+                "n_vectors": sm.get("n_vectors"),
+                "dim": sm.get("dim"),
+                "n_queries": sm.get("n_queries"),
+                "hnsw_build_wall_s": sm.get("hnsw_build_wall_s"),
+                "ivf_build_wall_s": sm.get("ivf_build_wall_s"),
+            }
+        )
+        for scenario, block in (scale.get("scenarios") or {}).items():
+            scenario_configs[f"{scale_key}/{scenario}"] = {
+                "config": (block.get("meta") or {}).get("config"),
+                "variants": (block.get("meta") or {}).get("variants"),
+                "seed": (block.get("meta") or {}).get("seed"),
+                "build_wall_s": (block.get("meta") or {}).get("build_wall_s"),
+                "ivf_build_wall_s": (block.get("meta") or {}).get("ivf_build_wall_s"),
+                "unfiltered_recall": (block.get("meta") or {}).get("unfiltered_recall"),
+            }
+    return {
+        "git_sha": git_sha(),
+        "version": version,
+        "timestamp_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "random_seed": meta.get("seed"),
+        "n_vectors": meta.get("n_vectors"),
+        "dims": meta.get("dims"),
+        "scenarios": meta.get("scenarios"),
+        "n_queries": meta.get("n_queries"),
+        "k": meta.get("k"),
+        "hnsw_params": {
+            "M": meta.get("m"),
+            "efConstruction": meta.get("ef_construction"),
+            "efSearch": meta.get("ef_search"),
+        },
+        "cpu_model": cpu.get("cpu_model") or cpu_model(),
+        "cpu_simd": cpu.get("simd"),
+        "ram_total_bytes": ram_total_bytes(),
+        "python_version": sys.version.split()[0],
+        "numpy_version": _pkg_version("numpy"),
+        "pyroaring_version": _pkg_version("pyroaring"),
+        "compiled": True,
+        "c99_compile_flags": meta.get("c99_compile_flags"),
+        "isa": isa,
+        "fastscan_uses_avx2": isa.get("fastscan_uses_avx2"),
+        "isa_flag_names": isa.get("isa_flag_names"),
+        "total_wall_time_s": float(meta.get("wall_seconds") or 0.0),
+        "recall_tiers": meta.get("recall_tiers"),
+        "methods": meta.get("methods"),
+        "run_200k_768": meta.get("run_200k_768"),
+        "scales": scales,
+        "scenario_configs": scenario_configs,
+        "timing_boundary": meta.get("timing_boundary"),
+    }
+
+
 def collect_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    if version == "v12" or results.get("meta", {}).get("version") == "v12":
+        return collect_v12_metadata(results, version=version)
     if version == "v11" or results.get("meta", {}).get("version") == "v11":
         return collect_v11_metadata(results, version=version)
     if version == "v10" or results.get("meta", {}).get("version") == "v10":
@@ -1087,7 +1183,66 @@ def iter_v11_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def iter_v12_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    winners = {
+        (
+            row["scale"],
+            row["scenario"],
+            row["variant"],
+            str(row["recall_tier"]),
+        ): row.get("winner", "")
+        for row in results.get("winner_table") or []
+    }
+    for scale_key, scale in (results.get("scales") or {}).items():
+        for scenario, block in (scale.get("scenarios") or {}).items():
+            ram = (block.get("ram") or {}).get("by_method") or {}
+            storage = (block.get("storage") or {}).get("by_method") or {}
+            bmeta = block.get("meta") or {}
+            for variant, vblock in (block.get("variants") or {}).items():
+                filt = vblock.get("filter") or {}
+                for tier, tblock in (vblock.get("tiers") or {}).items():
+                    for method, cell in (tblock.get("methods") or {}).items():
+                        disk = storage.get(method) or {}
+                        rows.append(
+                            {
+                                "scale": scale_key,
+                                "n_vectors": bmeta.get("n_vectors"),
+                                "dim": bmeta.get("dim"),
+                                "scenario": scenario,
+                                "variant": variant,
+                                "recall_tier": tier,
+                                "method": method,
+                                "mean_selectivity": filt.get("mean_selectivity"),
+                                "mean_n_match": filt.get("mean_n_match"),
+                                "filter_p50_ms": filt.get("p50_ms"),
+                                "filter_p95_ms": filt.get("p95_ms"),
+                                "filter_p99_ms": filt.get("p99_ms"),
+                                "recall_at_10": cell.get("recall"),
+                                "min_recall": cell.get("min_recall"),
+                                "p50_ms": cell.get("p50_ms"),
+                                "p95_ms": cell.get("p95_ms"),
+                                "p99_ms": cell.get("p99_ms"),
+                                "cpu_p50_ms": cell.get("cpu_p50_ms"),
+                                "cpu_p99_ms": cell.get("cpu_p99_ms"),
+                                "e2e_p50_ms": float(filt.get("p50_ms") or 0.0)
+                                + float(cell.get("p50_ms") or 0.0),
+                                "build_wall_s": bmeta.get("build_wall_s"),
+                                "ivf_build_wall_s": bmeta.get("ivf_build_wall_s"),
+                                "ram_bytes": (ram.get(method) or {}).get("bytes", 0),
+                                "disk_raw_bytes": disk.get("raw_bytes", 0),
+                                "disk_compressed_bytes": disk.get("compressed_bytes", 0),
+                                "disk_ratio_vs_fp32_raw": disk.get("ratio_vs_fp32_raw", 0.0),
+                                "route_mode": cell.get("route_mode", ""),
+                                "winner": winners.get((scale_key, scenario, variant, str(tier)), ""),
+                            }
+                        )
+    return rows
+
+
 def iter_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
+    if results.get("meta", {}).get("version") == "v12":
+        return iter_v12_csv_rows(results)
     if results.get("meta", {}).get("version") == "v11":
         return iter_v11_csv_rows(results)
     if results.get("meta", {}).get("version") in ("v8", "v9", "v10") or "million_crossover" in results:
@@ -1165,7 +1320,9 @@ def write_run_archive(
     metadata = collect_metadata(results, version=version)
     (run_dir / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     rows = iter_csv_rows(results)
-    if version == "v11" or results.get("meta", {}).get("version") == "v11":
+    if version == "v12" or results.get("meta", {}).get("version") == "v12":
+        columns = V12_CSV_COLUMNS
+    elif version == "v11" or results.get("meta", {}).get("version") == "v11":
         columns = V11_CSV_COLUMNS
     elif version in ("v7", "v8", "v9", "v10") or results.get("meta", {}).get("version") in (
         "v7",
@@ -1194,5 +1351,35 @@ def write_run_archive(
         )
         (run_dir / "k_recall_matrix.json").write_text(
             json.dumps(matrices.get("k_recall") or {}, indent=2), encoding="utf-8"
+        )
+    if version == "v12" or results.get("meta", {}).get("version") == "v12":
+        configs = {}
+        for scale_key, scale in (results.get("scales") or {}).items():
+            configs[scale_key] = {
+                "meta": scale.get("meta"),
+                "scenarios": {
+                    name: {
+                        "config": (block.get("meta") or {}).get("config"),
+                        "variants": (block.get("meta") or {}).get("variants"),
+                        "seed": (block.get("meta") or {}).get("seed"),
+                    }
+                    for name, block in (scale.get("scenarios") or {}).items()
+                },
+            }
+        (run_dir / "scenario_configs.json").write_text(
+            json.dumps(configs, indent=2), encoding="utf-8"
+        )
+        (run_dir / "winner_table.json").write_text(
+            json.dumps(results.get("winner_table") or [], indent=2), encoding="utf-8"
+        )
+        (run_dir / "router_vs_static.json").write_text(
+            json.dumps(
+                {
+                    scale_key: scale.get("router_vs_static")
+                    for scale_key, scale in (results.get("scales") or {}).items()
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
         )
     return run_dir

@@ -7,6 +7,7 @@ from filtered_ann_lab.workloads.filters import (
     generate_predicate_workload,
 )
 from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES, PredicateIndex
+from filtered_ann_lab.workloads.scenarios import SCENARIO_NAMES, generate_scenario
 from filtered_ann_lab.workloads.vectors import (
     ClusteredDataset,
     generate_clustered_dataset,
@@ -25,4 +26,6 @@ __all__ = [
     "generate_hard_intrinsic_dataset",
     "generate_filter_workload",
     "generate_predicate_workload",
+    "SCENARIO_NAMES",
+    "generate_scenario",
 ]

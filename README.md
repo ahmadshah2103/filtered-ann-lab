@@ -1,20 +1,19 @@
 # filtered-ann-lab
 
-Reproducible **general predicate-filtered ANN** benchmark lab. v11 sweeps compiled C99 methods across dimension, top-`k`, and target Recall@`k`, and trims MaskSwitched-IVF so sparse `tzcnt` scoring unpacks packed FastScan lanes instead of keeping a second row-major SQ4 copy.
+Reproducible **general predicate-filtered ANN** benchmark lab. v12 takes the v11 compiled winners into five production VectorDB filtered-retrieval scenarios and adds a zero-tuning `AdaptiveFilteredRouter` that chooses a primitive from `(D, k, |S|, target_recall)`.
 
-v11 methods, all inside the C99 shared library (`filtered_ann_c99.c` + `mask_switched_ivf.c`):
+v12 methods, all inside the C99 shared library (`filtered_ann_c99.c` + `mask_switched_ivf.c`):
 
 | Method | Role |
 |---|---|
 | `ExactSIMD` | C99 FP32 L2 scan over matching ids `A` + top-`k`. Ground truth. |
 | `UpfrontQuantExactSIMD` | 1-bit popcount scan of `A` + FP32 rerank. Zero graph. |
 | `UpfrontSQ4FastScan` | v9 AVX2 `vpshufb` SQ4 scan of `A` + FP32 rerank. Zero graph. |
-| `MaskSwitchedIVF` | Cluster-reordered IVF-SQ4. Yield-budgeted probing and per-cluster FastScan/`tzcnt`. v11 stores one packed SQ4 layout. |
+| `MaskSwitchedIVF` | Cluster-reordered IVF-SQ4. v12 scores the full match set so correlated filters keep recall. |
 | `BudgetQuantHNSW` | C99 HNSW walk, hard `dist_evals <= budget`, residual 1-bit scan of `A \ visited`, FP32 rerank. |
+| `AdaptiveFilteredRouter` | Zero-tuning dispatch: ExactSIMD on small `|S|`, otherwise the v11 Pareto winner with a recall-safe rerank floor. |
 
-Runtime Roaring predicate evaluation and match-id materialization are charged identically **before** the C search call.
-
-A Pareto point is the fastest grid-mean p50 whose **min-cell Recall@k** meets the target. Selectivities are `s ∈ {1%, 5%, 10%, 25%}` under uncorrelated and adversarial equality predicates.
+Filter bitmask evaluation is timed separately from ANN search. v12 scenarios use columnar bitmap evaluators for compound `AND` / `IN` / range / `NOT` predicates.
 
 ## Headline figures
 
@@ -26,7 +25,7 @@ A Pareto point is the fastest grid-mean p50 whose **min-cell Recall@k** meets th
 
 ![Storage and RAM breakdown](docs/figures/storage_ram_breakdown.png)
 
-Figures remain the v6 suite until regenerated. The v11 archive is numeric.
+Figures remain the v6 suite until regenerated. The v12 archive is numeric.
 
 ## Architecture
 
@@ -37,6 +36,7 @@ Workloads (`src/filtered_ann_lab/workloads/`):
 - Selectivity sweep `s ∈ {0.05%, 0.1%, 0.5%, 1%, 5%, 10%, 25%, 50%}`.
 - Correlation regimes: uncorrelated, positively correlated, adversarial anti-correlated.
 - Predicate types: equality, numeric range, compound AND/OR.
+- v12 production scenarios: `multi_tenant_acl`, `ecommerce_compound`, `time_window_drift`, `multilabel_and_not`, `geo_compliance`.
 
 MaskSwitched-IVF stores vectors in cluster order so cluster `c` occupies `[offset[c], offset[c+1])`. After the match mask is remapped into that order, surviving count `k_c` is a contiguous `popcount`. If `s_c = k_c / m_c >= 0.125`, the cluster is scored with 32-wide AVX2 SQ4 FastScan; otherwise only the set bits are visited with `tzcnt`, unpacking each sparse lane from the packed FastScan block. v11 sweeps yield budget and rerank `R` instead of forcing the budget to `|A|`.
 
@@ -48,16 +48,45 @@ The C99 library compiles with `gcc -O3 -march=native -shared -fPIC -std=c99`.
 python -m pip install -e ".[dev]"
 ruff check src tests scripts
 pytest
-filtered-ann-v11 --output benchmarks/latest_report.md
+filtered-ann-v12 --output benchmarks/latest_report.md --run-200k-768
 ```
 
-Each v11 CLI run writes an immutable archive under `benchmarks/runs/v11_20270102/`. Unit tests never download external datasets.
+Each v12 CLI run writes an immutable archive under `benchmarks/runs/v12_20270102/`. Unit tests never download external datasets.
 
-v10 remains `filtered-ann-v10`.
+v11 remains `filtered-ann-v11`.
+
+## Measured v12 results
+
+Live v12 run: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v12_20270102/`](benchmarks/runs/v12_20270102/). Wall **4352.47s**. `N=100K` at `D=768` and `D=1536`, plus `N=200K` at `D=768`. `Q=12` at 100K, `Q=8` at 200K. `k=10`. `M=16`, `efConstruction=128`. Seed `0`.
+
+Hardware: Intel Xeon Processor, host flags AVX2 / AVX-512 / FMA / POPCNT. C99 flags `-O3 -march=native -shared -fPIC -std=c99`. Runtime ISA flags `31`. FastScan used the AVX2 `vpshufb` path.
+
+Frozen v11 1-bit rerank (`R=400/1000`) and IVF yield `1024` missed Recall@10 on intra-tenant whale filters, so v12 lifts 1-bit rerank to **4000** at 100K and **8000** at 200K, and scores the full IVF match set. That repair is what lets the router keep min Recall@10 **1.000**.
+
+### Real-World Scenario Winner Table
+
+Aggregate ANN p50 / min Recall@10. Filter p50 is the columnar bitmap evaluation cost, reported separately.
+
+| Scale | ExactSIMD | 1-bit | FastScan | MaskSwitchedIVF | BudgetQuantHNSW | AdaptiveFilteredRouter | Best recall-holding static |
+|---|---|---|---|---|---|---|---|
+| 100K / D=768 / R≥0.95 | 1.141 / 1.000 | **0.840 / 1.000** | 3.022 / 1.000 | 1.908 / 1.000 | 1.005 / 1.000 | 0.899 / 1.000 | 1-bit |
+| 100K / D=768 / R≥0.98 | 1.396 / 1.000 | **0.817 / 1.000** | 2.989 / 1.000 | 1.805 / 1.000 | 0.955 / 1.000 | 0.896 / 1.000 | 1-bit |
+| 100K / D=1536 / R≥0.95 | 2.938 / 1.000 | 1.234 / 1.000 | 5.457 / 1.000 | 3.746 / 1.000 | **1.095 / 1.000** | 1.346 / 1.000 | BudgetQuantHNSW |
+| 100K / D=1536 / R≥0.98 | 3.013 / 1.000 | 1.119 / 1.000 | 5.394 / 1.000 | 3.642 / 1.000 | **1.052 / 1.000** | 1.322 / 1.000 | BudgetQuantHNSW |
+| 200K / D=768 / R≥0.95 | 4.354 / 1.000 | **1.941 / 1.000** | 5.894 / 1.000 | 5.892 / 1.000 | 1.321 / 0.600 miss | 1.960 / 1.000 | 1-bit |
+| 200K / D=768 / R≥0.98 | 7.810 / 1.000 | **1.759 / 1.000** | 5.815 / 1.000 | 5.235 / 1.000 | 1.242 / 0.600 miss | 1.911 / 1.000 | 1-bit |
+
+Mean filter p50: **0.826 ms** at 100K/`D=768`, **0.854 ms** at 100K/`D=1536`, **1.805 ms** at 200K/`D=768`. Ecommerce compound range evaluation is the expensive filter path (about **1.6–10.4 ms**); tenant / tag / geo bitmaps stay well below **0.3 ms** at 100K.
+
+Cell winners across 96 scenario/tier cells: ExactSIMD **54**, BudgetQuantHNSW **25**, MaskSwitchedIVF **10**, UpfrontQuantExactSIMD **4**, AdaptiveFilteredRouter **3**. ExactSIMD wins the small-`|S|` cells (tiny tenants, sparse tag AND, tight ecommerce ranges). MaskSwitchedIVF wins the intra-tenant whale cells. BudgetQuantHNSW wins many broad time-window and tag-OR cells, then drops to min Recall@10 **0.600** on the 200K whale tenant and **0.900** on 200K geo `bloc_regions`.
+
+**Honest router verdict.** `AdaptiveFilteredRouter` holds min Recall@10 **1.000** on every scenario, scale, and recall tier. It does **not** match or beat every static method on aggregate p50: 1-bit is faster at 100K/`D=768` (**0.817 vs 0.896 ms** at `R≥0.98`) and 200K/`D=768` (**1.759 vs 1.911 ms**), and BudgetQuantHNSW is faster at 100K/`D=1536` (**1.052 vs 1.322 ms**) while still holding recall on that scale. The v11 map plus a small-`|S|` ExactSIMD cutoff is recall-safe on this suite and is not an aggregate latency oracle.
+
+HNSW build sums: **656.35s** (100K/768), **1381.78s** (100K/1536), **1642.46s** (200K/768). IVF build sums: **23.97 / 56.08 / 59.84s**.
 
 ## Measured v11 results
 
-Live v11 run: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v11_20270102/`](benchmarks/runs/v11_20270102/). Wall **2322.32s** for the main sweep, plus **459.20s** for optional `N=200K` `D=768`. Dataset: `hard_intrinsic`. `N=100K` at every dimension including `D=2048` (`100K × 2048 × 4 B = 819 MB` FP32). `Q=16` on the main grid, `Q=12` at 200K. `M=16`, `efConstruction=128`.
+Live v11 archive: [`benchmarks/runs/v11_20270102/`](benchmarks/runs/v11_20270102/). Wall **2322.32s** for the main sweep, plus **459.20s** for optional `N=200K` `D=768`. Dataset: `hard_intrinsic`. `N=100K` at every dimension including `D=2048` (`100K × 2048 × 4 B = 819 MB` FP32). `Q=16` on the main grid, `Q=12` at 200K. `M=16`, `efConstruction=128`.
 
 Hardware: Intel Xeon Processor, host flags AVX2 / AVX-512 / FMA / POPCNT. C99 flags `-O3 -march=native -shared -fPIC -std=c99`. Runtime ISA flags `31`. FastScan used the AVX2 `vpshufb` path.
 
@@ -179,11 +208,11 @@ On-disk raw/compressed at 1M: MaskSwitchedIVF **684,324,770 / 598,380,639** (**1
 src/filtered_ann_lab/
   c_kernels/      # self-contained C99 library, MaskSwitched-IVF, ctypes loader
   index/          # shared HNSW kernel, baselines, C99 method wrappers
-  workloads/      # clustered + hard_intrinsic vectors, public embedding loader, predicates
-  bench/          # runner, v5–v11 suites, metrics, Markdown report, immutable archives, CLI
+  workloads/      # clustered + hard_intrinsic vectors, public embeddings, predicates, v12 scenarios
+  bench/          # runner, v5–v12 suites, metrics, Markdown report, immutable archives, CLI
 docs/             # prior art, literature reviews, research log, paper outline, figures
 scripts/          # generate_figures.py (loads benchmarks/runs only)
-tests/            # pytest coverage, including v11 Pareto sweep and packed-SQ4 IVF
+tests/            # pytest coverage, including v12 scenario evaluators and AdaptiveFilteredRouter
 benchmarks/       # latest_report.md and per-run archives
 ```
 

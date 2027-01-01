@@ -17,6 +17,7 @@ from filtered_ann_lab.bench.v8 import run_v8_benchmark
 from filtered_ann_lab.bench.v9 import run_v9_benchmark
 from filtered_ann_lab.bench.v10 import run_v10_benchmark
 from filtered_ann_lab.bench.v11 import run_v11_benchmark
+from filtered_ann_lab.bench.v12 import run_v12_benchmark
 from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES
 from filtered_ann_lab.workloads.vectors import DATASET_KINDS
 
@@ -49,13 +50,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--suite",
         type=str,
         default="v4",
-        choices=("v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11"),
+        choices=("v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12"),
     )
     p.add_argument("--dims", type=str, default="128,384,768,1536,2048")
     p.add_argument("--ks", type=str, default="1,10,50,100")
     p.add_argument("--n-vectors-2048", type=int, default=100_000)
     p.add_argument("--k-sweep-dim", type=int, default=384)
     p.add_argument("--run-200k-768", action="store_true")
+    p.add_argument(
+        "--scenarios",
+        type=str,
+        default="multi_tenant_acl,ecommerce_compound,time_window_drift,multilabel_and_not,geo_compliance",
+    )
     p.add_argument("--yield-budget", type=int, default=8000)
     p.add_argument("--theta", type=float, default=0.125)
     p.add_argument("--million-n", type=int, default=1_000_000)
@@ -448,8 +454,53 @@ def _run_v11(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_v12(args: argparse.Namespace) -> int:
+    dims = tuple(int(x.strip()) for x in args.dims.split(",") if x.strip())
+    # v12 default dims are the LLM embedding widths, not the v11 sweep list.
+    if args.dims == "128,384,768,1536,2048":
+        dims = (768, 1536)
+    scenarios = tuple(x.strip() for x in args.scenarios.split(",") if x.strip())
+    n_vectors = 100_000 if args.n_vectors == 50_000 else args.n_vectors
+    n_queries = 12 if args.queries == 50 else args.queries
+    results = run_v12_benchmark(
+        n_vectors=n_vectors,
+        dims=dims,
+        scenarios=scenarios,
+        n_queries=n_queries,
+        k=args.k,
+        m=args.m,
+        ef_construction=args.scale_ef_construction,
+        ef_search=args.ef_search,
+        seed=args.seed,
+        run_200k_768=bool(args.run_200k_768),
+    )
+    report_md = render_report(results)
+    out = write_report(results, args.output)
+    print(f"Wrote {out}")
+    if not args.no_archive:
+        run_dir = write_run_archive(
+            results,
+            report_md,
+            root=args.run_root,
+            version="v12",
+            day="20270102",
+        )
+        print(f"Archived immutable run to {run_dir}")
+    print(
+        f"v12 dims={','.join(str(d) for d in dims)} scenarios={','.join(scenarios)} "
+        f"N={n_vectors} wall={results['meta']['wall_seconds']:.2f}s"
+    )
+    for item in results.get("verdict", []):
+        print(f"  {item}")
+    if args.json_output:
+        Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.suite == "v12":
+        return _run_v12(args)
     if args.suite == "v11":
         return _run_v11(args)
     if args.suite == "v10":
@@ -561,6 +612,13 @@ def main_v11(argv: list[str] | None = None) -> int:
     args = list(argv) if argv is not None else sys.argv[1:]
     if "--suite" not in args:
         args = ["--suite", "v11", *args]
+    return main(args)
+
+
+def main_v12(argv: list[str] | None = None) -> int:
+    args = list(argv) if argv is not None else sys.argv[1:]
+    if "--suite" not in args:
+        args = ["--suite", "v12", *args]
     return main(args)
 
 

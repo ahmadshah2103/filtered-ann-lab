@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "filtered-ann-lab"
-version = "0.11.0"
-description = "Reproducible general predicate-filtered ANN lab: v11 Dimension × k × Recall Pareto sweep."
+version = "0.12.0"
+description = "Reproducible general predicate-filtered ANN lab: v12 real-world VectorDB scenarios and AdaptiveFilteredRouter."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -39,6 +39,7 @@ filtered-ann-v8 = "filtered_ann_lab.bench.cli:main_v8"
 filtered-ann-v9 = "filtered_ann_lab.bench.cli:main_v9"
 filtered-ann-v10 = "filtered_ann_lab.bench.cli:main_v10"
 filtered-ann-v11 = "filtered_ann_lab.bench.cli:main_v11"
+filtered-ann-v12 = "filtered_ann_lab.bench.cli:main_v12"
 
 [tool.setuptools.package-data]
 filtered_ann_lab = ["c_kernels/*.c"]

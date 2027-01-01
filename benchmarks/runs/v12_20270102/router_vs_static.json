@@ -1,0 +1,266 @@
+{
+  "n100000_d768": {
+    "0.95": {
+      "router_holds_target": true,
+      "router_min_recall": 1.0,
+      "router_mean_p50_ms": 0.8986016562175791,
+      "beats_or_matches_every_static": false,
+      "comparisons": {
+        "ExactSIMD": {
+          "router_p50_ms": 0.8986016562175791,
+          "static_p50_ms": 1.1412926250500277,
+          "delta_ms": 0.24269096883244856,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "UpfrontQuantExactSIMD": {
+          "router_p50_ms": 0.8986016562175791,
+          "static_p50_ms": 0.8401064374368161,
+          "delta_ms": -0.058495218780763025,
+          "matches_or_beats": false,
+          "static_holds_target": true
+        },
+        "UpfrontSQ4FastScan": {
+          "router_p50_ms": 0.8986016562175791,
+          "static_p50_ms": 3.022190906136757,
+          "delta_ms": 2.1235892499191777,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "MaskSwitchedIVF": {
+          "router_p50_ms": 0.8986016562175791,
+          "static_p50_ms": 1.9079861873763093,
+          "delta_ms": 1.0093845311587302,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "BudgetQuantHNSW": {
+          "router_p50_ms": 0.8986016562175791,
+          "static_p50_ms": 1.0046430937507012,
+          "delta_ms": 0.10604143753312201,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        }
+      }
+    },
+    "0.98": {
+      "router_holds_target": true,
+      "router_min_recall": 1.0,
+      "router_mean_p50_ms": 0.8963045625023369,
+      "beats_or_matches_every_static": false,
+      "comparisons": {
+        "ExactSIMD": {
+          "router_p50_ms": 0.8963045625023369,
+          "static_p50_ms": 1.3962516874812536,
+          "delta_ms": 0.4999471249789167,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "UpfrontQuantExactSIMD": {
+          "router_p50_ms": 0.8963045625023369,
+          "static_p50_ms": 0.8168115311377733,
+          "delta_ms": -0.07949303136456365,
+          "matches_or_beats": false,
+          "static_holds_target": true
+        },
+        "UpfrontSQ4FastScan": {
+          "router_p50_ms": 0.8963045625023369,
+          "static_p50_ms": 2.989240000005111,
+          "delta_ms": 2.092935437502774,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "MaskSwitchedIVF": {
+          "router_p50_ms": 0.8963045625023369,
+          "static_p50_ms": 1.8049688436860833,
+          "delta_ms": 0.9086642811837464,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "BudgetQuantHNSW": {
+          "router_p50_ms": 0.8963045625023369,
+          "static_p50_ms": 0.9553719686721251,
+          "delta_ms": 0.05906740616978823,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        }
+      }
+    }
+  },
+  "n100000_d1536": {
+    "0.95": {
+      "router_holds_target": true,
+      "router_min_recall": 1.0,
+      "router_mean_p50_ms": 1.3455556563144455,
+      "beats_or_matches_every_static": false,
+      "comparisons": {
+        "ExactSIMD": {
+          "router_p50_ms": 1.3455556563144455,
+          "static_p50_ms": 2.9375432812344116,
+          "delta_ms": 1.591987624919966,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "UpfrontQuantExactSIMD": {
+          "router_p50_ms": 1.3455556563144455,
+          "static_p50_ms": 1.2342331874037882,
+          "delta_ms": -0.11132246891065734,
+          "matches_or_beats": false,
+          "static_holds_target": true
+        },
+        "UpfrontSQ4FastScan": {
+          "router_p50_ms": 1.3455556563144455,
+          "static_p50_ms": 5.457158187425648,
+          "delta_ms": 4.1116025311112026,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "MaskSwitchedIVF": {
+          "router_p50_ms": 1.3455556563144455,
+          "static_p50_ms": 3.745831781202469,
+          "delta_ms": 2.4002761248880233,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "BudgetQuantHNSW": {
+          "router_p50_ms": 1.3455556563144455,
+          "static_p50_ms": 1.0945547813037138,
+          "delta_ms": -0.25100087501073176,
+          "matches_or_beats": false,
+          "static_holds_target": true
+        }
+      }
+    },
+    "0.98": {
+      "router_holds_target": true,
+      "router_min_recall": 1.0,
+      "router_mean_p50_ms": 1.3218970312891543,
+      "beats_or_matches_every_static": false,
+      "comparisons": {
+        "ExactSIMD": {
+          "router_p50_ms": 1.3218970312891543,
+          "static_p50_ms": 3.012660124937838,
+          "delta_ms": 1.690763093648684,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "UpfrontQuantExactSIMD": {
+          "router_p50_ms": 1.3218970312891543,
+          "static_p50_ms": 1.1187731248867294,
+          "delta_ms": -0.20312390640242484,
+          "matches_or_beats": false,
+          "static_holds_target": true
+        },
+        "UpfrontSQ4FastScan": {
+          "router_p50_ms": 1.3218970312891543,
+          "static_p50_ms": 5.394429687612501,
+          "delta_ms": 4.072532656323347,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "MaskSwitchedIVF": {
+          "router_p50_ms": 1.3218970312891543,
+          "static_p50_ms": 3.6419914688394783,
+          "delta_ms": 2.320094437550324,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "BudgetQuantHNSW": {
+          "router_p50_ms": 1.3218970312891543,
+          "static_p50_ms": 1.0517125938633853,
+          "delta_ms": -0.2701844374257689,
+          "matches_or_beats": false,
+          "static_holds_target": true
+        }
+      }
+    }
+  },
+  "n200000_d768": {
+    "0.95": {
+      "router_holds_target": true,
+      "router_min_recall": 1.0,
+      "router_mean_p50_ms": 1.9601462187779362,
+      "beats_or_matches_every_static": false,
+      "comparisons": {
+        "ExactSIMD": {
+          "router_p50_ms": 1.9601462187779362,
+          "static_p50_ms": 4.3537652499594515,
+          "delta_ms": 2.3936190311815153,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "UpfrontQuantExactSIMD": {
+          "router_p50_ms": 1.9601462187779362,
+          "static_p50_ms": 1.940970687456911,
+          "delta_ms": -0.01917553132102512,
+          "matches_or_beats": false,
+          "static_holds_target": true
+        },
+        "UpfrontSQ4FastScan": {
+          "router_p50_ms": 1.9601462187779362,
+          "static_p50_ms": 5.894350531292503,
+          "delta_ms": 3.9342043125145665,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "MaskSwitchedIVF": {
+          "router_p50_ms": 1.9601462187779362,
+          "static_p50_ms": 5.891521406255151,
+          "delta_ms": 3.931375187477215,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "BudgetQuantHNSW": {
+          "router_p50_ms": 1.9601462187779362,
+          "static_p50_ms": 1.3213601875747827,
+          "delta_ms": -0.6387860312031535,
+          "matches_or_beats": false,
+          "static_holds_target": false
+        }
+      }
+    },
+    "0.98": {
+      "router_holds_target": true,
+      "router_min_recall": 1.0,
+      "router_mean_p50_ms": 1.9114224062377616,
+      "beats_or_matches_every_static": false,
+      "comparisons": {
+        "ExactSIMD": {
+          "router_p50_ms": 1.9114224062377616,
+          "static_p50_ms": 7.809866187329817,
+          "delta_ms": 5.898443781092055,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "UpfrontQuantExactSIMD": {
+          "router_p50_ms": 1.9114224062377616,
+          "static_p50_ms": 1.7588757187638748,
+          "delta_ms": -0.15254668747388678,
+          "matches_or_beats": false,
+          "static_holds_target": true
+        },
+        "UpfrontSQ4FastScan": {
+          "router_p50_ms": 1.9114224062377616,
+          "static_p50_ms": 5.815061968689861,
+          "delta_ms": 3.903639562452099,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "MaskSwitchedIVF": {
+          "router_p50_ms": 1.9114224062377616,
+          "static_p50_ms": 5.234842218669655,
+          "delta_ms": 3.3234198124318937,
+          "matches_or_beats": true,
+          "static_holds_target": true
+        },
+        "BudgetQuantHNSW": {
+          "router_p50_ms": 1.9114224062377616,
+          "static_p50_ms": 1.2418137188205947,
+          "delta_ms": -0.669608687417167,
+          "matches_or_beats": false,
+          "static_holds_target": false
+        }
+      }
+    }
+  }
+}

@@ -246,3 +246,26 @@ HNSW build wall at 100K: **49.21 / 112.44 / 183.71 / 382.90 / 484.86 s**. IVF: *
 - The claim that 1-bit top-`4k` rerank is enough for Recall@100 `≥ 0.98` is false on this suite: best min-cell recall is **0.942**.
 - The claim that MaskSwitched-IVF becomes the high-dimension latency champion is false: at `D=1536`/`D=2048` it beats ExactSIMD (**1.93× / 1.12×** at `R≥0.98`) and still loses to 1-bit.
 - The claim that dropping the duplicate SQ4 copy cannot reach `~1.16×` disk at `D=384` is false: measured **1.157×**. At `D=128` the same index is **1.214×** because FP32 itself is smaller.
+
+## v12 — Real-world VectorDB filtered-retrieval scenarios
+
+**Hypothesis.** The v11 Pareto winners should transfer to production filtered-retrieval shapes at LLM embedding widths `D=768` and `D=1536`, `N=100K` (plus `N=200K` at `D=768`). A zero-tuning `AdaptiveFilteredRouter` that reads only `(D, k, |S|, target_recall)` should match or beat every static method on the aggregate real-world workload without dropping recall on any scenario.
+
+**Measured outcomes.** Live suite wall **4352.47s**. Archive: [`benchmarks/runs/v12_20270102/`](../benchmarks/runs/v12_20270102/), git SHA `b256bbc049591a30f86a7ddbf9a2221939ce5234`. Five scenarios: multi-tenant ACL, ecommerce compound, time-window drift, multi-label AND/NOT, geo/compliance. Filter evaluation and ANN search are timed separately. `Q=12` at 100K, `Q=8` at 200K, `k=10`.
+
+Frozen v11 shortlists did not transfer: 1-bit `R=1000` and IVF yield `1024` missed whale-tenant Recall@10. v12 therefore uses a recall-safe floor: 1-bit rerank **4000** at 100K and **8000** at 200K, FastScan/IVF rerank at least **400**, and IVF yield equal to the full match set.
+
+Aggregate ANN p50 / min Recall@10 at `R≥0.98`:
+
+- 100K/`D=768`: 1-bit **0.817 / 1.000**, router **0.896 / 1.000**, BudgetQuant **0.955 / 1.000**, ExactSIMD **1.396 / 1.000**.
+- 100K/`D=1536`: BudgetQuant **1.052 / 1.000**, 1-bit **1.119 / 1.000**, router **1.322 / 1.000**, ExactSIMD **3.013 / 1.000**.
+- 200K/`D=768`: 1-bit **1.759 / 1.000**, router **1.911 / 1.000**, ExactSIMD **7.810 / 1.000**. BudgetQuant min recall **0.600**.
+
+Mean filter p50: **0.826 / 0.854 / 1.805 ms**. Cell winners over 96 cells: ExactSIMD **54**, BudgetQuantHNSW **25**, MaskSwitchedIVF **10**, 1-bit **4**, router **3**.
+
+**Honest verdict.** The transfer half of the hypothesis is only partly true. After the recall-safe shortlist lift, 1-bit remains the aggregate latency winner at `D=768`, but BudgetQuantHNSW takes 100K/`D=1536` and ExactSIMD takes most small-`|S|` cells. MaskSwitchedIVF wins the intra-tenant whale cells. The router half fails: `AdaptiveFilteredRouter` keeps min Recall@10 **1.000** on every scenario and still loses aggregate p50 to 1-bit at `D=768` and to BudgetQuantHNSW at 100K/`D=1536`.
+
+**Falsified / diagnosed.**
+- The claim that frozen v11 Pareto configs hold `R≥0.98` on correlated tenant filters is false: whale-tenant 1-bit min recall fell to **0.900** at 200K before the rerank lift, and IVF yield `1024` fell to **0.300–0.700** on the same shape.
+- The claim that a `(D, k, |S|, target_recall)` router beats every static method on the aggregate real-world workload is false on this suite.
+- The claim that BudgetQuantHNSW is a safe high-recall default at 200K is false: min Recall@10 **0.600** on the whale tenant and **0.900** on geo `bloc_regions`.
