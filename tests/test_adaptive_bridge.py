@@ -1,4 +1,4 @@
-"""AdaptiveBridgeHNSW predicate evaluation, RAM overlay, and SPRT cutover."""
+"""Legacy AdaptiveBridgeHNSW coverage kept so the v1 hybrid still evaluates predicates."""
 
 from __future__ import annotations
 

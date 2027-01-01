@@ -65,7 +65,8 @@ def roaring_nbytes(bitmap: BitMap) -> int:
 def bitmap_to_ids(bitmap: BitMap) -> np.ndarray:
     if len(bitmap) == 0:
         return np.empty(0, dtype=np.int32)
-    return np.fromiter(bitmap, dtype=np.int32, count=len(bitmap))
+    raw = np.frombuffer(bitmap.to_array(), dtype=np.uint32)
+    return raw.astype(np.int32, copy=False)
 
 
 def mask_from_bitmap(n: int, bitmap: BitMap) -> np.ndarray:
@@ -141,7 +142,7 @@ class PredicateIndex:
         hi = int(np.searchsorted(sorted_vals, pred.hi, side="right"))
         if hi <= lo:
             return BitMap()
-        return BitMap(order[lo:hi].astype(np.uint32).tolist())
+        return BitMap(np.ascontiguousarray(order[lo:hi], dtype=np.uint32))
 
     def matching_ids(self, pred: Predicate) -> np.ndarray:
         return bitmap_to_ids(self.evaluate(pred))

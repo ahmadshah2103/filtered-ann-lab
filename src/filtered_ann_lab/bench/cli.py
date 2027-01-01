@@ -16,19 +16,20 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="filtered-ann-bench",
         description=(
-            "Benchmark AdaptiveBridgeHNSW against ExactSIMD / PostFilter / Bitset / ACORN-1 "
-            "on general equality, range, and compound predicates."
+            "Benchmark CostBoundedAdaptiveHNSW against ExactSIMD / PostFilter / Bitset / "
+            "ACORN-1 / RACORN-1 on general equality, range, and compound predicates."
         ),
     )
     p.add_argument("--n-vectors", type=int, default=50_000)
-    p.add_argument("--dim", type=int, default=128)
-    p.add_argument("--queries", type=int, default=50)
+    p.add_argument("--dim", type=int, default=384)
+    p.add_argument("--queries", type=int, default=10)
     p.add_argument("--k", type=int, default=10)
     p.add_argument("--m", type=int, default=16)
-    p.add_argument("--ef-construction", type=int, default=64)
-    p.add_argument("--ef-search", type=int, default=64)
+    p.add_argument("--ef-construction", type=int, default=200)
+    p.add_argument("--ef-search", type=int, default=100)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--exact-scan-threshold", type=int, default=None)
+    p.add_argument("--work-budget-alpha", type=float, default=1.0)
     p.add_argument("--output", type=str, default="benchmarks/latest_report.md")
     p.add_argument("--json-output", type=str, default=None)
     p.add_argument(
@@ -57,13 +58,16 @@ def main(argv: list[str] | None = None) -> int:
         seed=args.seed,
         exact_scan_threshold=args.exact_scan_threshold,
         predicate_types=ptypes,
+        work_budget_alpha=args.work_budget_alpha,
     )
     out = write_report(results, args.output)
     print(f"Wrote {out}")
     print(
         f"N={args.n_vectors} D={args.dim} Q={args.queries}  "
         f"build={results['meta']['build_seconds']:.2f}s  "
-        f"RAM+bridges={results['ram']['bridge_ratio']:.3f}x"
+        f"wall={results['meta']['wall_seconds']:.2f}s  "
+        f"unfiltered_recall={results['meta']['unfiltered_recall']:.4f}  "
+        f"RAM+EMA={results['ram']['ema_ratio']:.3f}x"
     )
     if args.json_output:
         Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")

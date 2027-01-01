@@ -1,7 +1,8 @@
 """Numba-compiled HNSW graph kernel and shared L2 distance evaluations.
 
-Every graph baseline and AdaptiveBridgeHNSW call into this module so hop counts
-and distance-evaluation counters are comparable.
+Every graph baseline, RACORN-1, and CostBoundedAdaptiveHNSW call into this
+module so hop counts and distance-evaluation counters are comparable.
+Unvisited neighbor lists are scored as a single batched L2 slice.
 """
 
 from __future__ import annotations
@@ -14,9 +15,22 @@ MODE_UNFILTERED = 0
 MODE_BITSET = 1
 MODE_ACORN = 2
 MODE_SEEDED = 3
+MODE_RACORN = 4
+
+BATCH_CAP = 2048
 
 
-@njit(cache=True)
+def batch_l2sq(vectors: np.ndarray, ids: np.ndarray, query: np.ndarray) -> np.ndarray:
+    """Vectorized L2 squared distances for a neighbor-id slice (NumPy)."""
+    ids_arr = np.asarray(ids, dtype=np.int32)
+    if ids_arr.size == 0:
+        return np.empty(0, dtype=np.float64)
+    sub = vectors[ids_arr]
+    diff = sub - np.asarray(query, dtype=np.float32)
+    return np.einsum("ij,ij->i", diff, diff)
+
+
+@njit(cache=True, fastmath=True)
 def l2sq_row(vectors: np.ndarray, i: int, query: np.ndarray) -> float:
     acc = 0.0
     dim = query.shape[0]
@@ -26,7 +40,7 @@ def l2sq_row(vectors: np.ndarray, i: int, query: np.ndarray) -> float:
     return acc
 
 
-@njit(cache=True)
+@njit(cache=True, fastmath=True)
 def l2sq_pair(vectors: np.ndarray, i: int, j: int) -> float:
     acc = 0.0
     dim = vectors.shape[1]
@@ -34,6 +48,19 @@ def l2sq_pair(vectors: np.ndarray, i: int, j: int) -> float:
         diff = vectors[i, d] - vectors[j, d]
         acc += diff * diff
     return acc
+
+
+@njit(cache=True, fastmath=True)
+def l2sq_batch_ids(
+    vectors: np.ndarray,
+    query: np.ndarray,
+    ids: np.ndarray,
+    n_ids: int,
+    out_d: np.ndarray,
+) -> None:
+    """Score a contiguous neighbor-id slice against one query."""
+    for t in range(n_ids):
+        out_d[t] = l2sq_row(vectors, int(ids[t]), query)
 
 
 @njit(cache=True)
@@ -147,6 +174,26 @@ def _layer_neighbors(
 
 
 @njit(cache=True)
+def _collect_unvisited(
+    neigh: np.ndarray,
+    deg: int,
+    visited: np.ndarray,
+    visit_gen: int,
+    batch_ids: np.ndarray,
+) -> int:
+    n_batch = 0
+    for j in range(deg):
+        nb = int(neigh[j])
+        if nb < 0 or visited[nb] == visit_gen:
+            continue
+        visited[nb] = visit_gen
+        if n_batch < batch_ids.shape[0]:
+            batch_ids[n_batch] = nb
+            n_batch += 1
+    return n_batch
+
+
+@njit(cache=True, fastmath=True)
 def greedy_closest(
     vectors: np.ndarray,
     query: np.ndarray,
@@ -157,31 +204,55 @@ def greedy_closest(
     neigh_u: np.ndarray,
     deg_u: np.ndarray,
     dist_evals: np.ndarray,
+    dist_budget: int,
+    budget_abort: np.ndarray,
 ) -> tuple[int, float]:
     """Greedy ef=1 descent on an upper layer. Returns (node, dist)."""
     cur = entry
+    if dist_budget > 0 and dist_evals[0] >= dist_budget:
+        budget_abort[0] = 1
+        return cur, 1.0e30
     cur_d = l2sq_row(vectors, cur, query)
     dist_evals[0] += 1
     improved = True
     hops = 0
+    batch_ids = np.empty(BATCH_CAP, dtype=np.int32)
+    batch_d = np.empty(BATCH_CAP, dtype=np.float64)
     while improved and hops < 64:
+        if dist_budget > 0 and dist_evals[0] >= dist_budget:
+            budget_abort[0] = 1
+            break
         improved = False
         hops += 1
         neigh, deg = _layer_neighbors(cur, layer, neigh0, deg0, neigh_u, deg_u)
+        n_batch = 0
         for j in range(deg):
             nb = int(neigh[j])
             if nb < 0:
                 continue
-            d = l2sq_row(vectors, nb, query)
-            dist_evals[0] += 1
-            if d < cur_d:
-                cur_d = d
-                cur = nb
-                improved = True
+            if n_batch < BATCH_CAP:
+                batch_ids[n_batch] = nb
+                n_batch += 1
+        if dist_budget > 0 and dist_evals[0] + n_batch > dist_budget:
+            n_batch = dist_budget - dist_evals[0]
+            if n_batch < 0:
+                n_batch = 0
+            budget_abort[0] = 1
+        if n_batch > 0:
+            l2sq_batch_ids(vectors, query, batch_ids, n_batch, batch_d)
+            dist_evals[0] += n_batch
+            for t in range(n_batch):
+                d = batch_d[t]
+                if d < cur_d:
+                    cur_d = d
+                    cur = int(batch_ids[t])
+                    improved = True
+        if budget_abort[0] != 0:
+            break
     return cur, cur_d
 
 
-@njit(cache=True)
+@njit(cache=True, fastmath=True)
 def search_layer(
     vectors: np.ndarray,
     query: np.ndarray,
@@ -206,6 +277,8 @@ def search_layer(
     cand_size = 0
     res_size = 0
     hops = 0
+    batch_ids = np.empty(BATCH_CAP, dtype=np.int32)
+    batch_d = np.empty(BATCH_CAP, dtype=np.float64)
     for e in range(n_entries):
         ep = int(entries[e])
         if ep < 0 or visited[ep] == visit_gen:
@@ -223,13 +296,12 @@ def search_layer(
             break
         hops += 1
         neigh, deg = _layer_neighbors(c, layer, neigh0, deg0, neigh_u, deg_u)
-        for j in range(deg):
-            nb = int(neigh[j])
-            if nb < 0 or visited[nb] == visit_gen:
-                continue
-            visited[nb] = visit_gen
-            d = l2sq_row(vectors, nb, query)
-            dist_evals[0] += 1
+        n_batch = _collect_unvisited(neigh, deg, visited, visit_gen, batch_ids)
+        l2sq_batch_ids(vectors, query, batch_ids, n_batch, batch_d)
+        dist_evals[0] += n_batch
+        for t in range(n_batch):
+            nb = int(batch_ids[t])
+            d = batch_d[t]
             worst = res_d[0] if res_size > 0 else 1.0e30
             if d < worst or res_size < ef:
                 if cand_size < cand_d.shape[0] - 1:
@@ -243,7 +315,7 @@ def search_layer(
     return res_size
 
 
-@njit(cache=True)
+@njit(cache=True, fastmath=True)
 def select_neighbors_heuristic(
     vectors: np.ndarray,
     node: int,
@@ -254,7 +326,6 @@ def select_neighbors_heuristic(
     out_ids: np.ndarray,
 ) -> int:
     """HNSW neighbor heuristic: prefer diverse directions, then fill by proximity."""
-    # Insertion-sort candidates by distance ascending (n_cand is small).
     order = np.empty(n_cand, dtype=np.int32)
     for i in range(n_cand):
         order[i] = i
@@ -329,7 +400,7 @@ def _set_neighbors(
             neigh_u[layer - 1, node, i] = ids[i] if i < n_ids else -1
 
 
-@njit(cache=True)
+@njit(cache=True, fastmath=True)
 def _add_or_prune_reverse(
     vectors: np.ndarray,
     src: int,
@@ -357,21 +428,25 @@ def _add_or_prune_reverse(
             deg_u[layer - 1, dst] = deg + 1
         return
     n_cand = 0
+    pair_ids = np.empty(deg + 1, dtype=np.int32)
     for i in range(deg):
         nb = int(neigh[i])
         if nb < 0:
             continue
-        scratch_ids[n_cand] = nb
-        scratch_d[n_cand] = l2sq_pair(vectors, dst, nb)
+        pair_ids[n_cand] = nb
         n_cand += 1
-    scratch_ids[n_cand] = src
-    scratch_d[n_cand] = l2sq_pair(vectors, dst, src)
+    pair_ids[n_cand] = src
     n_cand += 1
+    # Batch pairwise L2 from dst to current neighbors plus the reverse candidate.
+    query = vectors[dst]
+    l2sq_batch_ids(vectors, query, pair_ids, n_cand, scratch_d)
+    for i in range(n_cand):
+        scratch_ids[i] = pair_ids[i]
     n_sel = select_neighbors_heuristic(vectors, dst, scratch_ids, scratch_d, n_cand, m_max, selected)
     _set_neighbors(dst, layer, selected, n_sel, neigh0, deg0, neigh_u, deg_u)
 
 
-@njit(cache=True)
+@njit(cache=True, fastmath=True)
 def insert_node(
     vectors: np.ndarray,
     node: int,
@@ -405,8 +480,9 @@ def insert_node(
 
     cur = entry
     for layer in range(max_level, level, -1):
+        dummy_abort = np.zeros(1, dtype=np.int32)
         cur, _ = greedy_closest(
-            vectors, query, cur, layer, neigh0, deg0, neigh_u, deg_u, dist_evals
+            vectors, query, cur, layer, neigh0, deg0, neigh_u, deg_u, dist_evals, 0, dummy_abort
         )
 
     top = level if level < max_level else max_level
@@ -465,7 +541,6 @@ def insert_node(
                 scratch_d,
                 selected,
             )
-        # Next layer entry: closest candidate.
         best_d = 1.0e30
         best_i = cur
         for i in range(res_size):
@@ -480,6 +555,31 @@ def insert_node(
 
 
 @njit(cache=True)
+def _extract_sorted(
+    res_size: int,
+    res_i: np.ndarray,
+    res_d: np.ndarray,
+    out_ids: np.ndarray,
+    out_dists: np.ndarray,
+) -> int:
+    n = res_size
+    for i in range(n):
+        out_ids[i] = res_i[i]
+        out_dists[i] = res_d[i]
+    for i in range(1, n):
+        kid = out_ids[i]
+        kd = out_dists[i]
+        j = i - 1
+        while j >= 0 and out_dists[j] > kd:
+            out_ids[j + 1] = out_ids[j]
+            out_dists[j + 1] = out_dists[j]
+            j -= 1
+        out_ids[j + 1] = kid
+        out_dists[j + 1] = kd
+    return n
+
+
+@njit(cache=True, fastmath=True)
 def knn_search_unfiltered(
     vectors: np.ndarray,
     query: np.ndarray,
@@ -508,8 +608,9 @@ def knn_search_unfiltered(
         return 0
     cur = entry
     for layer in range(max_level, 0, -1):
+        dummy_abort = np.zeros(1, dtype=np.int32)
         cur, _ = greedy_closest(
-            vectors, query, cur, layer, neigh0, deg0, neigh_u, deg_u, dist_evals
+            vectors, query, cur, layer, neigh0, deg0, neigh_u, deg_u, dist_evals, 0, dummy_abort
         )
     visit_gen_box[0] += 1
     if visit_gen_box[0] >= 2_000_000_000:
@@ -536,25 +637,18 @@ def knn_search_unfiltered(
         dist_evals,
         hops_out,
     )
-    # Extract results sorted by distance ascending.
-    n = res_size
-    for i in range(n):
-        out_ids[i] = res_i[i]
-        out_dists[i] = res_d[i]
-    for i in range(1, n):
-        kid = out_ids[i]
-        kd = out_dists[i]
-        j = i - 1
-        while j >= 0 and out_dists[j] > kd:
-            out_ids[j + 1] = out_ids[j]
-            out_dists[j + 1] = out_dists[j]
-            j -= 1
-        out_ids[j + 1] = kid
-        out_dists[j + 1] = kd
-    return n
+    return _extract_sorted(res_size, res_i, res_d, out_ids, out_dists)
 
 
 @njit(cache=True)
+def _budget_hit(dist_evals: np.ndarray, dist_budget: int, budget_abort: np.ndarray) -> bool:
+    if dist_budget > 0 and dist_evals[0] >= dist_budget:
+        budget_abort[0] = 1
+        return True
+    return False
+
+
+@njit(cache=True, fastmath=True)
 def _consider_filtered(
     vectors: np.ndarray,
     query: np.ndarray,
@@ -571,12 +665,17 @@ def _consider_filtered(
     res_size: int,
     dist_evals: np.ndarray,
     allow_unauthorized_nav: bool,
+    dist_budget: int,
+    budget_abort: np.ndarray,
+    as_bridge: bool,
 ) -> tuple[int, int]:
     if nb < 0 or visited[nb] == visit_gen:
         return cand_size, res_size
     visited[nb] = visit_gen
     is_auth = authorized[nb] != 0
-    if (not is_auth) and (not allow_unauthorized_nav):
+    if (not is_auth) and (not allow_unauthorized_nav) and (not as_bridge):
+        return cand_size, res_size
+    if _budget_hit(dist_evals, dist_budget, budget_abort):
         return cand_size, res_size
     d = l2sq_row(vectors, nb, query)
     dist_evals[0] += 1
@@ -584,16 +683,85 @@ def _consider_filtered(
     if d < worst or res_size < ef:
         if cand_size < cand_d.shape[0] - 1:
             cand_size = minheap_push(cand_d, cand_i, cand_size, d, nb)
-        if is_auth:
+        if is_auth and (not as_bridge):
             if res_size < ef:
                 res_size = maxheap_push(res_d, res_i, res_size, d, nb)
             elif d < res_d[0]:
                 res_size, _, _ = maxheap_pop(res_d, res_i, res_size)
                 res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+    if _budget_hit(dist_evals, dist_budget, budget_abort):
+        return cand_size, res_size
     return cand_size, res_size
 
 
 @njit(cache=True)
+def _stride_indices(n_pool: int, n_take: int, out_idx: np.ndarray) -> int:
+    """Keep every floor(n_pool / n_take)-th entry so samples span the pool."""
+    if n_take <= 0 or n_pool <= 0:
+        return 0
+    if n_take >= n_pool:
+        for i in range(n_pool):
+            out_idx[i] = i
+        return n_pool
+    stride = n_pool // n_take
+    if stride < 1:
+        stride = 1
+    taken = 0
+    i = 0
+    while taken < n_take and i < n_pool:
+        out_idx[taken] = i
+        taken += 1
+        i += stride
+    # Fill any shortfall from the tail so the budget is met when possible.
+    i = n_pool - 1
+    while taken < n_take and i >= 0:
+        dup = False
+        for t in range(taken):
+            if out_idx[t] == i:
+                dup = True
+                break
+        if not dup:
+            out_idx[taken] = i
+            taken += 1
+        i -= 1
+    return taken
+
+
+@njit(cache=True)
+def _sprt_observe(
+    authorized: np.ndarray,
+    nb: int,
+    sprt_enable: bool,
+    sprt_decided: bool,
+    obs: int,
+    llr: float,
+    sprt_w: int,
+    sprt_ll_one: float,
+    sprt_ll_zero: float,
+    sprt_llr_high: float,
+    sprt_llr_low: float,
+    pass_obs: np.ndarray,
+    sprt_abort: np.ndarray,
+) -> tuple[bool, int, float, bool]:
+    """Returns (sprt_decided, obs, llr, abort_now)."""
+    if (not sprt_enable) or sprt_decided or obs >= sprt_w or nb < 0:
+        return sprt_decided, obs, llr, False
+    obs += 1
+    if authorized[nb] != 0:
+        llr += sprt_ll_one
+        pass_obs[0] += 1
+    else:
+        llr += sprt_ll_zero
+    pass_obs[1] += 1
+    if llr >= sprt_llr_high:
+        sprt_abort[0] = 1
+        return True, obs, llr, True
+    if llr <= sprt_llr_low:
+        return True, obs, llr, False
+    return False, obs, llr, False
+
+
+@njit(cache=True, fastmath=True)
 def search_layer_filtered(
     vectors: np.ndarray,
     query: np.ndarray,
@@ -625,12 +793,16 @@ def search_layer_filtered(
     bridge_neigh: np.ndarray,
     bridge_deg: np.ndarray,
     use_bridges: bool,
+    dist_budget: int,
+    budget_abort: np.ndarray,
+    racorn_b: float,
 ) -> int:
     """Layer-0 filtered beam search.
 
     mode BITSET: navigate through unauthorized nodes; only authorized enter results.
     mode ACORN: predicate subgraph; 2-hop expand when a 1-hop neighbor fails.
     mode SEEDED: like BITSET but starts from authorized seeds; optional SPRT + bridges.
+    mode RACORN: ACORN-1 expansion plus stride-sampled transient bridges (ASF).
     """
     cand_size = 0
     res_size = 0
@@ -639,13 +811,22 @@ def search_layer_filtered(
     llr = 0.0
     sprt_decided = False
     sprt_abort[0] = 0
-    allow_unauth = mode != MODE_ACORN
+    budget_abort[0] = 0
+    allow_unauth = mode != MODE_ACORN and mode != MODE_RACORN
+    batch_ids = np.empty(BATCH_CAP, dtype=np.int32)
+    batch_d = np.empty(BATCH_CAP, dtype=np.float64)
+    twohop_ids = np.empty(BATCH_CAP, dtype=np.int32)
+    fail1 = np.empty(BATCH_CAP, dtype=np.int32)
+    stride_idx = np.empty(BATCH_CAP, dtype=np.int32)
 
     for e in range(n_entries):
         ep = int(entries[e])
         if ep < 0 or visited[ep] == visit_gen:
             continue
         visited[ep] = visit_gen
+        if _budget_hit(dist_evals, dist_budget, budget_abort):
+            hops_out[0] += hops
+            return res_size
         d = l2sq_row(vectors, ep, query)
         dist_evals[0] += 1
         cand_size = minheap_push(cand_d, cand_i, cand_size, d, ep)
@@ -653,116 +834,293 @@ def search_layer_filtered(
             res_size = maxheap_push(res_d, res_i, res_size, d, ep)
 
     while cand_size > 0:
+        if sprt_abort[0] != 0 or budget_abort[0] != 0:
+            break
         cand_size, c_dist, c = minheap_pop(cand_d, cand_i, cand_size)
         worst = res_d[0] if res_size > 0 else 1.0e30
         if c_dist > worst and res_size >= ef:
             break
         hops += 1
         deg = int(deg0[c])
-        twohop_used = 0
-        for j in range(deg):
-            nb = int(neigh0[c, j])
-            if nb < 0:
-                continue
-            if sprt_enable and (not sprt_decided) and obs < sprt_w:
-                obs += 1
-                if authorized[nb] != 0:
-                    llr += sprt_ll_one
-                    pass_obs[0] += 1
-                else:
-                    llr += sprt_ll_zero
-                pass_obs[1] += 1
-                # Wald: LLR >= A accepts H1 (collapse); LLR <= B accepts H0.
-                if llr >= sprt_llr_high:
-                    sprt_abort[0] = 1
+
+        if mode == MODE_RACORN:
+            n_unvisited = 0
+            n_c1 = 0
+            n_f1 = 0
+            n_batch = 0
+            for j in range(deg):
+                nb = int(neigh0[c, j])
+                if nb < 0 or visited[nb] == visit_gen:
+                    continue
+                n_unvisited += 1
+                sprt_decided, obs, llr, abort_now = _sprt_observe(
+                    authorized,
+                    nb,
+                    sprt_enable,
+                    sprt_decided,
+                    obs,
+                    llr,
+                    sprt_w,
+                    sprt_ll_one,
+                    sprt_ll_zero,
+                    sprt_llr_high,
+                    sprt_llr_low,
+                    pass_obs,
+                    sprt_abort,
+                )
+                if abort_now:
                     hops_out[0] += hops
                     return res_size
-                if llr <= sprt_llr_low:
-                    sprt_decided = True
-            if mode == MODE_ACORN:
+                visited[nb] = visit_gen
+                if n_batch < BATCH_CAP:
+                    batch_ids[n_batch] = nb
+                    n_batch += 1
                 if authorized[nb] != 0:
-                    cand_size, res_size = _consider_filtered(
-                        vectors,
-                        query,
-                        nb,
-                        authorized,
-                        visited,
-                        visit_gen,
-                        ef,
-                        cand_d,
-                        cand_i,
-                        cand_size,
-                        res_d,
-                        res_i,
-                        res_size,
-                        dist_evals,
-                        False,
-                    )
-                elif twohop_used < acorn_twohop_cap:
-                    twohop_used += 1
-                    deg2 = int(deg0[nb])
-                    for t in range(deg2):
-                        nb2 = int(neigh0[nb, t])
-                        if nb2 < 0 or authorized[nb2] == 0:
+                    n_c1 += 1
+                elif n_f1 < BATCH_CAP:
+                    fail1[n_f1] = nb
+                    n_f1 += 1
+            # Score the 1-hop slice once. Passing nodes enter W; failing nodes
+            # stay on C as navigation candidates (transient bridges).
+            if n_batch > 0:
+                if dist_budget > 0 and dist_evals[0] + n_batch > dist_budget:
+                    remain = dist_budget - dist_evals[0]
+                    if remain < 0:
+                        remain = 0
+                    n_batch = remain
+                    budget_abort[0] = 1
+                if n_batch > 0:
+                    l2sq_batch_ids(vectors, query, batch_ids, n_batch, batch_d)
+                    dist_evals[0] += n_batch
+                    for t in range(n_batch):
+                        nb = int(batch_ids[t])
+                        d = batch_d[t]
+                        is_auth = authorized[nb] != 0
+                        worst = res_d[0] if res_size > 0 else 1.0e30
+                        if d < worst or res_size < ef:
+                            if cand_size < cand_d.shape[0] - 1:
+                                cand_size = minheap_push(cand_d, cand_i, cand_size, d, nb)
+                            if is_auth:
+                                if res_size < ef:
+                                    res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+                                elif d < res_d[0]:
+                                    res_size, _, _ = maxheap_pop(res_d, res_i, res_size)
+                                    res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+            tau = int(racorn_b * n_unvisited)
+            if tau < 0:
+                tau = 0
+            # Stride-sample 2-hop neighbors only when 1-hop passing supply is thin.
+            if n_c1 < tau and res_size < ef and budget_abort[0] == 0:
+                raw2 = 0
+                for t in range(n_f1):
+                    src = int(fail1[t])
+                    deg2 = int(deg0[src])
+                    for u in range(deg2):
+                        nb2 = int(neigh0[src, u])
+                        if nb2 < 0 or visited[nb2] == visit_gen:
                             continue
-                        cand_size, res_size = _consider_filtered(
-                            vectors,
-                            query,
-                            nb2,
-                            authorized,
-                            visited,
-                            visit_gen,
-                            ef,
-                            cand_d,
-                            cand_i,
-                            cand_size,
-                            res_d,
-                            res_i,
-                            res_size,
-                            dist_evals,
-                            False,
-                        )
-            else:
-                cand_size, res_size = _consider_filtered(
-                    vectors,
-                    query,
-                    nb,
-                    authorized,
-                    visited,
-                    visit_gen,
-                    ef,
-                    cand_d,
-                    cand_i,
-                    cand_size,
-                    res_d,
-                    res_i,
-                    res_size,
-                    dist_evals,
-                    allow_unauth,
-                )
-        if use_bridges:
-            bdeg = int(bridge_deg[c])
-            for j in range(bdeg):
-                nb = int(bridge_neigh[c, j])
+                        if raw2 < BATCH_CAP:
+                            twohop_ids[raw2] = nb2
+                            raw2 += 1
+                cap2 = acorn_twohop_cap if acorn_twohop_cap > 0 else 16
+                n_take = _stride_indices(raw2, cap2 if raw2 > cap2 else raw2, stride_idx)
+                n_score = 0
+                for t in range(n_take):
+                    nb2 = int(twohop_ids[int(stride_idx[t])])
+                    sprt_decided, obs, llr, abort_now = _sprt_observe(
+                        authorized,
+                        nb2,
+                        sprt_enable,
+                        sprt_decided,
+                        obs,
+                        llr,
+                        sprt_w,
+                        sprt_ll_one,
+                        sprt_ll_zero,
+                        sprt_llr_high,
+                        sprt_llr_low,
+                        pass_obs,
+                        sprt_abort,
+                    )
+                    if abort_now:
+                        hops_out[0] += hops
+                        return res_size
+                    if visited[nb2] == visit_gen:
+                        continue
+                    visited[nb2] = visit_gen
+                    batch_ids[n_score] = nb2
+                    n_score += 1
+                if n_score > 0:
+                    if dist_budget > 0 and dist_evals[0] + n_score > dist_budget:
+                        remain = dist_budget - dist_evals[0]
+                        if remain < 0:
+                            remain = 0
+                        n_score = remain
+                        budget_abort[0] = 1
+                    if n_score > 0:
+                        l2sq_batch_ids(vectors, query, batch_ids, n_score, batch_d)
+                        dist_evals[0] += n_score
+                        for t in range(n_score):
+                            nb = int(batch_ids[t])
+                            d = batch_d[t]
+                            is_auth = authorized[nb] != 0
+                            worst = res_d[0] if res_size > 0 else 1.0e30
+                            if d < worst or res_size < ef:
+                                if cand_size < cand_d.shape[0] - 1:
+                                    cand_size = minheap_push(cand_d, cand_i, cand_size, d, nb)
+                                if is_auth:
+                                    if res_size < ef:
+                                        res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+                                    elif d < res_d[0]:
+                                        res_size, _, _ = maxheap_pop(res_d, res_i, res_size)
+                                        res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+            if use_bridges and budget_abort[0] == 0:
+                bdeg = int(bridge_deg[c])
+                n_batch = 0
+                for j in range(bdeg):
+                    nb = int(bridge_neigh[c, j])
+                    if nb < 0 or visited[nb] == visit_gen:
+                        continue
+                    visited[nb] = visit_gen
+                    batch_ids[n_batch] = nb
+                    n_batch += 1
+                if n_batch > 0:
+                    if dist_budget > 0 and dist_evals[0] + n_batch > dist_budget:
+                        remain = dist_budget - dist_evals[0]
+                        if remain < 0:
+                            remain = 0
+                        n_batch = remain
+                        budget_abort[0] = 1
+                    if n_batch > 0:
+                        l2sq_batch_ids(vectors, query, batch_ids, n_batch, batch_d)
+                        dist_evals[0] += n_batch
+                        for t in range(n_batch):
+                            nb = int(batch_ids[t])
+                            d = batch_d[t]
+                            is_auth = authorized[nb] != 0
+                            worst = res_d[0] if res_size > 0 else 1.0e30
+                            if d < worst or res_size < ef:
+                                if cand_size < cand_d.shape[0] - 1:
+                                    cand_size = minheap_push(cand_d, cand_i, cand_size, d, nb)
+                                if is_auth:
+                                    if res_size < ef:
+                                        res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+                                    elif d < res_d[0]:
+                                        res_size, _, _ = maxheap_pop(res_d, res_i, res_size)
+                                        res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+        else:
+            twohop_used = 0
+            n_batch = 0
+            for j in range(deg):
+                nb = int(neigh0[c, j])
                 if nb < 0:
                     continue
-                cand_size, res_size = _consider_filtered(
-                    vectors,
-                    query,
-                    nb,
+                sprt_decided, obs, llr, abort_now = _sprt_observe(
                     authorized,
-                    visited,
-                    visit_gen,
-                    ef,
-                    cand_d,
-                    cand_i,
-                    cand_size,
-                    res_d,
-                    res_i,
-                    res_size,
-                    dist_evals,
-                    True,
+                    nb,
+                    sprt_enable,
+                    sprt_decided,
+                    obs,
+                    llr,
+                    sprt_w,
+                    sprt_ll_one,
+                    sprt_ll_zero,
+                    sprt_llr_high,
+                    sprt_llr_low,
+                    pass_obs,
+                    sprt_abort,
                 )
+                if abort_now:
+                    hops_out[0] += hops
+                    return res_size
+                if mode == MODE_ACORN:
+                    if authorized[nb] != 0:
+                        if visited[nb] != visit_gen and n_batch < BATCH_CAP:
+                            visited[nb] = visit_gen
+                            batch_ids[n_batch] = nb
+                            n_batch += 1
+                    elif twohop_used < acorn_twohop_cap:
+                        twohop_used += 1
+                        deg2 = int(deg0[nb])
+                        for t in range(deg2):
+                            nb2 = int(neigh0[nb, t])
+                            if nb2 < 0 or authorized[nb2] == 0 or visited[nb2] == visit_gen:
+                                continue
+                            visited[nb2] = visit_gen
+                            if n_batch < BATCH_CAP:
+                                batch_ids[n_batch] = nb2
+                                n_batch += 1
+                else:
+                    if visited[nb] == visit_gen:
+                        continue
+                    is_auth = authorized[nb] != 0
+                    if (not is_auth) and (not allow_unauth):
+                        visited[nb] = visit_gen
+                        continue
+                    visited[nb] = visit_gen
+                    if n_batch < BATCH_CAP:
+                        batch_ids[n_batch] = nb
+                        n_batch += 1
+            if n_batch > 0:
+                if dist_budget > 0 and dist_evals[0] + n_batch > dist_budget:
+                    remain = dist_budget - dist_evals[0]
+                    if remain < 0:
+                        remain = 0
+                    n_batch = remain
+                    budget_abort[0] = 1
+                if n_batch > 0:
+                    l2sq_batch_ids(vectors, query, batch_ids, n_batch, batch_d)
+                    dist_evals[0] += n_batch
+                    for t in range(n_batch):
+                        nb = int(batch_ids[t])
+                        d = batch_d[t]
+                        is_auth = authorized[nb] != 0
+                        worst = res_d[0] if res_size > 0 else 1.0e30
+                        if d < worst or res_size < ef:
+                            if cand_size < cand_d.shape[0] - 1:
+                                cand_size = minheap_push(cand_d, cand_i, cand_size, d, nb)
+                            if is_auth:
+                                if res_size < ef:
+                                    res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+                                elif d < res_d[0]:
+                                    res_size, _, _ = maxheap_pop(res_d, res_i, res_size)
+                                    res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+            if use_bridges and budget_abort[0] == 0:
+                bdeg = int(bridge_deg[c])
+                n_batch = 0
+                for j in range(bdeg):
+                    nb = int(bridge_neigh[c, j])
+                    if nb < 0 or visited[nb] == visit_gen:
+                        continue
+                    visited[nb] = visit_gen
+                    if n_batch < BATCH_CAP:
+                        batch_ids[n_batch] = nb
+                        n_batch += 1
+                if n_batch > 0:
+                    if dist_budget > 0 and dist_evals[0] + n_batch > dist_budget:
+                        remain = dist_budget - dist_evals[0]
+                        if remain < 0:
+                            remain = 0
+                        n_batch = remain
+                        budget_abort[0] = 1
+                    if n_batch > 0:
+                        l2sq_batch_ids(vectors, query, batch_ids, n_batch, batch_d)
+                        dist_evals[0] += n_batch
+                        for t in range(n_batch):
+                            nb = int(batch_ids[t])
+                            d = batch_d[t]
+                            is_auth = authorized[nb] != 0
+                            worst = res_d[0] if res_size > 0 else 1.0e30
+                            if d < worst or res_size < ef:
+                                if cand_size < cand_d.shape[0] - 1:
+                                    cand_size = minheap_push(cand_d, cand_i, cand_size, d, nb)
+                                if is_auth:
+                                    if res_size < ef:
+                                        res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+                                    elif d < res_d[0]:
+                                        res_size, _, _ = maxheap_pop(res_d, res_i, res_size)
+                                        res_size = maxheap_push(res_d, res_i, res_size, d, nb)
+
         if sprt_enable and (not sprt_decided) and obs >= sprt_w:
             rate = pass_obs[0] / obs if obs > 0 else 0.0
             if rate <= sprt_p1:
@@ -770,12 +1128,14 @@ def search_layer_filtered(
                 hops_out[0] += hops
                 return res_size
             sprt_decided = True
+        if budget_abort[0] != 0:
+            break
 
     hops_out[0] += hops
     return res_size
 
 
-@njit(cache=True)
+@njit(cache=True, fastmath=True)
 def knn_search_filtered(
     vectors: np.ndarray,
     query: np.ndarray,
@@ -814,10 +1174,14 @@ def knn_search_filtered(
     bridge_neigh: np.ndarray,
     bridge_deg: np.ndarray,
     use_bridges: bool,
+    dist_budget: int,
+    budget_abort: np.ndarray,
+    racorn_b: float,
 ) -> int:
     dist_evals[0] = 0
     hops_out[0] = 0
     sprt_abort[0] = 0
+    budget_abort[0] = 0
     pass_obs[0] = 0
     pass_obs[1] = 0
     if entry < 0 and n_seeds <= 0:
@@ -833,9 +1197,23 @@ def knn_search_filtered(
     else:
         cur = entry
         for layer in range(max_level, 0, -1):
+            if _budget_hit(dist_evals, dist_budget, budget_abort):
+                return 0
             cur, _ = greedy_closest(
-                vectors, query, cur, layer, neigh0, deg0, neigh_u, deg_u, dist_evals
+                vectors,
+                query,
+                cur,
+                layer,
+                neigh0,
+                deg0,
+                neigh_u,
+                deg_u,
+                dist_evals,
+                dist_budget,
+                budget_abort,
             )
+            if budget_abort[0] != 0:
+                return 0
         entries_buf[0] = cur
         n_ent = 1
 
@@ -875,22 +1253,84 @@ def knn_search_filtered(
         bridge_neigh,
         bridge_deg,
         use_bridges,
+        dist_budget,
+        budget_abort,
+        racorn_b,
     )
-    n = res_size
-    for i in range(n):
-        out_ids[i] = res_i[i]
-        out_dists[i] = res_d[i]
-    for i in range(1, n):
-        kid = out_ids[i]
-        kd = out_dists[i]
-        j = i - 1
-        while j >= 0 and out_dists[j] > kd:
-            out_ids[j + 1] = out_ids[j]
-            out_dists[j + 1] = out_dists[j]
-            j -= 1
-        out_ids[j + 1] = kid
-        out_dists[j + 1] = kd
-    return n
+    return _extract_sorted(res_size, res_i, res_d, out_ids, out_dists)
+
+
+@njit(cache=True)
+def collect_pruned_twohop(
+    neigh0: np.ndarray,
+    deg0: np.ndarray,
+    node: int,
+    out_ids: np.ndarray,
+    seen: np.ndarray,
+    visit_gen: int,
+) -> int:
+    """Collect unique 2-hop IDs that are absent from the pruned 1-hop list."""
+    seen[node] = visit_gen
+    deg = int(deg0[node])
+    for t in range(deg):
+        nb = int(neigh0[node, t])
+        if nb >= 0:
+            seen[nb] = visit_gen
+    n_out = 0
+    for t in range(deg):
+        nb = int(neigh0[node, t])
+        if nb < 0:
+            continue
+        deg2 = int(deg0[nb])
+        for u in range(deg2):
+            cand = int(neigh0[nb, u])
+            if cand < 0 or seen[cand] == visit_gen:
+                continue
+            seen[cand] = visit_gen
+            if n_out < out_ids.shape[0]:
+                out_ids[n_out] = cand
+                n_out += 1
+    return n_out
+
+
+@njit(cache=True, fastmath=True)
+def recover_closest_pruned(
+    vectors: np.ndarray,
+    neigh0: np.ndarray,
+    deg0: np.ndarray,
+    node: int,
+    recover: int,
+    out_ids: np.ndarray,
+    seen: np.ndarray,
+    visit_gen: int,
+    scratch_ids: np.ndarray,
+    scratch_d: np.ndarray,
+) -> int:
+    n_pruned = collect_pruned_twohop(neigh0, deg0, node, scratch_ids, seen, visit_gen)
+    if n_pruned <= 0 or recover <= 0:
+        return 0
+    query = vectors[node]
+    for i in range(n_pruned):
+        scratch_d[i] = l2sq_row(vectors, int(scratch_ids[i]), query)
+    take = recover if recover < n_pruned else n_pruned
+    # Partial selection: repeatedly pick the current closest unused candidate.
+    used = np.zeros(n_pruned, dtype=np.uint8)
+    n_out = 0
+    for _ in range(take):
+        best = -1
+        best_d = 1.0e30
+        for i in range(n_pruned):
+            if used[i] == 1:
+                continue
+            if scratch_d[i] < best_d:
+                best_d = scratch_d[i]
+                best = i
+        if best < 0:
+            break
+        used[best] = 1
+        out_ids[n_out] = scratch_ids[best]
+        n_out += 1
+    return n_out
 
 
 def empty_bridge_tables(n: int, m_bridge: int = 1) -> tuple[np.ndarray, np.ndarray]:

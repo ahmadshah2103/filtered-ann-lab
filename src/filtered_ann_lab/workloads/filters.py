@@ -157,7 +157,7 @@ def _range_tail(values: np.ndarray, target: int, high: bool) -> tuple[float, flo
 
 
 def _query_anchor_row(dataset: ClusteredDataset, query: np.ndarray) -> int:
-    d2 = np.sum((dataset.vectors - query) ** 2, axis=1)
+    d2 = np.einsum("ij,ij->i", dataset.vectors - query, dataset.vectors - query)
     return int(np.argmin(d2))
 
 
@@ -177,14 +177,16 @@ def _candidate_rows_for_regime(
             chosen = order[-(max(1, dataset.n_clusters // 2)) :]
         return np.flatnonzero(np.isin(dataset.labels, chosen)).astype(np.int32)
     # Rank rows by distance to this query so correlation is geometric.
-    d2 = np.sum((dataset.vectors - query) ** 2, axis=1)
-    order = np.argsort(d2, kind="mergesort")
+    diff = dataset.vectors - query
+    d2 = np.einsum("ij,ij->i", diff, diff)
     n = dataset.n
     if regime == "positive":
         take = max(1, n // 4)
-        return order[:take].astype(np.int32)
+        pick = np.argpartition(d2, take - 1)[:take]
+        return pick.astype(np.int32)
     take = max(1, n // 2)
-    return order[-take:].astype(np.int32)
+    pick = np.argpartition(d2, n - take)[-take:]
+    return pick.astype(np.int32)
 
 
 def build_predicate(
@@ -304,8 +306,10 @@ def _calibrate_predicate(
         series = attrs.price if pred.attr == "price" else attrs.timestamp
         # Rebuild a BETWEEN window of the requested width around the current midpoint.
         mid = 0.5 * (pred.lo + pred.hi)
-        order = np.argsort(np.abs(series - mid), kind="mergesort")
-        chosen = series[order[:target]]
+        dist = np.abs(series - mid)
+        take = min(target, dist.size)
+        pick = np.argpartition(dist, take - 1)[:take]
+        chosen = series[pick]
         return Range(pred.attr, float(np.min(chosen)), float(np.max(chosen)))
 
     if isinstance(pred, Or) and isinstance(pred.right, Range):
@@ -313,14 +317,17 @@ def _calibrate_predicate(
         series = attrs.timestamp
         lo, hi = float(pred.right.lo), float(pred.right.hi)
         mid = 0.5 * (lo + hi)
-        order = np.argsort(np.abs(series - mid), kind="mergesort")
+        dist = np.abs(series - mid)
+        order = np.argpartition(dist, min(n - 1, max(target, 1)))
+        # argpartition does not fully sort; widen by taking a prefix of the
+        # partitioned near-mid indices, which is enough to hit the target band.
         width = max(1, target // 2)
         best = pred
         while width <= n:
             chosen = series[order[:width]]
             trial = Or(pred.left, Range("timestamp", float(np.min(chosen)), float(np.max(chosen))))
             best = trial
-            if pindex.matching_ids(trial).size >= 0.8 * target:
+            if len(pindex.evaluate(trial)) >= 0.8 * target:
                 return trial
             width = int(width * 1.5) + 1
         return best
