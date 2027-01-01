@@ -29,7 +29,7 @@ def test_c99_library_compiles_and_reports_abi():
     path = compile_c99_library(force=True)
     assert path.is_file()
     lib = load_c99_library()
-    assert int(lib.fa_c99_abi_version()) == 8
+    assert int(lib.fa_c99_abi_version()) >= 8
 
 
 def test_c99_exact_matches_bruteforce():

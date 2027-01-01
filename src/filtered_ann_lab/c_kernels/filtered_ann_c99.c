@@ -7,7 +7,8 @@
  *
  * No dependencies beyond libc/libm. All search methods share this library so
  * ExactSIMD, 1-bit/4-bit scans, BitsetHNSW, and BudgetQuantHNSW sit on equal
- * compiled footing.
+ * compiled footing. v9 adds UpfrontSQ4FastScan: AVX2 vpshufb 16-entry LUT
+ * accumulation over 32-vector transposed SQ4 blocks, with a scalar fallback.
  */
 
 #include <math.h>
@@ -18,12 +19,19 @@
 #if defined(__AVX512F__)
 #include <immintrin.h>
 #define FA_HAVE_AVX512 1
+#define FA_HAVE_AVX2 1
 #elif defined(__AVX2__)
 #include <immintrin.h>
 #define FA_HAVE_AVX2 1
 #endif
 
-#define FA_ABI_VERSION 8
+#define FA_ABI_VERSION 9
+#define FA_FS_BLOCK 32
+#define FA_ISA_AVX2 1
+#define FA_ISA_AVX512 2
+#define FA_ISA_FMA 4
+#define FA_ISA_POPCNT 8
+#define FA_ISA_FASTSCAN_AVX2 16
 #define FA_MAX_HEAP 8192
 #define FA_MAX_EF 1024
 
@@ -65,9 +73,46 @@ typedef struct {
     int32_t *residual_ids;
     float *quant_scores;
     int32_t *quant_ids;
+    uint8_t *sq4_fs;
+    uint8_t *lut_u8;
+    uint8_t *fs_scratch;
+    uint32_t *fs_scores;
+    uint8_t *match_mask;
+    int n_fs_blocks;
+    float lut_u8_scale;
 } FAEngine;
 
 int fa_c99_abi_version(void) { return FA_ABI_VERSION; }
+
+void fa_pack_sq4_fastscan(FAEngine *eng);
+
+int fa_get_isa_flags(void) {
+    int flags = 0;
+#if defined(__AVX2__)
+    flags |= FA_ISA_AVX2;
+#endif
+#if defined(__AVX512F__)
+    flags |= FA_ISA_AVX512;
+#endif
+#if defined(__FMA__)
+    flags |= FA_ISA_FMA;
+#endif
+#if defined(__POPCNT__)
+    flags |= FA_ISA_POPCNT;
+#endif
+#if defined(FA_HAVE_AVX2)
+    flags |= FA_ISA_FASTSCAN_AVX2;
+#endif
+    return flags;
+}
+
+int fa_fastscan_uses_avx2(void) {
+#if defined(FA_HAVE_AVX2)
+    return 1;
+#else
+    return 0;
+#endif
+}
 
 static float l2sq_ptrs(const float *a, const float *b, int dim) {
     int d = 0;
@@ -543,6 +588,8 @@ FAEngine *fa_engine_create(int n, int dim, int m, int max_level_cap) {
     eng->heap_cap = heap_cap;
     eng->entry = -1;
     eng->max_level = -1;
+    eng->n_fs_blocks = (n + FA_FS_BLOCK - 1) / FA_FS_BLOCK;
+    eng->lut_u8_scale = 1.0f;
     eng->visited = (uint32_t *)calloc((size_t)n, sizeof(uint32_t));
     eng->visit_gen = 1;
     eng->lut = (float *)malloc((size_t)dim * 16u * sizeof(float));
@@ -560,9 +607,17 @@ FAEngine *fa_engine_create(int n, int dim, int m, int max_level_cap) {
     eng->residual_ids = (int32_t *)malloc((size_t)n * sizeof(int32_t));
     eng->quant_scores = (float *)malloc((size_t)n * sizeof(float));
     eng->quant_ids = (int32_t *)malloc((size_t)n * sizeof(int32_t));
+    eng->sq4_fs = (uint8_t *)calloc((size_t)eng->n_fs_blocks * (size_t)eng->sq4_stride * FA_FS_BLOCK,
+                                    sizeof(uint8_t));
+    eng->lut_u8 = (uint8_t *)malloc((size_t)dim * 16u);
+    eng->fs_scratch = (uint8_t *)malloc((size_t)eng->sq4_stride * FA_FS_BLOCK);
+    eng->fs_scores = (uint32_t *)malloc((size_t)n * sizeof(uint32_t));
+    eng->match_mask = (uint8_t *)calloc((size_t)n, sizeof(uint8_t));
     if (eng->visited == NULL || eng->lut == NULL || eng->query_words == NULL || eng->cand_d == NULL ||
         eng->cand_i == NULL || eng->res_d == NULL || eng->res_i == NULL || eng->residual_ids == NULL ||
-        eng->quant_scores == NULL || eng->quant_ids == NULL) {
+        eng->quant_scores == NULL || eng->quant_ids == NULL || eng->sq4_fs == NULL ||
+        eng->lut_u8 == NULL || eng->fs_scratch == NULL || eng->fs_scores == NULL ||
+        eng->match_mask == NULL) {
         return eng;
     }
     return eng;
@@ -588,6 +643,11 @@ void fa_engine_free(FAEngine *eng) {
     free(eng->residual_ids);
     free(eng->quant_scores);
     free(eng->quant_ids);
+    free(eng->sq4_fs);
+    free(eng->lut_u8);
+    free(eng->fs_scratch);
+    free(eng->fs_scores);
+    free(eng->match_mask);
     free(eng);
 }
 
@@ -624,6 +684,7 @@ void fa_engine_set_sq4(FAEngine *eng, uint8_t *packed, float *vmin, float *scale
     eng->sq4 = packed;
     eng->vmin = vmin;
     eng->scale = scale;
+    fa_pack_sq4_fastscan(eng);
 }
 
 int fa_engine_entry(const FAEngine *eng) { return eng == NULL ? -1 : eng->entry; }
@@ -909,6 +970,301 @@ int fa_upfront_sq4(FAEngine *eng, const float *query, const int32_t *ids, int n_
         eng->quant_ids[t] = id;
         eng->quant_scores[t] = sq4_one(eng, id);
     }
+    *dist_evals = n_ids;
+    take = rerank_k;
+    if (take < k) {
+        take = k;
+    }
+    if (take > n_ids) {
+        take = n_ids;
+    }
+    n_cand = topk_from_scores(eng->quant_ids, eng->quant_scores, n_ids, take, eng->residual_ids);
+    return rerank_candidates(eng, query, eng->residual_ids, n_cand, k, out_ids, out_dists, dist_evals);
+}
+
+void fa_pack_sq4_fastscan(FAEngine *eng) {
+    int i;
+    int p;
+    if (eng == NULL || eng->sq4 == NULL || eng->sq4_fs == NULL) {
+        return;
+    }
+    memset(eng->sq4_fs, 0,
+           (size_t)eng->n_fs_blocks * (size_t)eng->sq4_stride * (size_t)FA_FS_BLOCK);
+    for (i = 0; i < eng->n; ++i) {
+        int block = i / FA_FS_BLOCK;
+        int lane = i % FA_FS_BLOCK;
+        const uint8_t *row = eng->sq4 + (size_t)i * (size_t)eng->sq4_stride;
+        uint8_t *dst = eng->sq4_fs + ((size_t)block * (size_t)eng->sq4_stride) * (size_t)FA_FS_BLOCK;
+        for (p = 0; p < eng->sq4_stride; ++p) {
+            dst[(size_t)p * (size_t)FA_FS_BLOCK + (size_t)lane] = row[p];
+        }
+    }
+}
+
+static void build_sq4_lut_u8(FAEngine *eng, const float *query) {
+    int i;
+    int nlut;
+    float mx = 0.0f;
+    build_sq4_lut(eng, query);
+    nlut = eng->dim * 16;
+    for (i = 0; i < nlut; ++i) {
+        if (eng->lut[i] > mx) {
+            mx = eng->lut[i];
+        }
+    }
+    eng->lut_u8_scale = (mx > 1.0e-20f) ? (255.0f / mx) : 1.0f;
+    for (i = 0; i < nlut; ++i) {
+        int q = (int)(eng->lut[i] * eng->lut_u8_scale + 0.5f);
+        if (q < 0) {
+            q = 0;
+        }
+        if (q > 255) {
+            q = 255;
+        }
+        eng->lut_u8[i] = (uint8_t)q;
+    }
+}
+
+static void gather_transpose_32(const FAEngine *eng, const int32_t *ids, int n_take, uint8_t *scratch) {
+    int v;
+    int p;
+    const uint8_t *rows[FA_FS_BLOCK];
+    memset(scratch, 0, (size_t)eng->sq4_stride * (size_t)FA_FS_BLOCK);
+    for (v = 0; v < FA_FS_BLOCK; ++v) {
+        rows[v] = NULL;
+    }
+    for (v = 0; v < n_take; ++v) {
+        int id = ids[v];
+        if (id >= 0 && id < eng->n) {
+            rows[v] = eng->sq4 + (size_t)id * (size_t)eng->sq4_stride;
+        }
+    }
+    for (p = 0; p < eng->sq4_stride; ++p) {
+        uint8_t *dst = scratch + (size_t)p * (size_t)FA_FS_BLOCK;
+        for (v = 0; v < n_take; ++v) {
+            if (rows[v] != NULL) {
+                dst[v] = rows[v][p];
+            }
+        }
+    }
+}
+
+static void fastscan_block_scalar(const uint8_t *codes, const uint8_t *lut_u8, int dim, int n_pairs,
+                                  uint32_t *out32) {
+    int v;
+    for (v = 0; v < FA_FS_BLOCK; ++v) {
+        uint32_t acc = 0;
+        int p;
+        for (p = 0; p < n_pairs; ++p) {
+            uint8_t byte = codes[(size_t)p * (size_t)FA_FS_BLOCK + (size_t)v];
+            int d0 = 2 * p;
+            int d1 = d0 + 1;
+            acc += (uint32_t)lut_u8[d0 * 16 + (byte & 15)];
+            if (d1 < dim) {
+                acc += (uint32_t)lut_u8[d1 * 16 + ((byte >> 4) & 15)];
+            }
+        }
+        out32[v] = acc;
+    }
+}
+
+#if defined(FA_HAVE_AVX2)
+static void fastscan_flush_u16(__m256i acc, __m256i *sum_lo, __m256i *sum_hi) {
+    *sum_lo = _mm256_add_epi32(*sum_lo, _mm256_cvtepu16_epi32(_mm256_castsi256_si128(acc)));
+    *sum_hi = _mm256_add_epi32(*sum_hi, _mm256_cvtepu16_epi32(_mm256_extracti128_si256(acc, 1)));
+}
+
+static void fastscan_block_avx2(const uint8_t *codes, const uint8_t *lut_u8, int dim, int n_pairs,
+                                uint32_t *out32) {
+    __m256i acc0 = _mm256_setzero_si256();
+    __m256i acc1 = _mm256_setzero_si256();
+    __m256i sum0_lo = _mm256_setzero_si256();
+    __m256i sum0_hi = _mm256_setzero_si256();
+    __m256i sum1_lo = _mm256_setzero_si256();
+    __m256i sum1_hi = _mm256_setzero_si256();
+    const __m256i nibble = _mm256_set1_epi8(0x0f);
+    int p;
+    int since_flush = 0;
+    uint32_t tmp[32];
+    for (p = 0; p < n_pairs; ++p) {
+        int d0 = 2 * p;
+        int d1 = d0 + 1;
+        __m256i packed = _mm256_loadu_si256((const __m256i *)(codes + (size_t)p * (size_t)FA_FS_BLOCK));
+        __m256i lo = _mm256_and_si256(packed, nibble);
+        __m256i hi = _mm256_and_si256(_mm256_srli_epi16(packed, 4), nibble);
+        __m128i lut0 = _mm_loadu_si128((const __m128i *)(lut_u8 + d0 * 16));
+        __m256i dist0 = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(lut0), lo);
+        acc0 = _mm256_add_epi16(acc0, _mm256_cvtepu8_epi16(_mm256_castsi256_si128(dist0)));
+        acc1 = _mm256_add_epi16(acc1, _mm256_cvtepu8_epi16(_mm256_extracti128_si256(dist0, 1)));
+        if (d1 < dim) {
+            __m128i lut1 = _mm_loadu_si128((const __m128i *)(lut_u8 + d1 * 16));
+            __m256i dist1 = _mm256_shuffle_epi8(_mm256_broadcastsi128_si256(lut1), hi);
+            acc0 = _mm256_add_epi16(acc0, _mm256_cvtepu8_epi16(_mm256_castsi256_si128(dist1)));
+            acc1 = _mm256_add_epi16(acc1, _mm256_cvtepu8_epi16(_mm256_extracti128_si256(dist1, 1)));
+            since_flush += 2;
+        } else {
+            since_flush += 1;
+        }
+        if (since_flush >= 128) {
+            fastscan_flush_u16(acc0, &sum0_lo, &sum0_hi);
+            fastscan_flush_u16(acc1, &sum1_lo, &sum1_hi);
+            acc0 = _mm256_setzero_si256();
+            acc1 = _mm256_setzero_si256();
+            since_flush = 0;
+        }
+    }
+    if (since_flush > 0) {
+        fastscan_flush_u16(acc0, &sum0_lo, &sum0_hi);
+        fastscan_flush_u16(acc1, &sum1_lo, &sum1_hi);
+    }
+    _mm256_storeu_si256((__m256i *)(tmp + 0), sum0_lo);
+    _mm256_storeu_si256((__m256i *)(tmp + 8), sum0_hi);
+    _mm256_storeu_si256((__m256i *)(tmp + 16), sum1_lo);
+    _mm256_storeu_si256((__m256i *)(tmp + 24), sum1_hi);
+    memcpy(out32, tmp, sizeof(tmp));
+}
+#endif
+
+static void fastscan_block(const uint8_t *codes, const uint8_t *lut_u8, int dim, int n_pairs,
+                           uint32_t *out32) {
+#if defined(FA_HAVE_AVX2)
+    fastscan_block_avx2(codes, lut_u8, dim, n_pairs, out32);
+#else
+    fastscan_block_scalar(codes, lut_u8, dim, n_pairs, out32);
+#endif
+}
+
+int fa_fastscan_block_parity(FAEngine *eng, const float *query, int block, uint32_t *avx_or_active,
+                             uint32_t *scalar_ref) {
+    uint32_t scalar_scores[FA_FS_BLOCK];
+    uint32_t active_scores[FA_FS_BLOCK];
+    const uint8_t *codes;
+    if (eng == NULL || eng->sq4_fs == NULL || block < 0 || block >= eng->n_fs_blocks) {
+        return -1;
+    }
+    build_sq4_lut_u8(eng, query);
+    codes = eng->sq4_fs + ((size_t)block * (size_t)eng->sq4_stride) * (size_t)FA_FS_BLOCK;
+    fastscan_block_scalar(codes, eng->lut_u8, eng->dim, eng->sq4_stride, scalar_scores);
+    fastscan_block(codes, eng->lut_u8, eng->dim, eng->sq4_stride, active_scores);
+    if (avx_or_active != NULL) {
+        memcpy(avx_or_active, active_scores, sizeof(active_scores));
+    }
+    if (scalar_ref != NULL) {
+        memcpy(scalar_ref, scalar_scores, sizeof(scalar_scores));
+    }
+    return FA_FS_BLOCK;
+}
+
+static uint32_t sq4_u8_one(const FAEngine *eng, int id) {
+    uint32_t acc = 0;
+    int b;
+    const uint8_t *row;
+    if (id < 0 || id >= eng->n) {
+        return 0;
+    }
+    row = eng->sq4 + (size_t)id * (size_t)eng->sq4_stride;
+    for (b = 0; b < eng->sq4_stride; ++b) {
+        uint8_t byte = row[b];
+        int d0 = 2 * b;
+        int d1 = d0 + 1;
+        acc += (uint32_t)eng->lut_u8[d0 * 16 + (byte & 15)];
+        if (d1 < eng->dim) {
+            acc += (uint32_t)eng->lut_u8[d1 * 16 + ((byte >> 4) & 15)];
+        }
+    }
+    return acc;
+}
+
+static int ids_are_full_block(const int32_t *ids, int n_take) {
+    int t;
+    int base;
+    if (n_take != FA_FS_BLOCK) {
+        return 0;
+    }
+    base = ids[0];
+    if (base < 0 || (base % FA_FS_BLOCK) != 0) {
+        return 0;
+    }
+    for (t = 1; t < FA_FS_BLOCK; ++t) {
+        if (ids[t] != base + t) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void fastscan_score_ids(FAEngine *eng, const int32_t *ids, int n_ids) {
+    int t = 0;
+    uint32_t block_scores[FA_FS_BLOCK];
+    /* Filtered match ids are consumed in order. Full aligned 32-id runs use the
+     * pre-transposed FastScan blocks; otherwise gather-32-then-transpose keeps
+     * vpshufb on arbitrary Roaring subsets without scanning non-matching ids. */
+    while (t < n_ids) {
+        int n_take = n_ids - t;
+        int v;
+        if (n_take > FA_FS_BLOCK) {
+            n_take = FA_FS_BLOCK;
+        }
+        if (ids_are_full_block(ids + t, n_take) && ids[t] + FA_FS_BLOCK <= eng->n) {
+            int block = ids[t] / FA_FS_BLOCK;
+            fastscan_block(eng->sq4_fs + ((size_t)block * (size_t)eng->sq4_stride) * (size_t)FA_FS_BLOCK,
+                           eng->lut_u8, eng->dim, eng->sq4_stride, block_scores);
+        } else if (n_take >= 8) {
+            gather_transpose_32(eng, ids + t, n_take, eng->fs_scratch);
+            fastscan_block(eng->fs_scratch, eng->lut_u8, eng->dim, eng->sq4_stride, block_scores);
+        } else {
+            for (v = 0; v < n_take; ++v) {
+                block_scores[v] = sq4_u8_one(eng, ids[t + v]);
+            }
+        }
+        for (v = 0; v < n_take; ++v) {
+            eng->quant_ids[t + v] = ids[t + v];
+            eng->quant_scores[t + v] = (float)block_scores[v];
+        }
+        t += n_take;
+    }
+}
+
+int fa_sq4_fastscan_scores(FAEngine *eng, const float *query, const int32_t *ids, int n_ids,
+                           float *out_scores) {
+    int t;
+    if (eng == NULL || eng->sq4 == NULL || n_ids <= 0 || out_scores == NULL) {
+        return 0;
+    }
+    build_sq4_lut_u8(eng, query);
+    fastscan_score_ids(eng, ids, n_ids);
+    for (t = 0; t < n_ids; ++t) {
+        out_scores[t] = eng->quant_scores[t];
+    }
+    return n_ids;
+}
+
+int fa_sq4_scalar_scores(FAEngine *eng, const float *query, const int32_t *ids, int n_ids,
+                         float *out_scores) {
+    int t;
+    if (eng == NULL || eng->sq4 == NULL || n_ids <= 0 || out_scores == NULL) {
+        return 0;
+    }
+    build_sq4_lut(eng, query);
+    for (t = 0; t < n_ids; ++t) {
+        out_scores[t] = sq4_one(eng, ids[t]);
+    }
+    return n_ids;
+}
+
+int fa_upfront_sq4_fastscan(FAEngine *eng, const float *query, const int32_t *ids, int n_ids, int k,
+                            int rerank_k, int32_t *out_ids, double *out_dists, int64_t *dist_evals) {
+    int take;
+    int n_cand;
+    *dist_evals = 0;
+    if (eng == NULL || eng->sq4 == NULL || n_ids <= 0) {
+        return 0;
+    }
+    if (n_ids <= k || n_ids <= 64) {
+        return fa_exact_scan(eng, query, ids, n_ids, k, out_ids, out_dists, dist_evals);
+    }
+    build_sq4_lut_u8(eng, query);
+    fastscan_score_ids(eng, ids, n_ids);
     *dist_evals = n_ids;
     take = rerank_k;
     if (take < k) {

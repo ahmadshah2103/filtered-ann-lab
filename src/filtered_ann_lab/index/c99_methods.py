@@ -79,6 +79,32 @@ class C99UpfrontSQ4ExactSIMD:
         return out_ids, out_d, SearchStats(dist_evals=evals, hops=0)
 
 
+class C99UpfrontSQ4FastScan:
+    name = "UpfrontSQ4FastScan"
+
+    def __init__(self, engine: C99Engine, rerank_k: int = 4000) -> None:
+        self.engine = engine
+        self.vectors = engine.vectors
+        self.rerank_k = int(rerank_k)
+
+    def nbytes(self) -> int:
+        return int(self.vectors.nbytes) + int(self.engine.sq4_fastscan_nbytes())
+
+    def search(
+        self,
+        query: np.ndarray,
+        matching_ids: np.ndarray,
+        k: int = 10,
+        rerank_k: int | None = None,
+    ):
+        ids = np.asarray(matching_ids, dtype=np.int32)
+        if ids.size == 0:
+            return np.empty(0, dtype=np.int32), np.empty(0, dtype=np.float64), SearchStats()
+        rk = self.rerank_k if rerank_k is None else int(rerank_k)
+        out_ids, out_d, evals = self.engine.upfront_sq4_fastscan(query, ids, k=k, rerank_k=rk)
+        return out_ids, out_d, SearchStats(dist_evals=evals, hops=0)
+
+
 class C99BitsetHNSW:
     name = "BitsetHNSW"
 
