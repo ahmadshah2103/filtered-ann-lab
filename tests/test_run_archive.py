@@ -28,9 +28,9 @@ def test_run_archive_writes_four_files_with_schema(tmp_path: Path):
     )
     report_md = render_report(results)
     run_dir = write_run_archive(
-        results, report_md, root=tmp_path / "runs", version="v3", day="20270101"
+        results, report_md, root=tmp_path / "runs", version="v4", day="20270101"
     )
-    assert run_dir.name == "v3_20270101"
+    assert run_dir.name == "v4_20270101"
     for name in ("results.json", "results.csv", "metadata.json", "report.md"):
         assert (run_dir / name).is_file()
 
@@ -53,7 +53,7 @@ def test_run_archive_writes_four_files_with_schema(tmp_path: Path):
         "total_wall_time_s",
     ):
         assert key in meta
-    assert meta["version"] == "v3"
+    assert meta["version"] == "v4"
     assert isinstance(meta["datasets"], list)
 
     with (run_dir / "results.csv").open(encoding="utf-8", newline="") as fh:
@@ -71,7 +71,7 @@ def test_run_archive_writes_four_files_with_schema(tmp_path: Path):
 
     # A second archive on the same day must not overwrite the first.
     run_dir2 = write_run_archive(
-        results, report_md, root=tmp_path / "runs", version="v3", day="20270101"
+        results, report_md, root=tmp_path / "runs", version="v4", day="20270101"
     )
     assert run_dir2 != run_dir
     assert (run_dir / "results.json").is_file()

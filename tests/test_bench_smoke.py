@@ -32,6 +32,9 @@ def test_benchmark_runner_and_report(tmp_path: Path):
     assert "Recall@10" in md
     assert "CostBoundedAdaptiveHNSW" in md
     assert "CostBoundedAdaptiveHNSW+Teleport+QuantCutover" in md
+    assert "AtlasAdaptiveHNSW+QuantCutover" in md
+    assert "BitmapPrunedIVF-RaBitQ" in md
+    assert "SOAR-BitmapIVF-RaBitQ" in md
     assert "RACORN1" in md
     assert "hard_intrinsic" in md
     assert "equality" in md
@@ -71,6 +74,6 @@ def test_cli_writes_report(tmp_path: Path):
     assert rc == 0
     assert out.exists()
     assert "Filtered ANN Lab" in out.read_text(encoding="utf-8")
-    archives = list((tmp_path / "runs").glob("v3_*"))
+    archives = list((tmp_path / "runs").glob("v4_*"))
     assert archives
     assert (archives[0] / "results.csv").exists()

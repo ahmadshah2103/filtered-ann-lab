@@ -1,0 +1,36 @@
+{
+  "git_sha": "8889d03f919280387df32d3cfb02a7e52f2dfcb5",
+  "version": "v4",
+  "timestamp_utc": "2027-01-01T12:41:23Z",
+  "datasets": [
+    {
+      "name": "clustered",
+      "n_vectors": 50000,
+      "dim": 384,
+      "n_queries": 50,
+      "unfiltered_recall": 0.9940000000000001,
+      "build_time_s": 88.5092275049999
+    },
+    {
+      "name": "hard_intrinsic",
+      "n_vectors": 50000,
+      "dim": 384,
+      "n_queries": 50,
+      "unfiltered_recall": 0.968,
+      "build_time_s": 88.37114827300002
+    }
+  ],
+  "random_seed": 0,
+  "hnsw_params": {
+    "M": 16,
+    "efConstruction": 200,
+    "efSearch": 100
+  },
+  "cpu_model": "Intel(R) Xeon(R) Processor",
+  "ram_total_bytes": 16780632064,
+  "python_version": "3.12.3",
+  "numpy_version": "1.26.4",
+  "pyroaring_version": "1.2.0",
+  "build_time_s": 176.88037577799992,
+  "total_wall_time_s": 529.1678831040001
+}

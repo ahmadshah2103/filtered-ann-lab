@@ -40,7 +40,8 @@ def _render_dataset(results: dict[str, Any], heading_prefix: str = "") -> list[s
         f"v2 work-budget `alpha={meta.get('work_budget_alpha', 1.0)}`. "
         f"v3 hardware calibration `r_hw={meta.get('r_hw', 0.0):.3f}`, "
         f"`alpha_lat={meta.get('alpha_lat', 0.0):.3f}` "
-        f"({meta.get('calibration_seconds', 0.0)*1000:.1f} ms)."
+        f"({meta.get('calibration_seconds', 0.0)*1000:.1f} ms). "
+        f"v4 atlas `K={meta.get('atlas_k', 0)}`, IVF `K={meta.get('ivf_k', 0)}`."
     )
     lines.append("")
     lines.append(
@@ -53,18 +54,27 @@ def _render_dataset(results: dict[str, Any], heading_prefix: str = "") -> list[s
     lines.append("### Pareto summary")
     lines.append("")
     lines.append(
-        "| Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | Cutover % (SPRT / budget) | RAM ratio |"
+        "| Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | Cutover % (SPRT / budget) | RAM ratio vs graph | RAM ratio vs graph+FP32 | nprobe_eff |"
     )
-    lines.append("|---|---:|---:|---:|---:|---:|---:|")
+    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     for row in results.get("pareto", []):
-        if row["method"].startswith("CostBounded"):
+        method = row["method"]
+        if method.startswith("CostBounded") or method.startswith("AtlasAdaptive"):
             cut = f"{_fmt_pct(row['sprt_cutover'])} / {_fmt_pct(row['budget_cutover'])}"
+        elif method in ("BitmapPrunedIVF-RaBitQ", "SOAR-BitmapIVF-RaBitQ"):
+            cut = f"— / {_fmt_pct(row['budget_cutover'])}"
         else:
             cut = "—"
+        nprobe = (
+            f"{row.get('mean_nprobe_eff', 0.0):.2f}"
+            if method in ("BitmapPrunedIVF-RaBitQ", "SOAR-BitmapIVF-RaBitQ")
+            else "—"
+        )
         lines.append(
-            f"| `{row['method']}` | {row['recall']:.3f} | {_fmt_ms(row['p50_ms'])} | "
+            f"| `{method}` | {row['recall']:.3f} | {_fmt_ms(row['p50_ms'])} | "
             f"{_fmt_ms(row['p99_ms'])} | {row['mean_dist_evals']:.1f} | {cut} | "
-            f"{row['ram_ratio']:.3f} |"
+            f"{row['ram_ratio']:.3f} | {row.get('ram_ratio_graph_vectors', row['ram_ratio']):.3f} | "
+            f"{nprobe} |"
         )
     lines.append("")
     lines.append("### Cell-by-cell win/loss vs ExactSIMD and BitsetHNSW")
@@ -110,6 +120,22 @@ def _render_dataset(results: dict[str, Any], heading_prefix: str = "") -> list[s
         f"| CostBoundedAdaptiveHNSW+Teleport+QuantCutover | {ram.get('quant_bytes', 0)} | "
         f"{ram.get('quant_ratio', 1.0):.3f} | {ram.get('quant_ratio_graph_vectors', 1.0):.3f} |"
     )
+    lines.append(
+        f"| Anchor Atlas (`K={ram.get('atlas_k', 0)}`) | {ram.get('atlas_bytes', 0)} | "
+        f"{int(ram.get('atlas_bytes', 0)) / graph:.3f} | {int(ram.get('atlas_bytes', 0)) / both:.3f} |"
+    )
+    lines.append(
+        f"| AtlasAdaptiveHNSW+QuantCutover | {ram.get('atlas_method_bytes', 0)} | "
+        f"{ram.get('atlas_ratio', 1.0):.3f} | {ram.get('atlas_ratio_graph_vectors', 1.0):.3f} |"
+    )
+    lines.append(
+        f"| BitmapPrunedIVF-RaBitQ (no HNSW edges; includes FP32) | {ram.get('ivf_bytes', 0)} | "
+        f"{ram.get('ivf_ratio', 0.0):.3f} | {ram.get('ivf_ratio_graph_vectors', 0.0):.3f} |"
+    )
+    lines.append(
+        f"| SOAR-BitmapIVF-RaBitQ (no HNSW edges; includes FP32) | {ram.get('soar_bytes', 0)} | "
+        f"{ram.get('soar_ratio', 0.0):.3f} | {ram.get('soar_ratio_graph_vectors', 0.0):.3f} |"
+    )
     lines.append("")
 
     methods = results["methods"]
@@ -141,7 +167,9 @@ def _render_dataset(results: dict[str, Any], heading_prefix: str = "") -> list[s
         "| Predicate | Regime | Selectivity | Method | Exact floor | Wald-SPRT cutover | Budget cutover | Graph completed |"
     )
     lines.append("|---|---|---:|---|---:|---:|---:|---:|")
-    cost_methods = [m for m in methods if m.startswith("CostBounded")]
+    cost_methods = [
+        m for m in methods if m.startswith("CostBounded") or m.startswith("AtlasAdaptive")
+    ]
     for ptype in results["predicate_types"]:
         for regime in results["regimes"]:
             for sel in results["selectivities"]:
@@ -168,7 +196,7 @@ def render_report(results: dict[str, Any]) -> str:
     lines.append("")
     meta = results["meta"]
     lines.append(
-        f"v3 suite: **N={meta['n_vectors']}**, **D={meta['dim']}**, **Q={meta['n_queries']}**, "
+        f"v4 suite: **N={meta['n_vectors']}**, **D={meta['dim']}**, **Q={meta['n_queries']}**, "
         f"datasets `{', '.join(meta.get('datasets', ['clustered']))}`. "
         f"Wall time **{meta.get('wall_seconds', 0.0):.2f}s**."
     )

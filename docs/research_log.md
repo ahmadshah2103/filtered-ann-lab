@@ -25,7 +25,7 @@ Chronological record of hypotheses, measured outcomes, and falsified ideas. Live
 - `alpha=1.0` still allowed a long desert walk; several adversarial 25% cells cut over on the work budget only after graph work approached `|A|`.
 - The clustered dataset was too easy: unfiltered HNSW Recall@10 saturated at **1.000**.
 
-## v3 — this PR
+## v3 — `8889d03f` (PR #3)
 
 **Hypothesis.** Fair end-to-end predicate timing, Q=50, a `hard_intrinsic` stress dataset, stratified multi-entry teleportation, hardware-calibrated residual-budget cutover with `A \ visited` deduplication, and a 1-bit quantized cutover sidecar (`<= 1.15×` RAM) can keep Recall@10 `>= 0.98` while beating FP32 ExactSIMD on adversarial 10%–25% latency.
 
@@ -43,3 +43,24 @@ Chronological record of hypotheses, measured outcomes, and falsified ideas. Live
 - The literature prior that graph evals are 3–8× slower than SIMD did not hold on this CPU: measured `r_hw < 1` because the batched numba graph kernel beat gathered FP32 SIMD. `alpha_lat` therefore clamped to 0.50 rather than dropping to ~0.05.
 - Graph completion alone is not exact on `hard_intrinsic` 25%–50% cells (v2 recall fell to 0.968–0.978). Residual fill is required for the 0.98 recall floor.
 - Live wall time **376.80s** missed the `< 5 minute` target. Two ~86s HNSW builds, even in parallel, plus the Q=50 dual-dataset grid dominate the remainder.
+
+## v4 — this PR
+
+**Hypothesis.** Lazy Anchor-Atlas teleportation can erase v3's ~0.6 ms p50 tax versus v2 on easy/uncorrelated queries while keeping Recall@10 `>= 0.995` and adversarial p99 in the v3 band. The same coarse k-means + per-cluster Roaring atlas can also power `BitmapPrunedIVF-RaBitQ`, and SOAR dual assignment can cut anti-correlated `nprobe` by 2–3×.
+
+**Measured outcomes.** Live suite: N=50,000, D=384, Q=50, wall **529.17s**. Fair timing charges every method for runtime Roaring evaluation. Atlas `K=514`, IVF `K=896`.
+
+- `clustered` unfiltered Recall@10 = **0.994**; `hard_intrinsic` unfiltered Recall@10 = **0.968**.
+- `AtlasAdaptiveHNSW+QuantCutover` grid-mean Recall@10 = **0.999 / 0.995**; p50 **1.929 / 2.073 ms** versus v2 **1.989 / 1.890 ms** and v3 QuantCutover **2.679 / 2.758 ms**. Clustered p99 **2.964 ms**; hard p99 **3.026 ms**.
+- Atlas RAM **908,008 bytes** (**0.027×** graph). Full method **1.157×** graph / **1.048×** graph+FP32. The `<= 1.14×` graph-RAM target was missed because v3 QuantCutover already sits at **1.130×** and the FP32 centroid table is **0.023×**.
+- Adversarial 10%–25%: Atlas slower than ExactSIMD p50 in **0/6** cells on both datasets.
+- `BitmapPrunedIVF-RaBitQ` Recall@10 = **1.000 / 0.998**; p50 **5.666 / 5.515 ms**; total RAM **85,486,496 / 85,481,728 bytes** (**2.514×** plain HNSW graph, **0.772× / 0.771×** graph+FP32). Mean `nprobe_eff` **35.20 / 34.65**.
+- `SOAR-BitmapIVF-RaBitQ` Recall@10 = **1.000 / 0.998**; p50 **7.200 / 6.907 ms**; total RAM **88,815,168 / 88,810,400 bytes** (**2.612×** graph, **0.802×** graph+FP32). Mean `nprobe_eff` **26.76 / 25.52**.
+
+**Falsified / diagnosed.**
+- Lazy atlas teleport recovered the v3 p50 tax: easy/uncorrelated queries stay on the v2 HNSW path and never touch the atlas unless Wald-SPRT fires.
+- The `<= 1.14×` graph-RAM budget for Atlas+QuantCutover is incompatible with a useful FP32 centroid table on top of the v3 sidecar. Graph+FP32 RAM stayed inside `<= 1.05×` (**1.048×**).
+- SOAR reduced mean non-empty probes by about **1.3×** (35.2 → 26.8 clustered; 34.7 → 25.5 hard), not the hoped-for 2–3×, and the dual lists made SOAR slower than primary-only IVF.
+- Bitmap-pruned IVF did not beat ExactSIMD or AtlasAdaptiveHNSW on the 25% graph cells of this 50K suite: Voronoi `nprobe` grew to ~230 non-empty clusters and p50 rose to **27–29 ms**.
+- On `hard_intrinsic` 50% cells, skipping residual fill after graph completion left Atlas Recall@10 as low as **0.964–0.976** in a few cells; the grid mean still held **0.995**.
+- Live wall time **529.17s** includes two HNSW builds plus atlas/IVF/SOAR construction and the 11-method Q=50 dual-dataset grid.

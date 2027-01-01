@@ -166,7 +166,7 @@ def write_run_archive(
     report_md: str,
     *,
     root: str | Path = "benchmarks/runs",
-    version: str = "v3",
+    version: str = "v4",
     day: str | None = None,
 ) -> Path:
     run_dir = allocate_run_dir(root, version, day=day)
