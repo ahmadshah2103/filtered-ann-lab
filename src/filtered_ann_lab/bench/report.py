@@ -1214,8 +1214,168 @@ def render_v10_report(results: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _fmt_pareto_cell(point: dict[str, Any] | None) -> str:
+    if not point:
+        return "—"
+    flag = "" if point.get("achieved", True) else " miss"
+    return (
+        f"{point['p50_ms']:.3f} ms / {point['speedup_vs_exact']:.2f}× / "
+        f"minR {point['min_recall']:.3f}{flag}"
+    )
+
+
+def _render_winner_matrix(title: str, matrix: dict[str, Any], row_label: str) -> list[str]:
+    lines = [f"## {title}", ""]
+    tiers = []
+    cells = matrix.get("cells") or {}
+    if cells:
+        first = next(iter(cells.values()))
+        tiers = list((first.get("tiers") or {}).keys())
+    header = f"| {row_label} | N | " + " | ".join(f"R≥{t}" for t in tiers) + " |"
+    lines.append(header)
+    lines.append("|" + "---|" * (2 + len(tiers)))
+    for row_id, row in cells.items():
+        wins = (matrix.get("winners") or {}).get(row_id) or {}
+        bits = []
+        for tier in tiers:
+            win = wins.get(tier)
+            if not win:
+                bits.append("none")
+            else:
+                bits.append(f"{win['method']} {win['p50_ms']:.3f} ms")
+        lines.append(
+            f"| {row_id} | {row.get('n_vectors')} | " + " | ".join(bits) + " |"
+        )
+    lines.append("")
+    return lines
+
+
+def render_v11_report(results: dict[str, Any]) -> str:
+    meta = results["meta"]
+    isa = meta.get("isa") or {}
+    lines: list[str] = []
+    lines.append("# Filtered ANN Lab — v11 Benchmark Report")
+    lines.append("")
+    lines.append(
+        f"v11 Dimension × k × Recall Pareto sweep: methods `{', '.join(meta.get('methods', []))}`. "
+        f"D=`{', '.join(str(d) for d in meta.get('dims', []))}`, "
+        f"k=`{', '.join(str(k) for k in meta.get('ks', []))}`, "
+        f"N={meta.get('n_vectors')} (N={meta.get('n_vectors_2048')} at D=2048). "
+        f"Wall time **{meta.get('wall_seconds', 0.0):.2f}s**."
+    )
+    lines.append("")
+    simd = meta.get("cpu_simd") or {}
+    lines.append(
+        f"CPU `{meta.get('cpu_model', 'unknown')}`. Host SIMD flags: "
+        f"AVX2=**{simd.get('avx2', False)}**, AVX-512=**{simd.get('avx512', simd.get('avx512f', False))}**, "
+        f"FMA=**{simd.get('fma', False)}**, POPCNT=**{simd.get('popcnt', False)}**."
+    )
+    lines.append("")
+    lines.append(
+        f"ISA runtime: flags `{isa.get('isa_flags', '')}` "
+        f"({', '.join(isa.get('isa_flag_names') or []) or 'none'}); "
+        f"FastScan AVX2 vpshufb path **{isa.get('fastscan_uses_avx2', False)}**. "
+        f"C99 flags `{meta.get('c99_compile_flags', '')}`."
+    )
+    lines.append("")
+    lines.append(
+        meta.get(
+            "timing_boundary",
+            "Timing includes runtime predicate evaluation.",
+        )
+    )
+    lines.append("")
+    disk = results.get("disk_check") or {}
+    if disk:
+        lines.append(
+            f"MaskSwitchedIVF on-disk raw/compressed at N={disk.get('n_vectors')} "
+            f"D={disk.get('dim')}: **{disk.get('raw_bytes')} / {disk.get('compressed_bytes')}** "
+            f"(**{disk.get('ratio_vs_fp32_raw', 0.0):.3f}×** raw FP32)."
+        )
+        lines.append("")
+    matrices = results.get("matrices") or {}
+    lines.extend(
+        _render_winner_matrix(
+            "Dimension × Recall Pareto Winner Matrix (k=10)",
+            matrices.get("d_recall") or {},
+            "D",
+        )
+    )
+    lines.extend(
+        _render_winner_matrix(
+            "k × Recall Pareto Winner Matrix (D=384)",
+            matrices.get("k_recall") or {},
+            "k",
+        )
+    )
+    methods = list(meta.get("methods") or [])
+    for title, matrix, label in (
+        ("D × Recall method detail", matrices.get("d_recall") or {}, "D"),
+        ("k × Recall method detail", matrices.get("k_recall") or {}, "k"),
+    ):
+        lines.append(f"## {title}")
+        lines.append("")
+        cells = matrix.get("cells") or {}
+        for row_id, row in cells.items():
+            lines.append(
+                f"### {label}={row_id} N={row.get('n_vectors')} k={row.get('k')} "
+                f"HNSW build {row.get('build_wall_s', 0.0):.2f}s "
+                f"IVF build {row.get('ivf_build_wall_s', 0.0):.2f}s"
+            )
+            lines.append("")
+            lines.append(
+                "| Method | "
+                + " | ".join(f"R≥{t} p50 / speedup / minR" for t in (row.get("tiers") or {}))
+                + " | RAM bytes | Disk raw / compressed | Disk vs FP32 |"
+            )
+            n_tiers = len(row.get("tiers") or {})
+            lines.append("|---|" + "---:|" * (n_tiers + 3))
+            ram = row.get("ram") or {}
+            storage = row.get("storage") or {}
+            for method in methods:
+                bits = []
+                for tier, by_method in (row.get("tiers") or {}).items():
+                    bits.append(_fmt_pareto_cell(by_method.get(method)))
+                    _ = tier
+                ram_b = (ram.get(method) or {}).get("bytes", 0)
+                disk_m = storage.get(method) or {}
+                lines.append(
+                    f"| {method} | "
+                    + " | ".join(bits)
+                    + f" | {ram_b} | {disk_m.get('raw_bytes', 0)} / {disk_m.get('compressed_bytes', 0)} | "
+                    f"{disk_m.get('ratio_vs_fp32_raw', 0.0):.3f}× |"
+                )
+            lines.append("")
+    extra = results.get("optional_200k_768")
+    if extra:
+        lines.append("## Optional N=200K D=768 k=10")
+        lines.append("")
+        sweep = extra["by_k"]["10"]
+        lines.append(
+            f"HNSW build **{extra['meta']['build_wall_s']:.2f}s**, "
+            f"IVF build **{extra['meta']['ivf_build_wall_s']:.2f}s**."
+        )
+        lines.append("")
+        for tier, win in sweep["winners"].items():
+            if win:
+                lines.append(
+                    f"- R≥{tier}: **{win['method']}** {win['p50_ms']:.3f} ms "
+                    f"({win['speedup_vs_exact']:.2f}× ExactSIMD)"
+                )
+        lines.append("")
+    if results.get("verdict"):
+        lines.append("## Honest verdict")
+        lines.append("")
+        for item in results["verdict"]:
+            lines.append(f"- {item}")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def render_report(results: dict[str, Any]) -> str:
     version = results.get("meta", {}).get("version")
+    if version == "v11":
+        return render_v11_report(results)
     if version == "v10":
         return render_v10_report(results)
     if version == "v9":

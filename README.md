@@ -1,21 +1,20 @@
 # filtered-ann-lab
 
-Reproducible **general predicate-filtered ANN** benchmark lab. v10 tests whether a graph-free **MaskSwitched-IVF** index (cluster-reordered SQ4, bitmask empty-cluster skips, yield-budgeted probing, and a per-cluster FastScan/`tzcnt` density switch) can close the remaining Fast + Novel gap against compiled `ExactSIMD`, v9 `UpfrontSQ4FastScan`, and `BudgetQuantHNSW`.
+Reproducible **general predicate-filtered ANN** benchmark lab. v11 sweeps compiled C99 methods across dimension, top-`k`, and target Recall@`k`, and trims MaskSwitched-IVF so sparse `tzcnt` scoring unpacks packed FastScan lanes instead of keeping a second row-major SQ4 copy.
 
-v10 methods, all inside the C99 shared library (`filtered_ann_c99.c` + `mask_switched_ivf.c`):
+v11 methods, all inside the C99 shared library (`filtered_ann_c99.c` + `mask_switched_ivf.c`):
 
 | Method | Role |
 |---|---|
 | `ExactSIMD` | C99 FP32 L2 scan over matching ids `A` + top-`k`. Ground truth. |
-| `UpfrontSQ4FastScan` | v9 AVX2 `vpshufb` SQ4 scan of `A` + top-`4k` FP32 rerank. Zero graph. |
-| `BudgetQuantHNSW` | C99 HNSW walk, hard `dist_evals <= budget`, residual 1-bit scan of `A \ visited`, top-`4k` rerank. |
-| `MaskSwitchedIVF` | Cluster-reordered IVF-SQ4. Contiguous bitmask `popcount` skips empty clusters. Density switch at `θ=0.125`. FP32 rerank `R=4000`. |
-| `MaskSwitchedIVF-FixedNprobe` | Same index, fixed `nprobe = max(16, K/16)` instead of yield-budgeted probing. |
-| `MaskSwitchedIVF-AlwaysFastScan` | Same yield-budgeted probing, but every non-empty cluster uses 32-wide FastScan. |
+| `UpfrontQuantExactSIMD` | 1-bit popcount scan of `A` + FP32 rerank. Zero graph. |
+| `UpfrontSQ4FastScan` | v9 AVX2 `vpshufb` SQ4 scan of `A` + FP32 rerank. Zero graph. |
+| `MaskSwitchedIVF` | Cluster-reordered IVF-SQ4. Yield-budgeted probing and per-cluster FastScan/`tzcnt`. v11 stores one packed SQ4 layout. |
+| `BudgetQuantHNSW` | C99 HNSW walk, hard `dist_evals <= budget`, residual 1-bit scan of `A \ visited`, FP32 rerank. |
 
 Runtime Roaring predicate evaluation and match-id materialization are charged identically **before** the C search call.
 
-Prior art checked before this run is archived in [`docs/prior_art_v10.md`](docs/prior_art_v10.md). IVF² is cited as the VecDB 2025 workshop paper at ICML, not as an ICML main-conference paper.
+A Pareto point is the fastest grid-mean p50 whose **min-cell Recall@k** meets the target. Selectivities are `s ∈ {1%, 5%, 10%, 25%}` under uncorrelated and adversarial equality predicates.
 
 ## Headline figures
 
@@ -27,7 +26,7 @@ Prior art checked before this run is archived in [`docs/prior_art_v10.md`](docs/
 
 ![Storage and RAM breakdown](docs/figures/storage_ram_breakdown.png)
 
-Figures remain the v6 suite until regenerated. The v10 archive is numeric.
+Figures remain the v6 suite until regenerated. The v11 archive is numeric.
 
 ## Architecture
 
@@ -39,7 +38,7 @@ Workloads (`src/filtered_ann_lab/workloads/`):
 - Correlation regimes: uncorrelated, positively correlated, adversarial anti-correlated.
 - Predicate types: equality, numeric range, compound AND/OR.
 
-MaskSwitched-IVF stores vectors in cluster order so cluster `c` occupies `[offset[c], offset[c+1])`. After the match mask is remapped into that order, surviving count `k_c` is a contiguous `popcount`. If `s_c = k_c / m_c >= 0.125`, the cluster is scored with 32-wide AVX2 SQ4 FastScan; otherwise only the set bits are visited with `tzcnt`. Calibration on this suite set the surviving-candidate budget to `|A|`: smaller caps dropped Recall@10 below 0.98 at 1M.
+MaskSwitched-IVF stores vectors in cluster order so cluster `c` occupies `[offset[c], offset[c+1])`. After the match mask is remapped into that order, surviving count `k_c` is a contiguous `popcount`. If `s_c = k_c / m_c >= 0.125`, the cluster is scored with 32-wide AVX2 SQ4 FastScan; otherwise only the set bits are visited with `tzcnt`, unpacking each sparse lane from the packed FastScan block. v11 sweeps yield budget and rerank `R` instead of forcing the budget to `|A|`.
 
 The C99 library compiles with `gcc -O3 -march=native -shared -fPIC -std=c99`.
 
@@ -49,12 +48,51 @@ The C99 library compiles with `gcc -O3 -march=native -shared -fPIC -std=c99`.
 python -m pip install -e ".[dev]"
 ruff check src tests scripts
 pytest
-filtered-ann-v10 --output benchmarks/latest_report.md
+filtered-ann-v11 --output benchmarks/latest_report.md
 ```
 
-Each v10 CLI run writes an immutable archive under `benchmarks/runs/v10_<YYYYMMDD>/`. The GloVe HDF5 is downloaded to `/tmp/ann-data/` (or `$FILTERED_ANN_DATA`) and is not committed. Unit tests never download external datasets.
+Each v11 CLI run writes an immutable archive under `benchmarks/runs/v11_20270102/`. Unit tests never download external datasets.
 
-v9 remains `filtered-ann-v9`.
+v10 remains `filtered-ann-v10`.
+
+## Measured v11 results
+
+Live v11 run: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v11_20270102/`](benchmarks/runs/v11_20270102/). Wall **2322.32s** for the main sweep, plus **459.20s** for optional `N=200K` `D=768`. Dataset: `hard_intrinsic`. `N=100K` at every dimension including `D=2048` (`100K × 2048 × 4 B = 819 MB` FP32). `Q=16` on the main grid, `Q=12` at 200K. `M=16`, `efConstruction=128`.
+
+Hardware: Intel Xeon Processor, host flags AVX2 / AVX-512 / FMA / POPCNT. C99 flags `-O3 -march=native -shared -fPIC -std=c99`. Runtime ISA flags `31`. FastScan used the AVX2 `vpshufb` path.
+
+MaskSwitchedIVF disk vs raw FP32 after dropping the duplicate SQ4 copy: **1.214×** at `D=128`, **1.157×** at `D=384`, **1.142×** at `D=768`, **1.135×** at `D=1536`, **1.133×** at `D=2048`. The v10 `1.293×` 50K/`D=384` overhead is gone at the lab's historical `D=384` point (`1.157×`, under the `1.16×` target). At `D=128` the same IVF metadata is a larger fraction of the smaller FP32 payload.
+
+### Dimension × Recall Pareto Winner Matrix (`k=10`)
+
+| D | N | R≥0.90 | R≥0.95 | R≥0.98 | R≥0.99 |
+|---|---:|---|---|---|---|
+| 128 | 100K | UpfrontSQ4FastScan 4.040 ms | UpfrontSQ4FastScan 4.040 ms | UpfrontSQ4FastScan 4.040 ms | UpfrontSQ4FastScan 4.213 ms |
+| 384 | 100K | UpfrontQuantExactSIMD 3.789 ms | BudgetQuantHNSW 4.050 ms | UpfrontQuantExactSIMD 4.294 ms | UpfrontQuantExactSIMD 4.294 ms |
+| 768 | 100K | UpfrontQuantExactSIMD 4.014 ms | UpfrontQuantExactSIMD 4.014 ms | UpfrontQuantExactSIMD 4.194 ms | UpfrontQuantExactSIMD 4.194 ms |
+| 1536 | 100K | UpfrontQuantExactSIMD 4.269 ms | UpfrontQuantExactSIMD 4.269 ms | UpfrontQuantExactSIMD 4.862 ms | UpfrontQuantExactSIMD 4.862 ms |
+| 2048 | 100K | UpfrontQuantExactSIMD 3.820 ms | UpfrontQuantExactSIMD 3.820 ms | UpfrontQuantExactSIMD 4.422 ms | UpfrontQuantExactSIMD 4.422 ms |
+
+At `D=128`, 1-bit min-cell Recall@10 tops out at **0.963**, so FastScan wins every tier. From `D=768` upward, ExactSIMD p50 rises with dimension (**6.304 / 11.756 / 9.520 ms**) while 1-bit stays near **4 ms**, producing **1.50×–2.75×** ExactSIMD speedups at Recall@10 `≥ 0.98`. MaskSwitchedIVF is the second-fastest high-recall method at `D=1536` (**6.103 ms**, **1.93×** ExactSIMD) and still trails 1-bit.
+
+HNSW build wall: **49.21 / 112.44 / 183.71 / 382.90 / 484.86 s** at `D=128/384/768/1536/2048`. IVF build wall: **0.76 / 2.34 / 4.19 / 10.20 / 15.40 s**.
+
+### `k` × Recall Pareto Winner Matrix (`D=384`, `N=100K`)
+
+| k | N | R≥0.90 | R≥0.95 | R≥0.98 | R≥0.99 |
+|---|---:|---|---|---|---|
+| 1 | 100K | MaskSwitchedIVF 3.885 ms | BudgetQuantHNSW 4.023 ms | BudgetQuantHNSW 4.023 ms | BudgetQuantHNSW 4.023 ms |
+| 10 | 100K | UpfrontQuantExactSIMD 3.789 ms | BudgetQuantHNSW 4.050 ms | UpfrontQuantExactSIMD 4.294 ms | UpfrontQuantExactSIMD 4.294 ms |
+| 50 | 100K | UpfrontQuantExactSIMD 4.476 ms | UpfrontQuantExactSIMD 4.476 ms | BudgetQuantHNSW 4.624 ms | ExactSIMD 4.628 ms |
+| 100 | 100K | ExactSIMD 4.444 ms | ExactSIMD 4.444 ms | ExactSIMD 4.444 ms | ExactSIMD 4.444 ms |
+
+As `k` grows, shortlist methods need larger rerank `R`. At `k=50`, 1-bit best min-cell Recall@50 is **0.975**, so it cannot take the `0.98`/`0.99` tiers. At `k=100`, 1-bit best min-cell recall is **0.942** and BudgetQuantHNSW best is **0.974**, so ExactSIMD is the only method that holds every listed Recall@100 tier. FastScan and MaskSwitchedIVF still reach min-cell **0.999** at `k=100`, but their p50 (**5.039–5.476 ms**) stays above ExactSIMD **4.444 ms**.
+
+### Optional `N=200K` `D=768` `k=10`
+
+HNSW build **314.14s**, IVF build **11.79s**. Winners: 1-bit at `R≥0.90/0.95/0.98` (**5.627 / 5.627 / 5.904 ms**, **1.82× / 1.82× / 1.73×** ExactSIMD) and BudgetQuantHNSW at `R≥0.99` (**6.049 ms**, **1.69×**). MaskSwitchedIVF disk **1.141×** raw FP32.
+
+**Honest v11 verdict.** Dimension, not IVF novelty, is what finally produces a multi-x ExactSIMD win: 1-bit scan of `A` becomes the Pareto winner once FP32 bandwidth dominates. Raising `k` reverses that: ExactSIMD takes the high-recall crown at `k=50`/`k=100` because quantized shortlists miss the min-cell floor. MaskSwitchedIVF remains a fast-build graph-free index with repaired disk, not the overall winner.
 
 ## Measured v10 results
 
@@ -142,10 +180,10 @@ src/filtered_ann_lab/
   c_kernels/      # self-contained C99 library, MaskSwitched-IVF, ctypes loader
   index/          # shared HNSW kernel, baselines, C99 method wrappers
   workloads/      # clustered + hard_intrinsic vectors, public embedding loader, predicates
-  bench/          # runner, v5–v10 suites, metrics, Markdown report, immutable archives, CLI
+  bench/          # runner, v5–v11 suites, metrics, Markdown report, immutable archives, CLI
 docs/             # prior art, literature reviews, research log, paper outline, figures
 scripts/          # generate_figures.py (loads benchmarks/runs only)
-tests/            # pytest coverage, including v10 MaskSwitched-IVF methods
+tests/            # pytest coverage, including v11 Pareto sweep and packed-SQ4 IVF
 benchmarks/       # latest_report.md and per-run archives
 ```
 

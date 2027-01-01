@@ -29,7 +29,7 @@ from filtered_ann_lab.workloads.vectors import (
 
 def test_ivf_default_k_and_abi():
     lib = load_c99_library()
-    assert int(lib.fa_c99_abi_version()) == 10
+    assert int(lib.fa_c99_abi_version()) == 11
     assert int(lib.fa_ivf_default_k(50_000)) == 256
     assert int(lib.fa_ivf_default_k(1_000_000)) == 1000
 

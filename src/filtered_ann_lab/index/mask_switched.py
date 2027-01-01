@@ -54,11 +54,9 @@ class C99MaskSwitchedIVF:
             return np.empty(0, dtype=np.int32), np.empty(0, dtype=np.float64), SearchStats()
         rk = self.rerank_k if rerank_k is None else int(rerank_k)
         if self.yield_mode:
-            # On this lab's 1M suite, stopping at a few thousand survivors drops
-            # Recall@10 below 0.98. The calibrated budget is therefore |A|: keep
-            # probing non-empty clusters until every matching id has been scored,
-            # then SQ4-rank and FP32-rerank. Empty clusters are still skipped.
-            yield_budget = int(ids.size)
+            # Honor the configured surviving-candidate budget so v11 can sweep
+            # Pareto points. A non-positive budget falls back to |A|.
+            yield_budget = self.yield_budget if self.yield_budget > 0 else int(ids.size)
         else:
             yield_budget = 0
         nprobe = self.nprobe if self.nprobe > 0 else self.engine.k_clusters

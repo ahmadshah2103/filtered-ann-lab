@@ -1,0 +1,98 @@
+{
+  "git_sha": "b19475385ff2b0541dc9f809713df04e1928566f",
+  "version": "v11",
+  "timestamp_utc": "2027-01-01T20:18:55Z",
+  "random_seed": 0,
+  "n_vectors": 100000,
+  "n_vectors_2048": 100000,
+  "dims": [
+    128,
+    384,
+    768,
+    1536,
+    2048
+  ],
+  "ks": [
+    1,
+    10,
+    50,
+    100
+  ],
+  "k_default": 10,
+  "k_sweep_dim": 384,
+  "n_queries": 16,
+  "hnsw_params": {
+    "M": 16,
+    "efConstruction": 128,
+    "efSearch": 100
+  },
+  "cpu_model": "Intel(R) Xeon(R) Processor",
+  "cpu_simd": {
+    "avx2": true,
+    "avx512f": true,
+    "avx512": true,
+    "fma": true,
+    "popcnt": true
+  },
+  "ram_total_bytes": 16780632064,
+  "python_version": "3.12.3",
+  "numpy_version": "2.5.5",
+  "pyroaring_version": "1.2.0",
+  "compiled": true,
+  "c99_compile_flags": "-O3 -march=native -shared -fPIC -std=c99",
+  "isa": {
+    "isa_flags": 31,
+    "isa_flag_names": [
+      "AVX2",
+      "AVX512",
+      "FMA",
+      "POPCNT",
+      "FASTSCAN_AVX2"
+    ],
+    "fastscan_uses_avx2": true,
+    "c99_compile_flags": "-O3 -march=native -shared -fPIC -std=c99"
+  },
+  "fastscan_uses_avx2": true,
+  "isa_flag_names": [
+    "AVX2",
+    "AVX512",
+    "FMA",
+    "POPCNT",
+    "FASTSCAN_AVX2"
+  ],
+  "total_wall_time_s": 2322.3169940380003,
+  "disk_check": {
+    "n_vectors": 100000,
+    "dim": 384,
+    "raw_bytes": 177661090,
+    "compressed_bytes": 160006608,
+    "ratio_vs_fp32_raw": 1.1566457032483823,
+    "fp32_raw_bytes": 153600268
+  },
+  "recall_tiers": [
+    0.9,
+    0.95,
+    0.98,
+    0.99
+  ],
+  "selectivities": [
+    0.01,
+    0.05,
+    0.1,
+    0.25
+  ],
+  "regimes": [
+    "uncorrelated",
+    "adversarial"
+  ],
+  "dataset": "hard_intrinsic",
+  "predicate_type": "equality",
+  "optional_200k_768": {
+    "n_vectors": 200000,
+    "dim": 768,
+    "n_queries": 12,
+    "k": 10,
+    "build_wall_s": 314.13702487399996,
+    "ivf_build_wall_s": 11.789798023999992
+  }
+}

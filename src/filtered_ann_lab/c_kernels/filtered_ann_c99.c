@@ -27,7 +27,7 @@
 #define FA_HAVE_AVX2 1
 #endif
 
-#define FA_ABI_VERSION 10
+#define FA_ABI_VERSION 11
 #define FA_FS_BLOCK 32
 #define FA_ISA_AVX2 1
 #define FA_ISA_AVX512 2

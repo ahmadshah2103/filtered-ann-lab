@@ -215,3 +215,34 @@ Build wall: HNSW 50K/100K/200K/GloVe/1M **62.83 / 104.38 / 217.52 / 22.79 / 692.
 - The claim that 1M IVF build stays `< 15s` is narrowly missed: measured **15.98s**.
 - The claim that disk stays `~1.16×` FP32 is false: 50K raw disk is **1.293×** FP32 because both row-major SQ4 and packed FastScan blocks are stored.
 - The claim that density-switching always beats always-FastScan at 1%–5% is incomplete: it wins **38/58** of those cells, not all of them.
+
+## v11 — Dimension × k × Recall Pareto frontier sweep
+
+**Hypothesis.** After v10, the remaining question is whether the Fast + Novel ranking is stable across embedding dimension, top-`k`, and target recall. A sweep of `D ∈ {128, 384, 768, 1536, 2048}` and `k ∈ {1, 10, 50, 100}` at target Recall@`k` `{0.90, 0.95, 0.98, 0.99}` should show whether MaskSwitched-IVF, 1-bit scan, SQ4 FastScan, or BudgetQuantHNSW owns the Pareto frontier once each method is allowed to retune yield budget, rerank `R`, `efSearch`, and work-budget `alpha`. The same run should also drop MaskSwitched-IVF disk from v10's **1.293×** raw FP32 back to `~1.15×` by storing one packed SQ4 layout.
+
+**Measured outcomes.** Live suite wall **2322.32s**, plus optional 200K/768d **459.20s**. Archive: [`benchmarks/runs/v11_20270102/`](../benchmarks/runs/v11_20270102/), git SHA `b19475385ff2b0541dc9f809713df04e1928566f`. `N=100K` at every dimension including `D=2048`. `Q=16`. Equality predicates, uncorrelated and adversarial, `s ∈ {1%, 5%, 10%, 25%}`. A Pareto point is the fastest grid-mean p50 whose min-cell Recall@`k` meets the target.
+
+Dimension × Recall winners at `k=10`:
+
+- `D=128`: UpfrontSQ4FastScan at every tier (**4.040 / 4.040 / 4.040 / 4.213 ms**). 1-bit min-cell Recall@10 stops at **0.963**.
+- `D=384`: 1-bit at `0.90/0.98/0.99` (**3.789 / 4.294 / 4.294 ms**); BudgetQuantHNSW at `0.95` (**4.050 ms**).
+- `D=768`: 1-bit at every tier (**4.014 / 4.014 / 4.194 / 4.194 ms**), **1.50×–1.57×** ExactSIMD.
+- `D=1536`: 1-bit at every tier (**4.269 / 4.269 / 4.862 / 4.862 ms**), **2.42×–2.75×** ExactSIMD.
+- `D=2048`: 1-bit at every tier (**3.820 / 3.820 / 4.422 / 4.422 ms**), **2.15×–2.49×** ExactSIMD.
+
+`k` × Recall winners at `D=384`:
+
+- `k=1`: MaskSwitchedIVF at `0.90` (**3.885 ms**); BudgetQuantHNSW at `0.95/0.98/0.99` (**4.023 ms**).
+- `k=10`: same as the `D=384` row above.
+- `k=50`: 1-bit at `0.90/0.95` (**4.476 ms**); BudgetQuantHNSW at `0.98` (**4.624 ms**); ExactSIMD at `0.99` (**4.628 ms**).
+- `k=100`: ExactSIMD at every tier (**4.444 ms**). 1-bit best min-cell Recall@100 is **0.942**; BudgetQuantHNSW best is **0.974**.
+
+HNSW build wall at 100K: **49.21 / 112.44 / 183.71 / 382.90 / 484.86 s**. IVF: **0.76 / 2.34 / 4.19 / 10.20 / 15.40 s**. MaskSwitchedIVF disk vs raw FP32: **1.214 / 1.157 / 1.142 / 1.135 / 1.133×**. Optional 200K/`D=768`: 1-bit wins `0.90–0.98`; BudgetQuantHNSW wins `0.99` at **6.049 ms**.
+
+**Honest verdict.** The dimension half of the hypothesis holds: once FP32 scans become bandwidth-heavy, 1-bit UpfrontQuantExactSIMD takes the `k=10` Pareto crown and reaches **2.42×–2.75×** ExactSIMD at `D=1536`. The `k` half falsifies a single global winner: at `k=100`, quantized shortlists miss the min-cell floor and ExactSIMD is the only method that holds Recall@100 `≥ 0.90`. MaskSwitchedIVF disk at `D=384` is **1.157×**, repairing the v10 **1.293×** miss, but IVF is not the overall Pareto winner.
+
+**Falsified / diagnosed.**
+- The claim that one compiled method owns every `(D, k, recall)` cell is false.
+- The claim that 1-bit top-`4k` rerank is enough for Recall@100 `≥ 0.98` is false on this suite: best min-cell recall is **0.942**.
+- The claim that MaskSwitched-IVF becomes the high-dimension latency champion is false: at `D=1536`/`D=2048` it beats ExactSIMD (**1.93× / 1.12×** at `R≥0.98`) and still loses to 1-bit.
+- The claim that dropping the duplicate SQ4 copy cannot reach `~1.16×` disk at `D=384` is false: measured **1.157×**. At `D=128` the same index is **1.214×** because FP32 itself is smaller.
