@@ -15,10 +15,25 @@ def recall_at_k(pred: np.ndarray, truth: np.ndarray, k: int = 10) -> float:
 
 
 def percentiles_ms(latencies_s: list[float]) -> tuple[float, float]:
+    p50, _, p99 = latency_percentiles_ms(latencies_s)
+    return p50, p99
+
+
+def latency_percentiles_ms(latencies_s: list[float]) -> tuple[float, float, float]:
     if not latencies_s:
-        return 0.0, 0.0
+        return 0.0, 0.0, 0.0
     arr = np.asarray(latencies_s, dtype=np.float64) * 1000.0
-    return float(np.percentile(arr, 50)), float(np.percentile(arr, 99))
+    return (
+        float(np.percentile(arr, 50)),
+        float(np.percentile(arr, 95)),
+        float(np.percentile(arr, 99)),
+    )
+
+
+def percentile_value(values: list[float], q: float) -> float:
+    if not values:
+        return 0.0
+    return float(np.percentile(np.asarray(values, dtype=np.float64), q))
 
 
 def leak_rate(returned_ids: list[np.ndarray], authorized_at_epoch: list[set[int]]) -> float:

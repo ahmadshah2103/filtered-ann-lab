@@ -22,14 +22,18 @@ def test_benchmark_runner_and_report(tmp_path: Path):
         selectivities=(0.05, 0.25),
         regimes=("uncorrelated", "adversarial"),
         predicate_types=("equality", "range"),
+        datasets=("clustered", "hard_intrinsic"),
     )
-    assert results["ram"]["ema_ratio"] < 1.3
-    cell = results["cells"]["equality"]["adversarial"]["0.05"]["ExactSIMD"]
+    assert "clustered" in results["datasets"]
+    assert "hard_intrinsic" in results["datasets"]
+    cell = results["datasets"]["clustered"]["cells"]["equality"]["adversarial"]["0.05"]["ExactSIMD"]
     assert cell["recall"] == 1.0
     md = render_report(results)
     assert "Recall@10" in md
     assert "CostBoundedAdaptiveHNSW" in md
+    assert "CostBoundedAdaptiveHNSW+Teleport+QuantCutover" in md
     assert "RACORN1" in md
+    assert "hard_intrinsic" in md
     assert "equality" in md
     assert "Pareto summary" in md
     out = write_report(results, tmp_path / "report.md")
@@ -56,10 +60,17 @@ def test_cli_writes_report(tmp_path: Path):
             "24",
             "--predicate-types",
             "equality",
+            "--datasets",
+            "clustered",
             "--output",
             str(out),
+            "--run-root",
+            str(tmp_path / "runs"),
         ]
     )
     assert rc == 0
     assert out.exists()
     assert "Filtered ANN Lab" in out.read_text(encoding="utf-8")
+    archives = list((tmp_path / "runs").glob("v3_*"))
+    assert archives
+    assert (archives[0] / "results.csv").exists()

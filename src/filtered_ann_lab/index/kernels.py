@@ -1216,6 +1216,20 @@ def knn_search_filtered(
                 return 0
         entries_buf[0] = cur
         n_ent = 1
+        # Extra layer-0 seeds (teleportation) join the greedy entry.
+        if n_seeds > 0:
+            for s in range(n_seeds):
+                sid = int(seeds[s])
+                if sid < 0:
+                    continue
+                dup = False
+                for e in range(n_ent):
+                    if entries_buf[e] == sid:
+                        dup = True
+                        break
+                if (not dup) and n_ent < entries_buf.shape[0]:
+                    entries_buf[n_ent] = sid
+                    n_ent += 1
 
     visit_gen_box[0] += 1
     if visit_gen_box[0] >= 2_000_000_000:

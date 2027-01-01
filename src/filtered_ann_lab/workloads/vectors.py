@@ -7,6 +7,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
+# Looser mixture calibrated so unfiltered HNSW M=16/efC=200/efS=100 lands in
+# ~0.96–0.985 Recall@10 on 50K×384 (not the trivial 1.000 of the v2 clustered set).
+HARD_INTRINSIC_CLUSTER_STD = 0.115
+DATASET_KINDS: tuple[str, ...] = ("clustered", "hard_intrinsic")
+
 
 @dataclass
 class ClusteredDataset:
@@ -17,6 +22,7 @@ class ClusteredDataset:
     centers: np.ndarray
     n_clusters: int
     seed: int
+    kind: str = "clustered"
 
     @property
     def n(self) -> int:
@@ -69,4 +75,50 @@ def generate_clustered_dataset(
         centers=centers,
         n_clusters=n_clusters,
         seed=seed,
+        kind="clustered",
     )
+
+
+def generate_hard_intrinsic_dataset(
+    n_vectors: int = 50_000,
+    dim: int = 384,
+    n_queries: int = 50,
+    n_clusters: int | None = None,
+    cluster_std: float | None = None,
+    seed: int = 0,
+) -> ClusteredDataset:
+    """Higher-intrinsic-dimensionality mixture of Gaussians on the unit sphere.
+
+    Cluster noise is larger than the v2 clustered generator so unfiltered HNSW
+    Recall@10 is stressed into the 0.96–0.985 band rather than saturating at 1.0.
+    """
+    if cluster_std is None:
+        cluster_std = HARD_INTRINSIC_CLUSTER_STD * math.sqrt(384.0 / float(max(dim, 1)))
+    ds = generate_clustered_dataset(
+        n_vectors=n_vectors,
+        dim=dim,
+        n_queries=n_queries,
+        n_clusters=n_clusters,
+        cluster_std=cluster_std,
+        seed=seed + 17,
+    )
+    ds.kind = "hard_intrinsic"
+    return ds
+
+
+def generate_dataset(
+    kind: str = "clustered",
+    n_vectors: int = 50_000,
+    dim: int = 384,
+    n_queries: int = 50,
+    seed: int = 0,
+) -> ClusteredDataset:
+    if kind == "clustered":
+        return generate_clustered_dataset(
+            n_vectors=n_vectors, dim=dim, n_queries=n_queries, seed=seed
+        )
+    if kind == "hard_intrinsic":
+        return generate_hard_intrinsic_dataset(
+            n_vectors=n_vectors, dim=dim, n_queries=n_queries, seed=seed
+        )
+    raise ValueError(f"unknown dataset kind {kind}")
