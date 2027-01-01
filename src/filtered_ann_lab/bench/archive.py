@@ -42,6 +42,9 @@ V5_CSV_COLUMNS = (
     "recall_at_10",
     "p50_ms",
     "p99_ms",
+    "cpu_p50_ms",
+    "cpu_p99_ms",
+    "cpu_mean_ms",
     "mean_dist_evals",
     "false_positive_cutover_rate",
     "detector_fire_rate",
@@ -53,6 +56,10 @@ V5_CSV_COLUMNS = (
     "ram_ratio_vs_graph_fp32",
     "speedup_vs_exact",
     "speedup_vs_bitset",
+    "disk_raw_bytes",
+    "disk_compressed_bytes",
+    "disk_ratio_vs_plain_hnsw_raw",
+    "disk_ratio_vs_fp32_raw",
 )
 
 
@@ -110,6 +117,8 @@ def collect_v5_metadata(results: dict[str, Any], version: str) -> dict[str, Any]
                 "efSearch": bm.get("ef_search"),
                 "unfiltered_recall": bm.get("unfiltered_recall"),
                 "build_time_s": bm.get("build_seconds"),
+                "build_wall_s": bm.get("build_wall_s", bm.get("build_seconds")),
+                "build_cpu_s": bm.get("build_cpu_s"),
                 "atlas_k": bm.get("atlas_k"),
             }
         )
@@ -124,6 +133,8 @@ def collect_v5_metadata(results: dict[str, Any], version: str) -> dict[str, Any]
             "n_queries": ablation.get("n_queries"),
             "unfiltered_recall": ablation.get("unfiltered_recall"),
             "build_time_s": ablation.get("build_seconds"),
+            "build_wall_s": ablation.get("build_wall_s", ablation.get("build_seconds")),
+            "build_cpu_s": ablation.get("build_cpu_s"),
             "atlas_bytes": ablation.get("atlas_bytes"),
             "sidecar_bytes": ablation.get("sidecar_bytes"),
             "M": ablation.get("m"),
@@ -149,7 +160,24 @@ def collect_v5_metadata(results: dict[str, Any], version: str) -> dict[str, Any]
         "numpy_version": _pkg_version("numpy"),
         "pyroaring_version": _pkg_version("pyroaring"),
         "build_time_s": float(meta.get("build_seconds") or 0.0),
+        "build_wall_s": float(meta.get("build_seconds") or 0.0),
+        "build_cpu_s": float(
+            (results.get("trigger_ablation", {}).get("meta", {}) or {}).get("build_cpu_s") or 0.0
+        )
+        + float(
+            sum(
+                float(block.get("meta", {}).get("build_cpu_s") or 0.0)
+                for block in scaling.get("by_n", {}).values()
+            )
+        ),
         "total_wall_time_s": float(meta.get("wall_seconds") or 0.0),
+        "storage": {
+            "ablation": results.get("trigger_ablation", {}).get("storage", {}),
+            "scaling": {
+                n_key: block.get("storage", {})
+                for n_key, block in scaling.get("by_n", {}).items()
+            },
+        },
     }
 
 
@@ -198,8 +226,10 @@ def iter_v5_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     ablation = results["trigger_ablation"]
     am = ablation["meta"]
+    ablation_storage = ablation.get("storage", {}).get("by_method", {})
     for cell in ablation["cells"].values():
         for policy, row in cell["policies"].items():
+            disk = ablation_storage.get(policy, {})
             rows.append(
                 {
                     "experiment": "trigger_ablation",
@@ -213,6 +243,9 @@ def iter_v5_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
                     "recall_at_10": row["recall"],
                     "p50_ms": row["p50_ms"],
                     "p99_ms": row["p99_ms"],
+                    "cpu_p50_ms": row.get("cpu_p50_ms", 0.0),
+                    "cpu_p99_ms": row.get("cpu_p99_ms", 0.0),
+                    "cpu_mean_ms": row.get("cpu_mean_ms", 0.0),
                     "mean_dist_evals": row["mean_dist_evals"],
                     "false_positive_cutover_rate": row.get("false_positive_cutover_rate", 0.0),
                     "detector_fire_rate": row.get("detector_fire_rate", 0.0),
@@ -224,17 +257,23 @@ def iter_v5_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
                     "ram_ratio_vs_graph_fp32": "",
                     "speedup_vs_exact": "",
                     "speedup_vs_bitset": "",
+                    "disk_raw_bytes": disk.get("raw_bytes", ""),
+                    "disk_compressed_bytes": disk.get("compressed_bytes", ""),
+                    "disk_ratio_vs_plain_hnsw_raw": disk.get("ratio_vs_plain_hnsw_raw", ""),
+                    "disk_ratio_vs_fp32_raw": disk.get("ratio_vs_fp32_raw", ""),
                 }
             )
     scaling = results["scaling_curve"]
     for n_key, block in scaling["by_n"].items():
         ram = block["ram"]["by_method"]
+        disk_by_method = block.get("storage", {}).get("by_method", {})
         speed = {(r["regime"], r["selectivity"]): r for r in block["speedups"]}
         for regime in scaling["meta"]["regimes"]:
             for sel in scaling["meta"]["selectivities"]:
                 for method in scaling["meta"]["methods"]:
                     cell = block["cells"][regime][str(sel)][method]
                     info = ram[method]
+                    disk = disk_by_method.get(method, {})
                     sp = speed.get((regime, sel), {})
                     rows.append(
                         {
@@ -249,6 +288,9 @@ def iter_v5_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
                             "recall_at_10": cell["recall"],
                             "p50_ms": cell["p50_ms"],
                             "p99_ms": cell["p99_ms"],
+                            "cpu_p50_ms": cell.get("cpu_p50_ms", 0.0),
+                            "cpu_p99_ms": cell.get("cpu_p99_ms", 0.0),
+                            "cpu_mean_ms": cell.get("cpu_mean_ms", 0.0),
                             "mean_dist_evals": cell["mean_dist_evals"],
                             "false_positive_cutover_rate": "",
                             "detector_fire_rate": "",
@@ -264,6 +306,10 @@ def iter_v5_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
                             "speedup_vs_bitset": sp.get("speedup_vs_bitset", "")
                             if method == "AtlasAdaptiveHNSW+QuantCutover"
                             else "",
+                            "disk_raw_bytes": disk.get("raw_bytes", ""),
+                            "disk_compressed_bytes": disk.get("compressed_bytes", ""),
+                            "disk_ratio_vs_plain_hnsw_raw": disk.get("ratio_vs_plain_hnsw_raw", ""),
+                            "disk_ratio_vs_fp32_raw": disk.get("ratio_vs_fp32_raw", ""),
                         }
                     )
     return rows

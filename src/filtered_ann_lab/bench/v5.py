@@ -5,12 +5,16 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from filtered_ann_lab.bench.footprint import (
+    cpu_percentiles_ms,
+    storage_block_for_methods,
+    time_call_cpu,
+)
 from filtered_ann_lab.bench.metrics import latency_percentiles_ms, recall_at_k
 from filtered_ann_lab.bench.runner import (
     TIMING_BOUNDARY,
     PredicateEvalWorkspace,
     _mean,
-    _time_call,
     measure_unfiltered_recall,
 )
 from filtered_ann_lab.index.atlas import AnchorAtlas
@@ -55,15 +59,21 @@ SCALING_METHODS: tuple[str, ...] = (
 V5_EXACT_SCAN_THRESHOLD = 512
 
 
-def _cell_metrics(recalls, lats, dists) -> dict[str, Any]:
+def _cell_metrics(recalls, lats, dists, cpus=None) -> dict[str, Any]:
     p50, _, p99 = latency_percentiles_ms(lats)
-    return {
+    cell = {
         "recall": _mean(recalls),
         "p50_ms": p50,
         "p99_ms": p99,
         "mean_dist_evals": _mean(dists),
         "n": len(recalls),
     }
+    if cpus is not None:
+        cpu_p50, cpu_p99, cpu_mean = cpu_percentiles_ms(cpus)
+        cell["cpu_p50_ms"] = cpu_p50
+        cell["cpu_p99_ms"] = cpu_p99
+        cell["cpu_mean_ms"] = cpu_mean
+    return cell
 
 
 def _make_workload(dataset, regime: str, selectivity: float, seed: int, cache: dict):
@@ -125,6 +135,7 @@ def _eval_policy_cell(
 ) -> dict[str, Any]:
     recalls: list[float] = []
     lats: list[float] = []
+    cpus: list[float] = []
     dists: list[float] = []
     trigger_hops: list[float] = []
     trigger_evals: list[float] = []
@@ -156,9 +167,10 @@ def _eval_policy_cell(
                 fq.query, k=k, predicate=None, selectivity_hint=fq.selectivity
             )
 
-        (pred, _, stats), dt = _time_call(_run)
+        (pred, _, stats), dt, cpu_dt = time_call_cpu(_run)
         recalls.append(recall_at_k(pred, truth, k=k))
         lats.append(dt)
+        cpus.append(cpu_dt)
         dists.append(float(stats.dist_evals))
         fired = bool(method.last_midsearch_cutover)
         detector_fired = bool(method.last_trigger_fired)
@@ -176,7 +188,7 @@ def _eval_policy_cell(
                 n_success += 1
                 if fired:
                     fp += 1
-    cell = _cell_metrics(recalls, lats, dists)
+    cell = _cell_metrics(recalls, lats, dists, cpus=cpus)
     nq = max(len(workload.queries), 1)
     cell["detector_fire_rate"] = detector_fires / nq
     cell["midsearch_cutover_rate"] = midsearch / nq
@@ -214,16 +226,21 @@ def run_trigger_ablation(
     )
     index = HNSWIndex(dataset.vectors, m=m, ef_construction=ef_construction, seed=seed)
     t_build0 = time.perf_counter()
+    cpu_build0 = time.process_time()
     index.build()
+    build_cpu_s = time.process_time() - cpu_build0
     build_s = time.perf_counter() - t_build0
     unfiltered = measure_unfiltered_recall(index, dataset.queries, ef_search, k=k)
 
     t_atlas0 = time.perf_counter()
+    cpu_atlas0 = time.process_time()
     atlas = AnchorAtlas(dataset.vectors, seed=seed)
+    atlas_cpu_s = time.process_time() - cpu_atlas0
     atlas_s = time.perf_counter() - t_atlas0
 
     methods = {}
     t_side0 = time.perf_counter()
+    cpu_side0 = time.process_time()
     for policy in policies:
         methods[policy] = make_atlas_policy(
             index,
@@ -235,6 +252,7 @@ def run_trigger_ablation(
             rerank_k=rerank_k,
             atlas_seed=seed,
         )
+    sidecar_cpu_s = time.process_time() - cpu_side0
     sidecar_s = time.perf_counter() - t_side0
     wald = methods.get("WaldSPRT") or next(iter(methods.values()))
     upfront = methods.get("UpfrontOnly")
@@ -243,10 +261,12 @@ def run_trigger_ablation(
     cache: dict = {}
     results_cells: dict[str, Any] = {}
     trap_checks: dict[str, Any] = {}
+    last_workload = None
 
     for regime, family, sel in cells:
         key = f"{regime}|{family}|{sel}"
         wl = _make_workload(dataset, regime, sel, seed, cache)
+        last_workload = wl
         if regime == "extreme_trap":
             trap_checks[str(sel)] = _eval_trap_local_rates(dataset, wl)
         hnsw_success = None
@@ -280,8 +300,12 @@ def run_trigger_ablation(
             "ef_search": ef_search,
             "seed": seed,
             "build_seconds": build_s,
+            "build_wall_s": build_s,
+            "build_cpu_s": build_cpu_s,
             "atlas_build_seconds": atlas_s,
+            "atlas_build_cpu_s": atlas_cpu_s,
             "sidecar_build_seconds": sidecar_s,
+            "sidecar_build_cpu_s": sidecar_cpu_s,
             "unfiltered_recall": unfiltered,
             "exact_scan_threshold": V5_EXACT_SCAN_THRESHOLD,
             "atlas_k": int(atlas.k),
@@ -298,12 +322,24 @@ def run_trigger_ablation(
         "trap_checks": trap_checks,
         "cells": results_cells,
         "policies": list(policies),
+        "storage": storage_block_for_methods(
+            index,
+            list(policies),
+            predicate_index=(
+                cache["uncorrelated"][1]
+                if "uncorrelated" in cache
+                else (last_workload.index if last_workload is not None else None)
+            ),
+            sidecar=wald.sidecar,
+            atlas=atlas,
+        ),
     }
 
 
 def _eval_scaling_method(method_name, method, exact, workload, k, workspace):
     recalls: list[float] = []
     lats: list[float] = []
+    cpus: list[float] = []
     dists: list[float] = []
     if workload.queries:
         fq = workload.queries[0]
@@ -330,11 +366,12 @@ def _eval_scaling_method(method_name, method, exact, workload, k, workspace):
                 )
             return method.search(fq.query, mask, k=k)
 
-        (pred, _, stats), dt = _time_call(_run)
+        (pred, _, stats), dt, cpu_dt = time_call_cpu(_run)
         recalls.append(recall_at_k(pred, truth, k=k))
         lats.append(dt)
+        cpus.append(cpu_dt)
         dists.append(float(stats.dist_evals))
-    return _cell_metrics(recalls, lats, dists)
+    return _cell_metrics(recalls, lats, dists, cpus=cpus)
 
 
 def _ram_for_n(index, atlas_method) -> dict[str, Any]:
@@ -396,7 +433,9 @@ def run_scaling_curve(
         )
         index = HNSWIndex(dataset.vectors, m=m, ef_construction=ef_construction, seed=seed)
         t0 = time.perf_counter()
+        cpu0 = time.process_time()
         index.build()
+        build_cpu_s = time.process_time() - cpu0
         build_s = time.perf_counter() - t0
         unfiltered = measure_unfiltered_recall(index, dataset.queries, ef_search, k=k)
         exact = ExactSIMD(dataset.vectors)
@@ -420,10 +459,12 @@ def run_scaling_curve(
         workspace = PredicateEvalWorkspace(dataset.n)
         cache: dict = {}
         cells: dict[str, Any] = {}
+        last_workload = None
         for regime in regimes:
             cells[regime] = {}
             for sel in selectivities:
                 wl = _make_workload(dataset, regime, sel, seed, cache)
+                last_workload = wl
                 cells[regime][str(sel)] = {}
                 for name in SCALING_METHODS:
                     cells[regime][str(sel)][name] = _eval_scaling_method(
@@ -458,12 +499,21 @@ def run_scaling_curve(
                 "ef_construction": ef_construction,
                 "ef_search": ef_search,
                 "build_seconds": build_s,
+                "build_wall_s": build_s,
+                "build_cpu_s": build_cpu_s,
                 "unfiltered_recall": unfiltered,
                 "exact_scan_threshold": V5_EXACT_SCAN_THRESHOLD,
                 "atlas_k": int(atlas.atlas.k),
             },
             "cells": cells,
             "ram": ram,
+            "storage": storage_block_for_methods(
+                index,
+                list(SCALING_METHODS),
+                predicate_index=last_workload.index if last_workload is not None else None,
+                sidecar=atlas.sidecar,
+                atlas=atlas.atlas,
+            ),
             "speedups": speedups,
         }
         print(

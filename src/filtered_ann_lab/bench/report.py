@@ -215,7 +215,8 @@ def render_v5_report(results: dict[str, Any]) -> str:
     lines.append("")
     lines.append(
         f"Shared graph `M={am['m']}`, `efConstruction={am['ef_construction']}`, "
-        f"`efSearch={am['ef_search']}`. Build **{am['build_seconds']:.2f}s**. "
+        f"`efSearch={am['ef_search']}`. Build wall **{am.get('build_wall_s', am['build_seconds']):.2f}s**, "
+        f"build CPU **{am.get('build_cpu_s', 0.0):.2f}s**. "
         f"Unfiltered Recall@10 = **{am['unfiltered_recall']:.4f}**. "
         f"Atlas `K={am['atlas_k']}` (**{am['atlas_bytes']} bytes**), "
         f"1-bit sidecar **{am['sidecar_bytes']} bytes**. "
@@ -244,9 +245,9 @@ def render_v5_report(results: dict[str, Any]) -> str:
     lines.append("### Ablation cells")
     lines.append("")
     lines.append(
-        "| Family | Regime | Selectivity | Policy | Recall@10 | p50 ms | p99 ms | Mean dist evals | FP cutover | Detector fire | Time-to-detect hops | Time-to-detect evals | Mid-search cutover |"
+        "| Family | Regime | Selectivity | Policy | Recall@10 | p50 ms | p99 ms | CPU p50 ms | CPU p99 ms | CPU mean ms | Mean dist evals | FP cutover | Detector fire | Time-to-detect hops | Time-to-detect evals | Mid-search cutover |"
     )
-    lines.append("|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    lines.append("|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     for cell in ablation["cells"].values():
         for policy, row in cell["policies"].items():
             fp = (
@@ -257,7 +258,9 @@ def render_v5_report(results: dict[str, Any]) -> str:
             lines.append(
                 f"| `{cell['family']}` | `{cell['regime']}` | {_fmt_pct(cell['selectivity'])} | "
                 f"`{policy}` | {row['recall']:.3f} | {_fmt_ms(row['p50_ms'])} | "
-                f"{_fmt_ms(row['p99_ms'])} | {row['mean_dist_evals']:.1f} | {fp} | "
+                f"{_fmt_ms(row['p99_ms'])} | {_fmt_ms(row.get('cpu_p50_ms', 0.0))} | "
+                f"{_fmt_ms(row.get('cpu_p99_ms', 0.0))} | {_fmt_ms(row.get('cpu_mean_ms', 0.0))} | "
+                f"{row['mean_dist_evals']:.1f} | {fp} | "
                 f"{_fmt_rate(row['detector_fire_rate'])} | "
                 f"{row['mean_time_to_detect_hops']:.1f} | {row['mean_time_to_detect_evals']:.1f} | "
                 f"{_fmt_rate(row['midsearch_cutover_rate'])} |"
@@ -287,13 +290,16 @@ def render_v5_report(results: dict[str, Any]) -> str:
     lines.append("")
     lines.append("### Build parameters and unfiltered HNSW Recall@10")
     lines.append("")
-    lines.append("| N | M | efConstruction | efSearch | Build s | Unfiltered Recall@10 | Atlas K |")
-    lines.append("|---:|---:|---:|---:|---:|---:|---:|")
+    lines.append(
+        "| N | M | efConstruction | efSearch | Build wall s | Build CPU s | Unfiltered Recall@10 | Atlas K |"
+    )
+    lines.append("|---:|---:|---:|---:|---:|---:|---:|---:|")
     for n_key, block in scaling["by_n"].items():
         bm = block["meta"]
         lines.append(
             f"| {bm['n_vectors']} | {bm['m']} | {bm['ef_construction']} | {bm['ef_search']} | "
-            f"{bm['build_seconds']:.2f} | {bm['unfiltered_recall']:.4f} | {bm['atlas_k']} |"
+            f"{bm.get('build_wall_s', bm['build_seconds']):.2f} | {bm.get('build_cpu_s', 0.0):.2f} | "
+            f"{bm['unfiltered_recall']:.4f} | {bm['atlas_k']} |"
         )
     lines.append("")
     for n_key, block in scaling["by_n"].items():
@@ -302,9 +308,9 @@ def render_v5_report(results: dict[str, Any]) -> str:
         lines.append(f"### N={bm['n_vectors']}")
         lines.append("")
         lines.append(
-            "| Regime | Selectivity | Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | RAM bytes | RAM vs graph | RAM vs graph+FP32 |"
+            "| Regime | Selectivity | Method | Recall@10 | p50 ms | p99 ms | CPU p50 ms | CPU p99 ms | CPU mean ms | Mean dist evals | RAM bytes | RAM vs graph | RAM vs graph+FP32 |"
         )
-        lines.append("|---|---:|---|---:|---:|---:|---:|---:|---:|---:|")
+        lines.append("|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
         for regime in sm["regimes"]:
             for sel in sm["selectivities"]:
                 for method in sm["methods"]:
@@ -313,6 +319,8 @@ def render_v5_report(results: dict[str, Any]) -> str:
                     lines.append(
                         f"| `{regime}` | {_fmt_pct(sel)} | `{method}` | {cell['recall']:.3f} | "
                         f"{_fmt_ms(cell['p50_ms'])} | {_fmt_ms(cell['p99_ms'])} | "
+                        f"{_fmt_ms(cell.get('cpu_p50_ms', 0.0))} | {_fmt_ms(cell.get('cpu_p99_ms', 0.0))} | "
+                        f"{_fmt_ms(cell.get('cpu_mean_ms', 0.0))} | "
                         f"{cell['mean_dist_evals']:.1f} | {info['bytes']} | "
                         f"{info['ratio_vs_graph']:.3f} | {info['ratio_vs_graph_fp32']:.3f} |"
                     )
@@ -344,7 +352,120 @@ def render_v5_report(results: dict[str, Any]) -> str:
         mean_b = sum(vs_b) / len(vs_b) if vs_b else 0.0
         lines.append(f"| {n_key} | {mean_e:.2f}× | {mean_b:.2f}× |")
     lines.append("")
+    lines.extend(_render_storage_cpu_section(results))
     return "\n".join(lines)
+
+
+def _render_storage_cpu_section(results: dict[str, Any]) -> list[str]:
+    ablation = results["trigger_ablation"]
+    scaling = results["scaling_curve"]
+    lines: list[str] = []
+    lines.append("## Storage & CPU Footprint")
+    lines.append("")
+    lines.append(
+        "Per-query CPU time uses `time.process_time()` (process user+sys CPU) alongside "
+        "wall-clock latency, so multi-threaded ExactSIMD BLAS and single-threaded graph "
+        "walks are compared on actual CPU work. On-disk sizes are serialized component "
+        "bytes: `np.savez` / raw roaring blobs for uncompressed, and `np.savez_compressed` "
+        "/ zlib for compressed. Ratios are versus plain HNSW (`hnsw_graph + fp32_vectors`) "
+        "and versus raw `fp32_vectors` alone. `ivf_lists` is unused in the v5 suite."
+    )
+    lines.append("")
+    am = ablation["meta"]
+    lines.append(
+        f"Ablation HNSW build: wall **{am.get('build_wall_s', am['build_seconds']):.2f}s**, "
+        f"CPU **{am.get('build_cpu_s', 0.0):.2f}s**. "
+        f"Atlas build CPU **{am.get('atlas_build_cpu_s', 0.0):.2f}s**; "
+        f"sidecar build CPU **{am.get('sidecar_build_cpu_s', 0.0):.2f}s**."
+    )
+    lines.append("")
+    lines.append("### Ablation on-disk components")
+    lines.append("")
+    lines.extend(_storage_component_table(ablation.get("storage", {})))
+    lines.append("### Ablation per-method disk footprint")
+    lines.append("")
+    lines.extend(_storage_method_table(ablation.get("storage", {}), ablation.get("policies", [])))
+    lines.append("### Ablation mean CPU vs wall")
+    lines.append("")
+    lines.append("| Policy | Mean wall p50 ms | Mean CPU p50 ms | Mean CPU mean ms |")
+    lines.append("|---|---:|---:|---:|")
+    for policy in ablation.get("policies", []):
+        walls = []
+        cpu50 = []
+        cpu_mean = []
+        for cell in ablation["cells"].values():
+            row = cell["policies"][policy]
+            walls.append(row["p50_ms"])
+            cpu50.append(row.get("cpu_p50_ms", 0.0))
+            cpu_mean.append(row.get("cpu_mean_ms", 0.0))
+        n = max(len(walls), 1)
+        lines.append(
+            f"| `{policy}` | {sum(walls)/n:.3f} | {sum(cpu50)/n:.3f} | {sum(cpu_mean)/n:.3f} |"
+        )
+    lines.append("")
+    for n_key, block in scaling["by_n"].items():
+        bm = block["meta"]
+        lines.append(f"### Scaling N={bm['n_vectors']} storage and build CPU")
+        lines.append("")
+        lines.append(
+            f"Build wall **{bm.get('build_wall_s', bm['build_seconds']):.2f}s**, "
+            f"build CPU **{bm.get('build_cpu_s', 0.0):.2f}s**."
+        )
+        lines.append("")
+        lines.extend(_storage_component_table(block.get("storage", {})))
+        lines.extend(
+            _storage_method_table(block.get("storage", {}), scaling["meta"]["methods"])
+        )
+        lines.append("| Method | Mean wall p50 ms | Mean CPU p50 ms | Mean CPU mean ms |")
+        lines.append("|---|---:|---:|---:|")
+        for method in scaling["meta"]["methods"]:
+            walls = []
+            cpu50 = []
+            cpu_mean = []
+            for regime in scaling["meta"]["regimes"]:
+                for sel in scaling["meta"]["selectivities"]:
+                    cell = block["cells"][regime][str(sel)][method]
+                    walls.append(cell["p50_ms"])
+                    cpu50.append(cell.get("cpu_p50_ms", 0.0))
+                    cpu_mean.append(cell.get("cpu_mean_ms", 0.0))
+            n = max(len(walls), 1)
+            lines.append(
+                f"| `{method}` | {sum(walls)/n:.3f} | {sum(cpu50)/n:.3f} | {sum(cpu_mean)/n:.3f} |"
+            )
+        lines.append("")
+    return lines
+
+
+def _storage_component_table(storage: dict[str, Any]) -> list[str]:
+    lines = [
+        "| Component | Raw bytes | Compressed bytes |",
+        "|---|---:|---:|",
+    ]
+    for name, info in storage.get("components", {}).items():
+        lines.append(
+            f"| `{name}` | {info.get('raw_bytes', 0)} | {info.get('compressed_bytes', 0)} |"
+        )
+    lines.append("")
+    return lines
+
+
+def _storage_method_table(storage: dict[str, Any], methods: list[str] | tuple[str, ...]) -> list[str]:
+    lines = [
+        "| Method | Raw bytes | Compressed bytes | Raw vs plain HNSW | Compressed vs plain HNSW | Raw vs FP32 | Compressed vs FP32 |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    by_method = storage.get("by_method", {})
+    for method in methods:
+        info = by_method.get(method, {})
+        lines.append(
+            f"| `{method}` | {info.get('raw_bytes', 0)} | {info.get('compressed_bytes', 0)} | "
+            f"{info.get('ratio_vs_plain_hnsw_raw', 0.0):.3f} | "
+            f"{info.get('ratio_vs_plain_hnsw_compressed', 0.0):.3f} | "
+            f"{info.get('ratio_vs_fp32_raw', 0.0):.3f} | "
+            f"{info.get('ratio_vs_fp32_compressed', 0.0):.3f} |"
+        )
+    lines.append("")
+    return lines
 
 
 TIMING_FALLBACK = "Timing includes runtime predicate evaluation for every method."

@@ -7,9 +7,16 @@ import json
 from pathlib import Path
 
 from filtered_ann_lab.bench.archive import V5_CSV_COLUMNS, write_run_archive
+from filtered_ann_lab.bench.footprint import (
+    measure_component_storage,
+    storage_block_for_methods,
+    time_call_cpu,
+)
 from filtered_ann_lab.bench.report import render_report
 from filtered_ann_lab.bench.v5 import run_v5_benchmark
+from filtered_ann_lab.index.atlas import AnchorAtlas
 from filtered_ann_lab.index.atlas_hnsw import make_atlas_policy
+from filtered_ann_lab.index.quant import QuantizedSidecar
 from filtered_ann_lab.index.triggers import (
     TRIGGER_POLICIES,
     BudgetOnlyDetector,
@@ -24,6 +31,7 @@ from filtered_ann_lab.workloads.filters import (
     local_match_rate,
     nearest_query_ids,
 )
+from filtered_ann_lab.workloads.predicates import PredicateIndex
 from filtered_ann_lab.workloads.vectors import generate_hard_intrinsic_dataset
 
 
@@ -104,6 +112,64 @@ def test_extreme_trap_local_match_rate_below_one_percent():
             assert rate < 0.01
 
 
+def test_cpu_timing_and_ondisk_storage_accounting(small_dataset, small_index):
+    def _work():
+        acc = 0.0
+        for i in range(2000):
+            acc += float(i) * 0.5
+        return acc
+
+    value, wall_s, cpu_s = time_call_cpu(_work)
+    assert value > 0.0
+    assert wall_s >= 0.0
+    assert cpu_s >= 0.0
+
+    atlas = AnchorAtlas(small_dataset.vectors, k=16, seed=3, n_iter=4)
+    sidecar = QuantizedSidecar(small_dataset.vectors, kind="binary", rerank_k=32)
+    wl = generate_predicate_workload(
+        small_dataset, "uncorrelated", 0.25, predicate_type="equality", seed=8
+    )
+    components = measure_component_storage(
+        small_index,
+        predicate_index=wl.index,
+        sidecar=sidecar,
+        atlas=atlas,
+    )
+    for name in (
+        "hnsw_graph",
+        "fp32_vectors",
+        "roaring_predicate_index",
+        "quant_1bit_sidecar",
+        "anchor_atlas",
+        "ivf_lists",
+    ):
+        assert name in components
+        assert components[name]["raw_bytes"] >= 0
+        assert components[name]["compressed_bytes"] >= 0
+    assert components["hnsw_graph"]["raw_bytes"] > 0
+    assert components["fp32_vectors"]["raw_bytes"] > 0
+    assert components["roaring_predicate_index"]["raw_bytes"] > 0
+    assert components["quant_1bit_sidecar"]["raw_bytes"] > 0
+    assert components["anchor_atlas"]["raw_bytes"] > 0
+    assert components["ivf_lists"]["raw_bytes"] == 0
+    # Compressed graph+vectors should not exceed a loose multiple of raw serialized size.
+    assert components["fp32_vectors"]["compressed_bytes"] <= components["fp32_vectors"]["raw_bytes"] * 2
+
+    block = storage_block_for_methods(
+        small_index,
+        ("ExactSIMD", "BitsetHNSW", "AtlasAdaptiveHNSW+QuantCutover", "UpfrontOnly"),
+        predicate_index=wl.index,
+        sidecar=sidecar,
+        atlas=atlas,
+    )
+    atlas_disk = block["by_method"]["AtlasAdaptiveHNSW+QuantCutover"]
+    exact_disk = block["by_method"]["ExactSIMD"]
+    assert atlas_disk["raw_bytes"] > exact_disk["raw_bytes"]
+    assert atlas_disk["ratio_vs_plain_hnsw_raw"] > 1.0
+    assert exact_disk["ratio_vs_fp32_raw"] >= 1.0
+    assert isinstance(wl.index, PredicateIndex)
+
+
 def test_v5_archive_exporter_and_smoke_metrics(tmp_path: Path):
     results = run_v5_benchmark(
         ablation_n=400,
@@ -133,12 +199,16 @@ def test_v5_archive_exporter_and_smoke_metrics(tmp_path: Path):
         assert "false_positive_cutover_rate" in row
         assert "mean_time_to_detect_hops" in row
         assert "mean_time_to_detect_evals" in row
+        assert "cpu_p50_ms" in row and "cpu_p99_ms" in row and "cpu_mean_ms" in row
         assert 0.0 <= row["false_positive_cutover_rate"] <= 1.0
+    assert "storage" in results["trigger_ablation"]
+    assert results["trigger_ablation"]["meta"]["build_cpu_s"] >= 0.0
     md = render_report(results)
     assert "Honest verdict" in md
     assert "WaldSPRT" in md
     assert "NaiveWindow" in md
     assert "Scaling curve" in md
+    assert "Storage & CPU Footprint" in md
 
     run_dir = write_run_archive(
         results, md, root=tmp_path / "runs", version="v5", day="20270101"
@@ -161,7 +231,9 @@ def test_v5_archive_exporter_and_smoke_metrics(tmp_path: Path):
         "numpy_version",
         "pyroaring_version",
         "build_time_s",
+        "build_cpu_s",
         "total_wall_time_s",
+        "storage",
     ):
         assert key in meta
     assert meta["version"] == "v5"
