@@ -37,6 +37,8 @@ def compile_c99_library(force: bool = False) -> Path:
         raise FileNotFoundError(f"missing C99 source {src}")
     out = _cache_dir() / "libfiltered_ann_c99.so"
     if out.is_file() and not force and out.stat().st_mtime >= src.stat().st_mtime:
+        if not _COMPILE_FLAGS:
+            _COMPILE_FLAGS = "-O3 -march=native -shared -fPIC -std=c99"
         return out
     gcc = os.environ.get("CC", "gcc")
     attempts = (

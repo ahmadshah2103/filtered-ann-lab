@@ -640,10 +640,16 @@ def _render_v7_dataset(block: dict[str, Any]) -> list[str]:
         f"{meta.get('sidecar_build_cpu_s', 0.0):.2f}s**. "
         f"Unfiltered Recall@10 = **{meta.get('unfiltered_recall', 0.0):.4f}**. "
         f"Exact-scan floor **{meta.get('exact_scan_threshold', 0)}**. "
-        f"BudgetQuant `r_hw={meta.get('r_hw', 0.0):.3f}`, `alpha_lat={meta.get('alpha_lat', 0.0):.3f}`. "
-        f"QuantGraph `r_hw={meta.get('quant_graph_r_hw', 0.0):.3f}`, "
-        f"`alpha_lat={meta.get('quant_graph_alpha_lat', 0.0):.3f}`, "
-        f"FP32 floor={meta.get('quant_graph_use_fp32_floor', True)}."
+        f"BudgetQuant `r_hw={meta.get('r_hw', 0.0):.3f}`, `alpha_lat={meta.get('alpha_lat', 0.0):.3f}`."
+        + (
+            ""
+            if meta.get("compiled")
+            else (
+                f" QuantGraph `r_hw={meta.get('quant_graph_r_hw', 0.0):.3f}`, "
+                f"`alpha_lat={meta.get('quant_graph_alpha_lat', 0.0):.3f}`, "
+                f"FP32 floor={meta.get('quant_graph_use_fp32_floor', True)}."
+            )
+        )
     )
     lines.append("")
     lines.append(meta.get("timing_boundary", TIMING_FALLBACK))
@@ -668,7 +674,12 @@ def _render_v7_dataset(block: dict[str, Any]) -> list[str]:
         f"Plain HNSW graph **{ram.get('plain_hnsw_bytes', 0)} bytes**, "
         f"FP32 vectors **{ram.get('fp32_vector_bytes', 0)} bytes**, "
         f"1-bit sidecar **{ram.get('sidecar_bytes', 0)} bytes**, "
-        f"predicate index **{ram.get('predicate_index_bytes', 0)} bytes**."
+        + (
+            f"SQ4 sidecar **{ram.get('sq4_bytes', 0)} bytes**, "
+            if ram.get("sq4_bytes")
+            else ""
+        )
+        + f"predicate index **{ram.get('predicate_index_bytes', 0)} bytes**."
     )
     lines.append("")
     lines.append("### Cell-by-cell results")
