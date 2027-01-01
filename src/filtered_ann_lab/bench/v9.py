@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from filtered_ann_lab.bench.archive import cpu_model, cpu_simd_flags
 from filtered_ann_lab.bench.footprint import (
     cpu_percentiles_ms,
     serialize_fp32_vectors,
@@ -922,6 +923,8 @@ def run_v9_benchmark(
             "compiled": True,
             "c99_compile_flags": compile_flags(),
             "isa": isa_report(),
+            "cpu_model": cpu_model(),
+            "cpu_simd": cpu_simd_flags().get("simd"),
         },
         "datasets": datasets,
         "hard_intrinsic": hard_50k,

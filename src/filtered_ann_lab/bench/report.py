@@ -927,6 +927,13 @@ def render_v9_report(results: dict[str, Any]) -> str:
         f"C99 flags `{meta.get('c99_compile_flags', '')}`."
     )
     lines.append("")
+    simd = meta.get("cpu_simd") or {}
+    lines.append(
+        f"CPU `{meta.get('cpu_model', 'unknown')}`. Host SIMD flags: "
+        f"AVX2=**{simd.get('avx2', False)}**, AVX-512=**{simd.get('avx512', simd.get('avx512f', False))}**, "
+        f"FMA=**{simd.get('fma', False)}**, POPCNT=**{simd.get('popcnt', False)}**."
+    )
+    lines.append("")
     lines.append(
         f"ISA runtime: flags `{isa.get('isa_flags', '')}` "
         f"({', '.join(isa.get('isa_flag_names') or []) or 'none'}); "

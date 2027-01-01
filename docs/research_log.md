@@ -165,3 +165,26 @@ At 1M, compiled `BudgetQuantHNSW` beat compiled `UpfrontQuantExactSIMD` p50 in *
 - The claim that 4-bit SQ4 cannot repair the GloVe 0.930 and 1M 0.955 holes is false: both SQ4 methods held Recall@10 **1.000** on GloVe and on all eight 1M cells.
 - The claim that BudgetQuantHNSW residual fill always holds `>= 0.98` is false at 1M when the residual sidecar is 1-bit and the rerank stays `4k`.
 - 1M unfiltered Recall@10 **0.643** at `efSearch=100` shows the C99 graph is under-built for unfiltered search; filtered SQ4 residual fill is what restores recall.
+
+## v9 — AVX2 `vpshufb` UpfrontSQ4FastScan
+
+**Hypothesis.** v8 `UpfrontSQ4ExactSIMD` held min Recall@10 **1.000** on every cell, including GloVe and 1M 25% where 1-bit collapsed to **0.770–0.930**, and only trailed FP32 `ExactSIMD` because the C99 kernel unpacked nibbles scalar-wise. A true AVX2 `_mm256_shuffle_epi8` 16-entry LUT kernel (`UpfrontSQ4FastScan`) should take the overall Pareto crown: **1.000** recall, fastest latency, zero graph build, and `~1.15×` disk.
+
+**Measured outcomes.** Live suite wall **1426.35s**. Archive: [`benchmarks/runs/v9_20270101/`](../benchmarks/runs/v9_20270101/), git SHA `cc4e6d4ddb4b0433ec732724b8473a0f418dd56e`. Hardware: Intel Xeon Processor; host SIMD AVX2 / AVX-512 / FMA / POPCNT. C99 flags `-O3 -march=native -shared -fPIC -std=c99`. Runtime `fa_get_isa_flags()=31` (AVX2, AVX512, FMA, POPCNT, FASTSCAN_AVX2); `fa_fastscan_uses_avx2()=1`. Same protocol as v8: `hard_intrinsic` 50K/100K/200K `D=384`, public GloVe-100 SHA-256 `544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4`, real 1M HNSW `D=128` `M=16` `efC=128` `efS=100`. Compared methods: ExactSIMD, UpfrontQuantExactSIMD, scalar UpfrontSQ4ExactSIMD, UpfrontSQ4FastScan, BudgetQuantHNSW.
+
+Grid-mean Recall@10 / min cell / p50 / p99 / CPU p50:
+
+- 50K: ExactSIMD **1.000 / 1.000 / 1.434 / 1.811 / 1.432 ms**; UpfrontQuant **0.998 / 0.982 / 1.472 / 1.789 / 1.469 ms**; scalar SQ4 **1.000 / 1.000 / 3.126 / 3.838 / 3.124 ms**; FastScan **1.000 / 1.000 / 2.173 / 2.598 / 2.171 ms**; BudgetQuant **1.000 / 0.996 / 1.659 / 2.023 / 1.657 ms**.
+- 100K: ExactSIMD **1.000 / 1.000 / 4.153 / 5.006 / 4.150 ms**; UpfrontQuant **0.998 / 0.980 / 3.437 / 4.139 / 3.434 ms**; scalar SQ4 **1.000 / 1.000 / 6.845 / 8.246 / 6.841 ms**; FastScan **1.000 / 1.000 / 4.789 / 5.482 / 4.786 ms**; BudgetQuant **0.999 / 0.990 / 3.803 / 4.330 / 3.800 ms**.
+- 200K: ExactSIMD **1.000 / 1.000 / 7.532 / 8.725 / 7.523 ms**; UpfrontQuant **0.995 / 0.967 / 5.336 / 5.851 / 5.333 ms**; scalar SQ4 **1.000 / 1.000 / 11.527 / 12.866 / 11.523 ms**; FastScan **1.000 / 1.000 / 7.842 / 8.297 / 7.839 ms**; BudgetQuant **0.999 / 0.990 / 5.902 / 6.422 / 5.899 ms**.
+- GloVe-100: ExactSIMD **1.000 / 1.000 / 1.070 / 1.234 / 1.068 ms**; UpfrontQuant **0.994 / 0.930 / 1.226 / 1.313 / 1.224 ms** (**8/72** below 0.98); scalar SQ4 **1.000 / 1.000 / 1.592 / 1.706 / 1.590 ms**; FastScan **1.000 / 1.000 / 1.370 / 1.472 / 1.369 ms**; BudgetQuant **0.999 / 0.990 / 1.298 / 1.410 / 1.296 ms**.
+- 1M `D=128` equality, Recall@10 / p50 ms: uncorrelated 25% Exact **1.000 / 51.402**, 1-bit **0.770 / 39.978**, scalar SQ4 **1.000 / 60.034**, FastScan **1.000 / 47.960**, BudgetQuant **0.907 / 42.107**. Adversarial 25%: Exact **1.000 / 61.502**, FastScan **1.000 / 60.905**. FastScan beat ExactSIMD p50 in **2/8** 1M cells and beat scalar SQ4 in **8/8**.
+
+Build wall/CPU: 50K **58.04 / 58.03s**; 100K **111.81 / 111.76s**; 200K **170.36 / 170.34s**; GloVe **17.89 / 17.89s**; 1M **536.12 / 536.06s**. FastScan sidecar build **0.15 / 0.31 / 0.63 / 0.03 / 1.68s**. 50K RAM FastScan sidecar **9,606,144**. 50K on-disk raw/compressed FastScan **88,375,384 / 79,725,971** (**1.151×** raw FP32).
+
+**Honest verdict.** The SIMD half of the hypothesis holds: AVX2 `vpshufb` FastScan keeps min Recall@10 **1.000** everywhere scalar SQ4 did, and it is faster than the v8 nibble kernel on **208/224** cells. The Pareto-crown half fails. Grid-mean p50 still belongs to ExactSIMD at 50K and GloVe, and to 1-bit at 100K/200K. At 200K the fastest method with min cell `>= 0.98` remains BudgetQuantHNSW. FastScan does win two 1M 25% cells against ExactSIMD while holding recall, which scalar SQ4 never did, but that is a local latency repair, not an overall crown.
+
+**Falsified / diagnosed.**
+- The claim that scalar nibble unpacking was the only reason SQ4 trailed ExactSIMD is incomplete: even with AVX2 FastScan, gather/transpose over filtered `A` plus top-`4k` FP32 rerank leaves FastScan behind ExactSIMD on the 50K–200K and GloVe grid means.
+- The claim that FastScan takes the overall Pareto crown is false on this suite.
+- The claim that SQ4 recall **1.000** depends on the scalar kernel is false: uint8 LUT FastScan matches that recall floor, including GloVe **1.000** and 1M **1.000**.
