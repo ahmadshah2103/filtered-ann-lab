@@ -2,7 +2,7 @@
 
 Reproducible **general predicate-filtered ANN** benchmark lab. Every graph method shares the **same HNSW graph and L2 kernel**, so Recall@10, latency, distance evaluations, and RAM are comparable.
 
-The constructive hybrid is **CostBoundedAdaptiveHNSW**. v4 adds lazy Anchor-Atlas teleportation and a head-to-head against two non-HNSW families: `BitmapPrunedIVF-RaBitQ` and `SOAR-BitmapIVF-RaBitQ`.
+The constructive hybrid is **CostBoundedAdaptiveHNSW**. v4 adds lazy Anchor-Atlas teleportation and a head-to-head against two non-HNSW families: `BitmapPrunedIVF-RaBitQ` and `SOAR-BitmapIVF-RaBitQ`. v5 ablates the mid-search trigger (`WaldSPRT`, `NaiveWindow`, `BudgetOnly`, `UpfrontOnly`) and measures the Atlas hybrid from 50K to 200K vectors.
 
 ## Architecture
 
@@ -41,56 +41,46 @@ Base HNSW defaults: `M=16`, `efConstruction=200`, `efSearch=100`. Default query 
 python -m pip install -e ".[dev]"
 ruff check src tests
 pytest
-filtered-ann-bench --n-vectors 50000 --dim 384 --queries 50 --output benchmarks/latest_report.md
+filtered-ann-v5 --output benchmarks/latest_report.md
+# equivalent: filtered-ann-bench --suite v5 --output benchmarks/latest_report.md
 ```
 
-Each CLI run also writes an immutable archive under `benchmarks/runs/v4_<YYYYMMDD>/` containing `results.json`, `results.csv`, `metadata.json`, and `report.md`.
+Each v5 CLI run writes an immutable archive under `benchmarks/runs/v5_<YYYYMMDD>/` containing `results.json`, `results.csv`, `metadata.json`, and `report.md`. The v4 suite remains available as `filtered-ann-bench` without `--suite v5`.
 
 ## Measured results
 
-Live run: **N=50,000**, **D=384**, **Q=50**, both `clustered` and `hard_intrinsic`. Timing includes runtime Roaring predicate evaluation for every method. Full tables: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v4_20270101/`](benchmarks/runs/v4_20270101/).
+Live v5 run: trigger ablation on **N=50,000**, **D=384**, **Q=50** `hard_intrinsic`, plus scaling **N=50K → 100K → 200K**, **Q=30**. Timing includes runtime Roaring predicate evaluation. Full tables: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v5_20270101/`](benchmarks/runs/v5_20270101/). Prior v4 archive: [`benchmarks/runs/v4_20270101/`](benchmarks/runs/v4_20270101/).
 
-### `clustered` (unfiltered Recall@10 = 0.994)
+### Trigger ablation (`hard_intrinsic`, unfiltered Recall@10 = 0.968)
 
-| Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | Cutover % (SPRT / budget) | RAM vs graph | RAM vs graph+FP32 | nprobe_eff |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| ExactSIMD | 1.000 | 4.882 | 6.777 | 5954.3 | — | 1.000 | 0.307 | — |
-| PostFilterHNSW | 0.419 | 1.746 | 2.173 | 1745.5 | — | 1.000 | 0.307 | — |
-| BitsetHNSW | 0.954 | 10.176 | 13.320 | 27012.9 | — | 1.000 | 0.307 | — |
-| ACORN1 | 0.568 | 1.844 | 2.209 | 1601.6 | — | 1.000 | 0.307 | — |
-| RACORN1 | 0.950 | 9.998 | 12.215 | 26978.4 | — | 1.000 | 0.307 | — |
-| CostBoundedAdaptiveHNSW | 0.998 | 1.989 | 4.000 | 2343.4 | 1.19% / 0.00% | 1.059 | 1.018 | — |
-| CostBoundedAdaptiveHNSW+Teleport+QuantCutover | 1.000 | 2.679 | 3.225 | 7803.8 | 1.19% / 2.58% | 1.130 | 1.040 | — |
-| AtlasAdaptiveHNSW+QuantCutover | 0.999 | 1.929 | 2.964 | 3219.4 | 1.19% / 2.58% | 1.157 | 1.048 | — |
-| BitmapPrunedIVF-RaBitQ | 1.000 | 5.666 | 7.146 | 3247.3 | — / 0.00% | 2.514 | 0.772 | 35.20 |
-| SOAR-BitmapIVF-RaBitQ | 1.000 | 7.200 | 9.034 | 3253.7 | — / 0.00% | 2.612 | 0.802 | 26.76 |
+| Policy | Trap Recall@10 | Trap p50 ms | Trap detector fire | Trap TTD evals | Uncorr. FP cutover | Uncorr. detector fire |
+|---|---:|---:|---:|---:|---:|---:|
+| WaldSPRT | 0.976 | 5.280 | 10% | 73.7 | 56% | 0% |
+| NaiveWindow | 0.975 | 5.578 | 100% | 304.9 | 72% | 100% |
+| BudgetOnly | 0.976 | 5.128 | 0% | 5000.0 | 56% | 0% |
+| UpfrontOnly | 0.455 | 4.383 | 0% | — | 0% | 0% |
 
-### `hard_intrinsic` (unfiltered Recall@10 = 0.968)
+Honest verdict: NaiveWindow does not match WaldSPRT, and WaldSPRT does not win the detection task. WaldSPRT fires on only **10%** of extreme-trap queries and otherwise falls through to the hard budget, matching BudgetOnly Recall@10 **0.976**. NaiveWindow detects every trap query and also fires on **100%** of uncorrelated false-alarm queries. Recall is restored by QuantCutover either way; UpfrontOnly drops to **0.455** on the trap.
 
-| Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | Cutover % (SPRT / budget) | RAM vs graph | RAM vs graph+FP32 | nprobe_eff |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| ExactSIMD | 1.000 | 4.646 | 6.582 | 5984.5 | — | 1.000 | 0.307 | — |
-| PostFilterHNSW | 0.413 | 1.647 | 2.077 | 1939.0 | — | 1.000 | 0.307 | — |
-| BitsetHNSW | 0.938 | 9.596 | 12.390 | 26992.7 | — | 1.000 | 0.307 | — |
-| ACORN1 | 0.547 | 1.729 | 2.027 | 1686.7 | — | 1.000 | 0.307 | — |
-| RACORN1 | 0.936 | 9.698 | 12.412 | 26944.5 | — | 1.000 | 0.307 | — |
-| CostBoundedAdaptiveHNSW | 0.992 | 1.890 | 3.275 | 2377.8 | 0.64% / 0.08% | 1.059 | 1.018 | — |
-| CostBoundedAdaptiveHNSW+Teleport+QuantCutover | 1.000 | 2.758 | 3.366 | 7908.0 | 0.61% / 4.64% | 1.130 | 1.040 | — |
-| AtlasAdaptiveHNSW+QuantCutover | 0.995 | 2.073 | 3.026 | 3486.6 | 0.64% / 4.61% | 1.157 | 1.048 | — |
-| BitmapPrunedIVF-RaBitQ | 0.998 | 5.515 | 7.133 | 3261.0 | — / 0.00% | 2.514 | 0.771 | 34.65 |
-| SOAR-BitmapIVF-RaBitQ | 0.998 | 6.907 | 9.018 | 3266.3 | — / 0.00% | 2.612 | 0.802 | 25.52 |
+### Scaling curve (`hard_intrinsic`, Q=30, efConstruction=128)
 
-`AtlasAdaptiveHNSW+QuantCutover` removes v3's eager-teleport p50 tax (clustered **1.929 ms** vs v3 **2.679 ms** and v2 **1.989 ms**) while holding Recall@10 **0.999 / 0.995** and adversarial-band p99 **2.964 / 3.026 ms**. Atlas RAM is **1.157×** graph / **1.048×** graph+FP32. IVF holds near-exact recall but loses the 25% cells to both ExactSIMD and the lazy HNSW hybrid; SOAR cuts mean `nprobe_eff` from **35.2 → 26.8** (about **1.3×**, not 2–3×) and adds RAM.
+| N | Build s | Unfiltered Recall@10 | Atlas mean speedup vs ExactSIMD | Atlas mean speedup vs BitsetHNSW | Atlas RAM vs graph |
+|---:|---:|---:|---:|---:|---:|
+| 50,000 | 73.30 | 0.987 | 0.95× | 15.28× | 1.158 |
+| 100,000 | 158.04 | 0.953 | 1.21× | 5.90× | 1.151 |
+| 200,000 | 329.79 | 0.873 | 1.86× | 4.06× | 1.144 |
+
+Atlas vs ExactSIMD speedup grows with N, driven by the 25% cells. `efConstruction=128` keeps the 200K build practical, but unfiltered HNSW Recall@10 falls to **0.873**. Per-query CPU ms (`time.process_time()`) and serialized on-disk raw/compressed footprints are in the Storage & CPU Footprint section of [`benchmarks/latest_report.md`](benchmarks/latest_report.md). At 50K, Atlas on-disk raw size is **116,103,864 bytes** (**1.048×** plain HNSW, **1.512×** FP32 vectors).
 
 ## Layout
 
 ```
 src/filtered_ann_lab/
-  index/          # shared HNSW kernel, baselines, RACORN-1, CostBounded v2/v3, atlas v4, IVF-RaBitQ
-  workloads/      # clustered + hard_intrinsic vectors, predicate index, workloads
-  bench/          # runner, metrics, Markdown report, immutable run archives, CLI
+  index/          # shared HNSW kernel, baselines, RACORN-1, CostBounded v2/v3, atlas v4, trigger policies, IVF-RaBitQ
+  workloads/      # clustered + hard_intrinsic vectors, predicate index, extreme-trap workloads
+  bench/          # runner, v5 ablation/scaling suite, metrics, Markdown report, immutable run archives, CLI
 docs/             # literature review archive and research log
-tests/            # pytest coverage for predicates, kernels, SPRT, v3/v4 mechanisms, archives
+tests/            # pytest coverage for predicates, kernels, SPRT, v3/v4/v5 mechanisms, archives
 benchmarks/       # latest_report.md and per-run archives
 ```
 

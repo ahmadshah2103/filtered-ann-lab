@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "filtered-ann-lab"
-version = "0.4.0"
-description = "Reproducible general predicate-filtered ANN lab: AtlasAdaptiveHNSW v4 vs BitmapPrunedIVF-RaBitQ, SOAR-BitmapIVF-RaBitQ, and graph baselines."
+version = "0.5.0"
+description = "Reproducible general predicate-filtered ANN lab: v5 trigger ablation and 50K-200K scaling for AtlasAdaptiveHNSW+QuantCutover."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -24,6 +24,7 @@ dev = [
 
 [project.scripts]
 filtered-ann-bench = "filtered_ann_lab.bench.cli:main"
+filtered-ann-v5 = "filtered_ann_lab.bench.cli:main_v5"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -64,3 +64,27 @@ Chronological record of hypotheses, measured outcomes, and falsified ideas. Live
 - Bitmap-pruned IVF did not beat ExactSIMD or AtlasAdaptiveHNSW on the 25% graph cells of this 50K suite: Voronoi `nprobe` grew to ~230 non-empty clusters and p50 rose to **27–29 ms**.
 - On `hard_intrinsic` 50% cells, skipping residual fill after graph completion left Atlas Recall@10 as low as **0.964–0.976** in a few cells; the grid mean still held **0.995**.
 - Live wall time **529.17s** includes two HNSW builds plus atlas/IVF/SOAR construction and the 11-method Q=50 dual-dataset grid.
+
+## v5 — `efaf3d30` (PR #5)
+
+**Hypothesis.** With the HNSW graph, 908 KB Anchor Atlas, and 2.4 MB 1-bit QuantCutover sidecar held fixed, Wald-SPRT should beat a naive `W=30` / 5% window on trap recall, latency, false-alarm rate, and time-to-detect. The same Atlas+QuantCutover hybrid should keep a growing speedup versus ExactSIMD as `N` scales from 50K to 200K.
+
+**Measured outcomes.** Live suite wall **986.33s** after adding process-CPU and on-disk storage accounting. Experiment 1: `hard_intrinsic`, N=50,000, D=384, Q=50, `M=16`, `efConstruction=200`, `efSearch=100`, unfiltered Recall@10 **0.968**. Atlas **908,008 bytes**, sidecar **2,400,000 bytes**. Exact-scan floor held at **512** so 10%–25% cells exercise the mid-search trigger. Experiment 2: N=50K/100K/200K, Q=30, `efConstruction=128`. HNSW build wall/CPU: ablation **90.75 / 90.73s**; scaling **73.30 / 73.29s**, **158.04 / 158.02s**, **329.79 / 329.75s**.
+
+- Extreme-trap generator: nearest 500 vectors have **0.00%** local match rate at global selectivity **15%** and **25%**.
+- Trap-mean Recall@10: WaldSPRT **0.976**, NaiveWindow **0.975**, BudgetOnly **0.976**, UpfrontOnly **0.455**. Cutover, not the detector brand, is what restores recall.
+- Trap detector fire: WaldSPRT **10%**, NaiveWindow **100%**. WaldSPRT's v4 first-window rule (W=24, then stop) usually accepts H0 after a few early passes and falls through to the hard budget. Conditional time-to-detect on the rare Wald fires is **73.7 evals / 1.0 hop**; NaiveWindow fires on every trap query at **304.9 evals / 8.3 hops**.
+- Trap p50: WaldSPRT **5.280 ms**, NaiveWindow **5.578 ms**, BudgetOnly **5.128 ms**. Trap CPU p50 is essentially identical to wall p50 (**5.277 / 5.575 / 5.125 ms**). WaldSPRT is slightly faster than NaiveWindow here and is close to BudgetOnly, which is consistent with Wald usually not firing.
+- False-alarm uncorrelated cells: UpfrontOnly HNSW succeeded on **70%** / **74%** of queries at 15% / 25%. Mid-search FP cutover (detector or budget) was WaldSPRT **56%**, NaiveWindow **72%**, BudgetOnly **56%**. Detector fire on those uncorrelated queries: WaldSPRT **0%**, NaiveWindow **100%**. NaiveWindow's 5% window is a false-alarm machine on this suite; WaldSPRT's uncorrelated cutovers are the shared budget, not SPRT.
+- Scaling unfiltered Recall@10 at `efConstruction=128`: **0.987 / 0.953 / 0.873** at 50K / 100K / 200K. Atlas mean p50 speedup vs ExactSIMD **0.95× → 1.21× → 1.86×**; vs BitsetHNSW **15.28× → 5.90× → 4.06×**. Atlas RAM vs graph **1.158 / 1.151 / 1.144**.
+- On-disk serialized Atlas footprint at 50K / 100K / 200K: raw **116,103,864 / 231,818,476 / 462,811,284 bytes** (**1.048 / 1.046 / 1.044×** plain HNSW `graph+FP32`; **1.512 / 1.509 / 1.507×** FP32 vectors). ExactSIMD mean CPU p50 tracks wall p50 on this VM (**3.419 vs 3.422 ms** at 50K), so the measured ExactSIMD path is not showing a multi-thread CPU/wall gap here.
+
+**Honest verdict.** NaiveWindow does **not** match WaldSPRT, and WaldSPRT does **not** beat NaiveWindow on the detection task the ablation was built to test. NaiveWindow is the only policy that actually fires on the extreme trap; WaldSPRT mostly behaves like BudgetOnly. NaiveWindow pays for that detection with a **100%** uncorrelated detector-fire rate. Recall is recovered by QuantCutover/budget either way.
+
+**Falsified / diagnosed.**
+- The claim that Wald-SPRT is necessary for trap recall is false on this suite: BudgetOnly matches WaldSPRT Recall@10 **0.976**.
+- The claim that NaiveWindow matches WaldSPRT is false: detector fire, false-alarm behavior, and trap p50 all differ.
+- `efConstruction=128` keeps the 200K build at **329.79s**, but unfiltered HNSW Recall@10 falls to **0.873**. The scaling curve is therefore a practical CPU measurement, not a recall-matched graph.
+- Atlas vs ExactSIMD speedup grows with N, but 1% cells stay slower than ExactSIMD once `|A|` exceeds the 512 floor, and 25% BitsetHNSW remains competitive with Atlas p50.
+- Full v5 wall **986.33s** missed a 6–8 minute scaling budget because three HNSW builds alone took **73.30 + 158.04 + 329.79s**.
+- Process CPU time did not reveal a hidden ExactSIMD multi-thread advantage on this host: CPU ms and wall ms stayed within a few hundredths of a millisecond.

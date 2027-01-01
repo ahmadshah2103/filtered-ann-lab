@@ -85,6 +85,8 @@ class HNSWIndex:
         self._sprt_abort = np.zeros(1, dtype=np.int32)
         self._budget_abort = np.zeros(1, dtype=np.int32)
         self._pass_obs = np.zeros(2, dtype=np.int32)
+        self._naive_ring = np.zeros(64, dtype=np.int32)
+        self._naive_meta = np.zeros(4, dtype=np.int32)
 
     @property
     def n(self) -> int:
@@ -216,6 +218,9 @@ class HNSWIndex:
         use_bridges: bool = False,
         dist_budget: int = 0,
         racorn_b: float = 2.0,
+        trigger_mode: int = 0,
+        naive_w: int = 30,
+        naive_thresh: float = 0.05,
     ) -> tuple[np.ndarray, np.ndarray, SearchStats]:
         self._ensure_built()
         q = np.ascontiguousarray(query, dtype=np.float32)
@@ -275,6 +280,11 @@ class HNSWIndex:
             int(dist_budget),
             self._budget_abort,
             float(racorn_b),
+            int(trigger_mode),
+            int(naive_w),
+            float(naive_thresh),
+            self._naive_ring,
+            self._naive_meta,
         )
         take = n_found if k is None else min(k, n_found)
         ids = self._out_ids[:take].copy()

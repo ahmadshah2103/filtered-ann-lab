@@ -1,0 +1,2453 @@
+{
+  "meta": {
+    "version": "v5",
+    "dim": 384,
+    "seed": 0,
+    "k": 10,
+    "m": 16,
+    "ef_search": 100,
+    "ablation_n": 50000,
+    "ablation_q": 50,
+    "ablation_ef_construction": 200,
+    "scale_q": 30,
+    "scale_ns": [
+      50000,
+      100000,
+      200000
+    ],
+    "scale_ef_construction": 128,
+    "n_vectors": 50000,
+    "n_queries": 50,
+    "ef_construction": 200,
+    "wall_seconds": 986.3276044019999,
+    "build_seconds": 651.876816729,
+    "timing_boundary": "Every method is charged identically for runtime Roaring predicate evaluation, match-id materialization, and mask fill, then for the search itself. Reported latency is end-to-end query time, not a pre-materialized match array.",
+    "sidecar_kind": "binary",
+    "rerank_k": 4000
+  },
+  "trigger_ablation": {
+    "meta": {
+      "dataset": "hard_intrinsic",
+      "n_vectors": 50000,
+      "dim": 384,
+      "n_queries": 50,
+      "k": 10,
+      "m": 16,
+      "ef_construction": 200,
+      "ef_search": 100,
+      "seed": 0,
+      "build_seconds": 90.74597734000008,
+      "build_wall_s": 90.74597734000008,
+      "build_cpu_s": 90.733549987,
+      "atlas_build_seconds": 14.103180064999833,
+      "atlas_build_cpu_s": 14.100957139000002,
+      "sidecar_build_seconds": 0.3270258120001017,
+      "sidecar_build_cpu_s": 0.3269975790000075,
+      "unfiltered_recall": 0.968,
+      "exact_scan_threshold": 512,
+      "atlas_k": 514,
+      "atlas_bytes": 908008,
+      "sidecar_bytes": 2400000,
+      "graph_bytes": 34000000,
+      "fp32_vector_bytes": 76800000,
+      "timing_boundary": "Every method is charged identically for runtime Roaring predicate evaluation, match-id materialization, and mask fill, then for the search itself. Reported latency is end-to-end query time, not a pre-materialized match array.",
+      "predicate_type": "equality",
+      "naive_window": 30,
+      "naive_threshold": 0.05,
+      "policies": [
+        "WaldSPRT",
+        "NaiveWindow",
+        "BudgetOnly",
+        "UpfrontOnly"
+      ]
+    },
+    "trap_checks": {
+      "0.15": {
+        "local_k": 500,
+        "mean_local_match_rate": 0.0,
+        "max_local_match_rate": 0.0,
+        "mean_global_selectivity": 0.15
+      },
+      "0.25": {
+        "local_k": 500,
+        "mean_local_match_rate": 0.0,
+        "max_local_match_rate": 0.0,
+        "mean_global_selectivity": 0.25
+      }
+    },
+    "cells": {
+      "extreme_trap|trap|0.15": {
+        "regime": "extreme_trap",
+        "family": "trap",
+        "selectivity": 0.15,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 0.986,
+            "p50_ms": 4.318157999932737,
+            "p99_ms": 5.142179900099109,
+            "mean_dist_evals": 14237.5,
+            "n": 50,
+            "cpu_p50_ms": 4.314944500002582,
+            "cpu_p99_ms": 5.139381619999455,
+            "cpu_mean_ms": 4.414018800000008,
+            "detector_fire_rate": 0.04,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 1.0,
+            "mean_time_to_detect_evals": 63.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.15
+          },
+          "NaiveWindow": {
+            "recall": 0.9840000000000001,
+            "p50_ms": 4.729475500198532,
+            "p99_ms": 5.375574859722291,
+            "mean_dist_evals": 14771.64,
+            "n": 50,
+            "cpu_p50_ms": 4.726546000000553,
+            "cpu_p99_ms": 5.372595970005988,
+            "cpu_mean_ms": 4.747371280000152,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 2.64,
+            "mean_time_to_detect_evals": 172.14,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.15
+          },
+          "BudgetOnly": {
+            "recall": 0.986,
+            "p50_ms": 4.396423499883895,
+            "p99_ms": 5.87017554027625,
+            "mean_dist_evals": 14216.9,
+            "n": 50,
+            "cpu_p50_ms": 4.393186499989099,
+            "cpu_p99_ms": 5.8673051400025145,
+            "cpu_mean_ms": 4.57382811999878,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 223.76,
+            "mean_time_to_detect_evals": 3750.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.15
+          },
+          "UpfrontOnly": {
+            "recall": 0.48200000000000004,
+            "p50_ms": 4.467799000394734,
+            "p99_ms": 6.685590410129402,
+            "mean_dist_evals": 12920.54,
+            "n": 50,
+            "cpu_p50_ms": 4.465428500004975,
+            "cpu_p99_ms": 6.66197006000416,
+            "cpu_mean_ms": 4.568730080000591,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.15
+          }
+        }
+      },
+      "extreme_trap|trap|0.25": {
+        "regime": "extreme_trap",
+        "family": "trap",
+        "selectivity": 0.25,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 0.966,
+            "p50_ms": 6.242245500061472,
+            "p99_ms": 7.732852629987972,
+            "mean_dist_evals": 21350.3,
+            "n": 50,
+            "cpu_p50_ms": 6.239104500004089,
+            "cpu_p99_ms": 7.729143680002862,
+            "cpu_mean_ms": 6.3658116000013365,
+            "detector_fire_rate": 0.16,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 1.0,
+            "mean_time_to_detect_evals": 84.375,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.25
+          },
+          "NaiveWindow": {
+            "recall": 0.966,
+            "p50_ms": 6.426585499866633,
+            "p99_ms": 6.843460809977842,
+            "mean_dist_evals": 21898.42,
+            "n": 50,
+            "cpu_p50_ms": 6.423800000007418,
+            "cpu_p99_ms": 6.830192800003516,
+            "cpu_mean_ms": 6.446980919999987,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 13.96,
+            "mean_time_to_detect_evals": 437.64,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.25
+          },
+          "BudgetOnly": {
+            "recall": 0.966,
+            "p50_ms": 5.85943350006346,
+            "p99_ms": 6.314079009966917,
+            "mean_dist_evals": 21263.16,
+            "n": 50,
+            "cpu_p50_ms": 5.857108499995434,
+            "cpu_p99_ms": 6.31070958999885,
+            "cpu_mean_ms": 5.864529700000105,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 391.92,
+            "mean_time_to_detect_evals": 6250.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.25
+          },
+          "UpfrontOnly": {
+            "recall": 0.428,
+            "p50_ms": 4.29818200018417,
+            "p99_ms": 4.98095853992254,
+            "mean_dist_evals": 10137.42,
+            "n": 50,
+            "cpu_p50_ms": 4.291073499999243,
+            "cpu_p99_ms": 4.978382620003856,
+            "cpu_mean_ms": 4.2692838799990795,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.25
+          }
+        }
+      },
+      "uncorrelated|false_alarm|0.15": {
+        "regime": "uncorrelated",
+        "family": "false_alarm",
+        "selectivity": 0.15,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 1.0,
+            "p50_ms": 3.1807880000087607,
+            "p99_ms": 5.626018930042841,
+            "mean_dist_evals": 14181.08,
+            "n": 50,
+            "cpu_p50_ms": 3.1774240000004284,
+            "cpu_p99_ms": 5.622120479999348,
+            "cpu_mean_ms": 3.305266760000052,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.7,
+            "false_positive_cutover_rate": 0.7,
+            "false_positive_among_success": 1.0,
+            "mean_selectivity": 0.1501004
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 3.680722500121192,
+            "p99_ms": 4.28547480004454,
+            "mean_dist_evals": 14762.16,
+            "n": 50,
+            "cpu_p50_ms": 3.6773630000013213,
+            "cpu_p99_ms": 4.281621839996177,
+            "cpu_mean_ms": 3.714810999999827,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 4.88,
+            "mean_time_to_detect_evals": 271.4,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.7,
+            "false_positive_cutover_rate": 0.7,
+            "false_positive_among_success": 1.0,
+            "mean_selectivity": 0.1501004
+          },
+          "BudgetOnly": {
+            "recall": 1.0,
+            "p50_ms": 3.275341500284412,
+            "p99_ms": 4.051234759886029,
+            "mean_dist_evals": 14181.08,
+            "n": 50,
+            "cpu_p50_ms": 3.2627864999952294,
+            "cpu_p99_ms": 4.047683029997842,
+            "cpu_mean_ms": 3.3020826000003467,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 225.14,
+            "mean_time_to_detect_evals": 3752.28,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.7,
+            "false_positive_cutover_rate": 0.7,
+            "false_positive_among_success": 1.0,
+            "mean_selectivity": 0.1501004
+          },
+          "UpfrontOnly": {
+            "recall": 0.9520000000000001,
+            "p50_ms": 3.2199735001086083,
+            "p99_ms": 4.518808999691826,
+            "mean_dist_evals": 9740.6,
+            "n": 50,
+            "cpu_p50_ms": 3.2161419999994223,
+            "cpu_p99_ms": 4.515204349995086,
+            "cpu_mean_ms": 3.2826092200011203,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.7,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501004
+          }
+        }
+      },
+      "uncorrelated|false_alarm|0.25": {
+        "regime": "uncorrelated",
+        "family": "false_alarm",
+        "selectivity": 0.25,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 0.992,
+            "p50_ms": 6.074713500083817,
+            "p99_ms": 6.685272780209743,
+            "mean_dist_evals": 15388.3,
+            "n": 50,
+            "cpu_p50_ms": 6.072296999995785,
+            "cpu_p99_ms": 6.682525900006766,
+            "cpu_mean_ms": 4.871833060001336,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.62,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 31,
+            "hnsw_success_rate": 0.74,
+            "false_positive_cutover_rate": 0.42,
+            "false_positive_among_success": 0.5675675675675675,
+            "mean_selectivity": 0.2500912
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 6.695097500141856,
+            "p99_ms": 7.119164840000849,
+            "mean_dist_evals": 22189.64,
+            "n": 50,
+            "cpu_p50_ms": 6.692293500002222,
+            "cpu_p99_ms": 7.116606270007253,
+            "cpu_mean_ms": 6.6815364600009275,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 96.54,
+            "mean_time_to_detect_evals": 1791.6,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.74,
+            "false_positive_cutover_rate": 0.74,
+            "false_positive_among_success": 1.0,
+            "mean_selectivity": 0.2500912
+          },
+          "BudgetOnly": {
+            "recall": 0.992,
+            "p50_ms": 6.2076000001525244,
+            "p99_ms": 6.87571862016739,
+            "mean_dist_evals": 15388.3,
+            "n": 50,
+            "cpu_p50_ms": 6.205547000000422,
+            "cpu_p99_ms": 6.873137739996054,
+            "cpu_mean_ms": 5.0596967199993514,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.62,
+            "mean_time_to_detect_hops": 385.06451612903226,
+            "mean_time_to_detect_evals": 6251.806451612903,
+            "n_triggers": 31,
+            "hnsw_success_rate": 0.74,
+            "false_positive_cutover_rate": 0.42,
+            "false_positive_among_success": 0.5675675675675675,
+            "mean_selectivity": 0.2500912
+          },
+          "UpfrontOnly": {
+            "recall": 0.9620000000000001,
+            "p50_ms": 2.8055185000539495,
+            "p99_ms": 3.4584077098270423,
+            "mean_dist_evals": 6459.6,
+            "n": 50,
+            "cpu_p50_ms": 2.803012000001104,
+            "cpu_p99_ms": 3.4556040300022057,
+            "cpu_mean_ms": 2.8086291599993274,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.74,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2500912
+          }
+        }
+      },
+      "adversarial|standard|0.1": {
+        "regime": "adversarial",
+        "family": "standard",
+        "selectivity": 0.1,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 1.0,
+            "p50_ms": 2.568407500120884,
+            "p99_ms": 3.334438389983916,
+            "mean_dist_evals": 9738.68,
+            "n": 50,
+            "cpu_p50_ms": 2.56529750000567,
+            "cpu_p99_ms": 3.3312890399990636,
+            "cpu_mean_ms": 2.6654876800000693,
+            "detector_fire_rate": 0.16,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 1.0,
+            "mean_time_to_detect_evals": 123.75,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1000876
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 2.928139999994528,
+            "p99_ms": 3.2364359600842354,
+            "mean_dist_evals": 10193.9,
+            "n": 50,
+            "cpu_p50_ms": 2.924708500003703,
+            "cpu_p99_ms": 3.082830779996044,
+            "cpu_mean_ms": 2.925975480000318,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 2.12,
+            "mean_time_to_detect_evals": 142.82,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1000876
+          },
+          "BudgetOnly": {
+            "recall": 1.0,
+            "p50_ms": 2.5382629999057826,
+            "p99_ms": 2.6940947100138146,
+            "mean_dist_evals": 9653.5,
+            "n": 50,
+            "cpu_p50_ms": 2.5354565000057505,
+            "cpu_p99_ms": 2.69108976999604,
+            "cpu_mean_ms": 2.546222539999121,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 128.92,
+            "mean_time_to_detect_evals": 2501.98,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1000876
+          },
+          "UpfrontOnly": {
+            "recall": 0.934,
+            "p50_ms": 4.442208000000392,
+            "p99_ms": 5.063594519856451,
+            "mean_dist_evals": 13003.22,
+            "n": 50,
+            "cpu_p50_ms": 4.4394664999956035,
+            "cpu_p99_ms": 5.060676459999769,
+            "cpu_mean_ms": 4.390111899999738,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1000876
+          }
+        }
+      },
+      "adversarial|standard|0.15": {
+        "regime": "adversarial",
+        "family": "standard",
+        "selectivity": 0.15,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 1.0,
+            "p50_ms": 3.3451485001023684,
+            "p99_ms": 5.141448410026893,
+            "mean_dist_evals": 14198.12,
+            "n": 50,
+            "cpu_p50_ms": 3.3418550000021696,
+            "cpu_p99_ms": 5.137043870002454,
+            "cpu_mean_ms": 3.429225519999193,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501244
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 3.746639500150195,
+            "p99_ms": 3.97767933007799,
+            "mean_dist_evals": 14779.44,
+            "n": 50,
+            "cpu_p50_ms": 3.743390499998611,
+            "cpu_p99_ms": 3.974276790005433,
+            "cpu_mean_ms": 3.758346479999375,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 4.62,
+            "mean_time_to_detect_evals": 263.52,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501244
+          },
+          "BudgetOnly": {
+            "recall": 1.0,
+            "p50_ms": 3.3258055000260356,
+            "p99_ms": 3.8062400400531247,
+            "mean_dist_evals": 14198.12,
+            "n": 50,
+            "cpu_p50_ms": 3.322835500000565,
+            "cpu_p99_ms": 3.8028984799925056,
+            "cpu_mean_ms": 3.3421846800007415,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 224.82,
+            "mean_time_to_detect_evals": 3752.88,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501244
+          },
+          "UpfrontOnly": {
+            "recall": 0.94,
+            "p50_ms": 3.4825070001716085,
+            "p99_ms": 5.061340250113062,
+            "mean_dist_evals": 9645.84,
+            "n": 50,
+            "cpu_p50_ms": 3.4795869999939555,
+            "cpu_p99_ms": 5.057623619994587,
+            "cpu_mean_ms": 3.5791030000012825,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501244
+          }
+        }
+      },
+      "adversarial|standard|0.25": {
+        "regime": "adversarial",
+        "family": "standard",
+        "selectivity": 0.25,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 0.9940000000000001,
+            "p50_ms": 6.190980499923171,
+            "p99_ms": 7.392789659966181,
+            "mean_dist_evals": 16195.86,
+            "n": 50,
+            "cpu_p50_ms": 6.187818000007894,
+            "cpu_p99_ms": 7.389113059996359,
+            "cpu_mean_ms": 5.18086119999964,
+            "detector_fire_rate": 0.02,
+            "midsearch_cutover_rate": 0.68,
+            "mean_time_to_detect_hops": 1.0,
+            "mean_time_to_detect_evals": 82.0,
+            "n_triggers": 34,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2502012
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 6.489231500154347,
+            "p99_ms": 6.686476839954594,
+            "mean_dist_evals": 21686.66,
+            "n": 50,
+            "cpu_p50_ms": 6.485562499989328,
+            "cpu_p99_ms": 6.684045759978119,
+            "cpu_mean_ms": 6.392806139998584,
+            "detector_fire_rate": 0.98,
+            "midsearch_cutover_rate": 0.98,
+            "mean_time_to_detect_hops": 66.40816326530613,
+            "mean_time_to_detect_evals": 1302.1632653061224,
+            "n_triggers": 49,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2502012
+          },
+          "BudgetOnly": {
+            "recall": 0.9940000000000001,
+            "p50_ms": 6.158959500226047,
+            "p99_ms": 6.710112500018113,
+            "mean_dist_evals": 16184.86,
+            "n": 50,
+            "cpu_p50_ms": 6.154245500013644,
+            "cpu_p99_ms": 6.7079666599858,
+            "cpu_mean_ms": 5.098404520002191,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.68,
+            "mean_time_to_detect_hops": 389.6764705882353,
+            "mean_time_to_detect_evals": 6254.558823529412,
+            "n_triggers": 34,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2502012
+          },
+          "UpfrontOnly": {
+            "recall": 0.9740000000000001,
+            "p50_ms": 2.9877795000174956,
+            "p99_ms": 3.7917784201954414,
+            "mean_dist_evals": 6369.96,
+            "n": 50,
+            "cpu_p50_ms": 2.9808044999981576,
+            "cpu_p99_ms": 3.789722550006331,
+            "cpu_mean_ms": 2.948035720003759,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2502012
+          }
+        }
+      }
+    },
+    "policies": [
+      "WaldSPRT",
+      "NaiveWindow",
+      "BudgetOnly",
+      "UpfrontOnly"
+    ],
+    "storage": {
+      "components": {
+        "hnsw_graph": {
+          "raw_bytes": 34001750,
+          "compressed_bytes": 4237258
+        },
+        "fp32_vectors": {
+          "raw_bytes": 76800268,
+          "compressed_bytes": 71129485
+        },
+        "roaring_predicate_index": {
+          "raw_bytes": 2001264,
+          "compressed_bytes": 1367485
+        },
+        "quant_1bit_sidecar": {
+          "raw_bytes": 2400266,
+          "compressed_bytes": 2400978
+        },
+        "anchor_atlas": {
+          "raw_bytes": 900316,
+          "compressed_bytes": 848203
+        },
+        "ivf_lists": {
+          "raw_bytes": 0,
+          "compressed_bytes": 0
+        }
+      },
+      "by_method": {
+        "WaldSPRT": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+            "anchor_atlas"
+          ],
+          "raw_bytes": 116103864,
+          "compressed_bytes": 79983409,
+          "ratio_vs_plain_hnsw_raw": 1.0478497241810163,
+          "ratio_vs_plain_hnsw_compressed": 1.0612560104925857,
+          "ratio_vs_fp32_raw": 1.5117637870742846,
+          "ratio_vs_fp32_compressed": 1.1244761437538877
+        },
+        "NaiveWindow": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+            "anchor_atlas"
+          ],
+          "raw_bytes": 116103864,
+          "compressed_bytes": 79983409,
+          "ratio_vs_plain_hnsw_raw": 1.0478497241810163,
+          "ratio_vs_plain_hnsw_compressed": 1.0612560104925857,
+          "ratio_vs_fp32_raw": 1.5117637870742846,
+          "ratio_vs_fp32_compressed": 1.1244761437538877
+        },
+        "BudgetOnly": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+            "anchor_atlas"
+          ],
+          "raw_bytes": 116103864,
+          "compressed_bytes": 79983409,
+          "ratio_vs_plain_hnsw_raw": 1.0478497241810163,
+          "ratio_vs_plain_hnsw_compressed": 1.0612560104925857,
+          "ratio_vs_fp32_raw": 1.5117637870742846,
+          "ratio_vs_fp32_compressed": 1.1244761437538877
+        },
+        "UpfrontOnly": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 112803282,
+          "compressed_bytes": 76734228,
+          "ratio_vs_plain_hnsw_raw": 1.0180616205022548,
+          "ratio_vs_plain_hnsw_compressed": 1.0181444088674496,
+          "ratio_vs_fp32_raw": 1.4687876089182397,
+          "ratio_vs_fp32_compressed": 1.0787963388178616
+        }
+      },
+      "plain_hnsw_raw_bytes": 110802018,
+      "plain_hnsw_compressed_bytes": 75366743,
+      "fp32_raw_bytes": 76800268,
+      "fp32_compressed_bytes": 71129485
+    }
+  },
+  "scaling_curve": {
+    "meta": {
+      "dataset": "hard_intrinsic",
+      "dim": 384,
+      "n_queries": 30,
+      "k": 10,
+      "m": 16,
+      "ef_construction": 128,
+      "ef_search": 100,
+      "seed": 0,
+      "ns": [
+        50000,
+        100000,
+        200000
+      ],
+      "selectivities": [
+        0.01,
+        0.05,
+        0.1,
+        0.25
+      ],
+      "regimes": [
+        "adversarial",
+        "uncorrelated"
+      ],
+      "methods": [
+        "ExactSIMD",
+        "BitsetHNSW",
+        "RACORN1",
+        "AtlasAdaptiveHNSW+QuantCutover"
+      ],
+      "predicate_type": "equality",
+      "timing_boundary": "Every method is charged identically for runtime Roaring predicate evaluation, match-id materialization, and mask fill, then for the search itself. Reported latency is end-to-end query time, not a pre-materialized match array.",
+      "note": "Scaling uses M=16, efConstruction=128, efSearch=100 so the 50K\u2013200K curve stays inside a practical CPU wall-time budget."
+    },
+    "by_n": {
+      "50000": {
+        "meta": {
+          "n_vectors": 50000,
+          "dim": 384,
+          "n_queries": 30,
+          "m": 16,
+          "ef_construction": 128,
+          "ef_search": 100,
+          "build_seconds": 73.30095641799971,
+          "build_wall_s": 73.30095641799971,
+          "build_cpu_s": 73.285969411,
+          "unfiltered_recall": 0.9866666666666667,
+          "exact_scan_threshold": 512,
+          "atlas_k": 514
+        },
+        "cells": {
+          "adversarial": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 0.6016504999024619,
+                "p99_ms": 0.792739400044411,
+                "mean_dist_evals": 500.46666666666664,
+                "n": 30,
+                "cpu_p50_ms": 0.5990690000174936,
+                "cpu_p99_ms": 0.7899870399972997,
+                "cpu_mean_ms": 0.6232686000004151
+              },
+              "BitsetHNSW": {
+                "recall": 0.87,
+                "p50_ms": 36.63666349984851,
+                "p99_ms": 41.16089858002397,
+                "mean_dist_evals": 32869.0,
+                "n": 30,
+                "cpu_p50_ms": 36.630869500001495,
+                "cpu_p99_ms": 41.15474296001025,
+                "cpu_mean_ms": 36.09564940000306
+              },
+              "RACORN1": {
+                "recall": 0.87,
+                "p50_ms": 24.015751500201077,
+                "p99_ms": 28.29634613010512,
+                "mean_dist_evals": 33438.066666666666,
+                "n": 30,
+                "cpu_p50_ms": 24.01032599999553,
+                "cpu_p99_ms": 27.97869819000539,
+                "cpu_mean_ms": 24.11277260000304
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 0.9377204999054811,
+                "p99_ms": 0.9792877998143013,
+                "mean_dist_evals": 500.46666666666664,
+                "n": 30,
+                "cpu_p50_ms": 0.933885000009127,
+                "cpu_p99_ms": 0.9754502899986051,
+                "cpu_mean_ms": 0.8992598666698844
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 3.162653499884982,
+                "p99_ms": 3.2791616599615736,
+                "mean_dist_evals": 2501.5666666666666,
+                "n": 30,
+                "cpu_p50_ms": 3.157248999997364,
+                "cpu_p99_ms": 3.267928130009068,
+                "cpu_mean_ms": 3.0956729000034025
+              },
+              "BitsetHNSW": {
+                "recall": 0.89,
+                "p50_ms": 15.453468000032444,
+                "p99_ms": 18.385685880084566,
+                "mean_dist_evals": 18385.133333333335,
+                "n": 30,
+                "cpu_p50_ms": 15.448301000006381,
+                "cpu_p99_ms": 18.380579629989597,
+                "cpu_mean_ms": 15.425236133336284
+              },
+              "RACORN1": {
+                "recall": 0.8833333333333333,
+                "p50_ms": 10.366491999775462,
+                "p99_ms": 12.594623959903402,
+                "mean_dist_evals": 18278.666666666668,
+                "n": 30,
+                "cpu_p50_ms": 10.362542500004679,
+                "cpu_p99_ms": 12.589169290009181,
+                "cpu_mean_ms": 10.482002100001372
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 2.9783889999634994,
+                "p99_ms": 3.4435711299965988,
+                "mean_dist_evals": 3220.366666666667,
+                "n": 30,
+                "cpu_p50_ms": 2.975087500004747,
+                "cpu_p99_ms": 3.4404651099922035,
+                "cpu_mean_ms": 3.0695002333317234
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 4.069456000024729,
+                "p99_ms": 4.283979680117227,
+                "mean_dist_evals": 5003.366666666667,
+                "n": 30,
+                "cpu_p50_ms": 4.066399000009824,
+                "cpu_p99_ms": 4.27907445999125,
+                "cpu_mean_ms": 4.074022800003263
+              },
+              "BitsetHNSW": {
+                "recall": 0.9233333333333333,
+                "p50_ms": 9.28081450024365,
+                "p99_ms": 11.813890419707606,
+                "mean_dist_evals": 11993.7,
+                "n": 30,
+                "cpu_p50_ms": 9.272771000013336,
+                "cpu_p99_ms": 11.78661484999765,
+                "cpu_mean_ms": 9.20668060000196
+              },
+              "RACORN1": {
+                "recall": 0.9233333333333333,
+                "p50_ms": 7.754847499882089,
+                "p99_ms": 8.531953620108652,
+                "mean_dist_evals": 12112.833333333334,
+                "n": 30,
+                "cpu_p50_ms": 7.7517579999977215,
+                "cpu_p99_ms": 8.528268959994989,
+                "cpu_mean_ms": 7.737092366665858
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 4.57089199994698,
+                "p99_ms": 5.589219549974587,
+                "mean_dist_evals": 8602.4,
+                "n": 30,
+                "cpu_p50_ms": 4.567601499999796,
+                "cpu_p99_ms": 5.586269059994322,
+                "cpu_mean_ms": 4.651275499998064
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 7.878885499849275,
+                "p99_ms": 10.2798341600419,
+                "mean_dist_evals": 12509.5,
+                "n": 30,
+                "cpu_p50_ms": 7.8753264999988914,
+                "cpu_p99_ms": 10.276257619999,
+                "cpu_mean_ms": 8.094111633331144
+              },
+              "BitsetHNSW": {
+                "recall": 0.9566666666666667,
+                "p50_ms": 5.75753350017294,
+                "p99_ms": 6.433046860183822,
+                "mean_dist_evals": 5451.5,
+                "n": 30,
+                "cpu_p50_ms": 5.75400750000199,
+                "cpu_p99_ms": 6.4298624000014115,
+                "cpu_mean_ms": 5.718236433335733
+              },
+              "RACORN1": {
+                "recall": 0.9566666666666667,
+                "p50_ms": 5.275380000057339,
+                "p99_ms": 5.962663140248878,
+                "mean_dist_evals": 5504.333333333333,
+                "n": 30,
+                "cpu_p50_ms": 5.261232500004098,
+                "cpu_p99_ms": 5.959498859996302,
+                "cpu_mean_ms": 5.238156266666276
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 6.8850710001697735,
+                "p99_ms": 8.402007649979168,
+                "mean_dist_evals": 18283.366666666665,
+                "n": 30,
+                "cpu_p50_ms": 6.881742499999177,
+                "cpu_p99_ms": 8.39829754998675,
+                "cpu_mean_ms": 7.040979799999529
+              }
+            }
+          },
+          "uncorrelated": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 0.31023999986246054,
+                "p99_ms": 0.46835737010042067,
+                "mean_dist_evals": 504.8666666666667,
+                "n": 30,
+                "cpu_p50_ms": 0.3070504999982404,
+                "cpu_p99_ms": 0.465222029988297,
+                "cpu_mean_ms": 0.31673083333316754
+              },
+              "BitsetHNSW": {
+                "recall": 0.8666666666666667,
+                "p50_ms": 22.708853000040108,
+                "p99_ms": 26.910897750085496,
+                "mean_dist_evals": 32392.266666666666,
+                "n": 30,
+                "cpu_p50_ms": 22.698519999991618,
+                "cpu_p99_ms": 26.899629869999444,
+                "cpu_mean_ms": 22.77236113333269
+              },
+              "RACORN1": {
+                "recall": 0.87,
+                "p50_ms": 12.176340499991056,
+                "p99_ms": 14.208442960020875,
+                "mean_dist_evals": 32695.666666666668,
+                "n": 30,
+                "cpu_p50_ms": 12.172777499998233,
+                "cpu_p99_ms": 14.205562180003994,
+                "cpu_mean_ms": 12.377078499999547
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 0.33650599993961805,
+                "p99_ms": 0.37141721003990824,
+                "mean_dist_evals": 504.8666666666667,
+                "n": 30,
+                "cpu_p50_ms": 0.3343494999938912,
+                "cpu_p99_ms": 0.36919452999171654,
+                "cpu_mean_ms": 0.3374942999973503
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 1.6062024999428104,
+                "p99_ms": 1.765653539828236,
+                "mean_dist_evals": 2504.766666666667,
+                "n": 30,
+                "cpu_p50_ms": 1.6031730000207745,
+                "cpu_p99_ms": 1.7626993300115148,
+                "cpu_mean_ms": 1.6086895000029244
+              },
+              "BitsetHNSW": {
+                "recall": 0.9,
+                "p50_ms": 9.823250999943411,
+                "p99_ms": 11.914688219999336,
+                "mean_dist_evals": 18082.933333333334,
+                "n": 30,
+                "cpu_p50_ms": 9.820261000001551,
+                "cpu_p99_ms": 11.905713769997421,
+                "cpu_mean_ms": 9.781168900001566
+              },
+              "RACORN1": {
+                "recall": 0.9033333333333334,
+                "p50_ms": 6.533543000159625,
+                "p99_ms": 7.265759950032589,
+                "mean_dist_evals": 17953.166666666668,
+                "n": 30,
+                "cpu_p50_ms": 6.530661000013538,
+                "cpu_p99_ms": 7.2601411299945084,
+                "cpu_mean_ms": 6.56929683333279
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 2.064070999949763,
+                "p99_ms": 2.5113426999723742,
+                "mean_dist_evals": 3274.1666666666665,
+                "n": 30,
+                "cpu_p50_ms": 2.0611290000118743,
+                "cpu_p99_ms": 2.50846648998845,
+                "cpu_mean_ms": 2.1790484666667
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 3.0358305002664565,
+                "p99_ms": 3.225208300036684,
+                "mean_dist_evals": 5004.966666666666,
+                "n": 30,
+                "cpu_p50_ms": 3.03302449999876,
+                "cpu_p99_ms": 3.221852419992217,
+                "cpu_mean_ms": 3.0510162666672613
+              },
+              "BitsetHNSW": {
+                "recall": 0.9433333333333334,
+                "p50_ms": 6.492041499768675,
+                "p99_ms": 7.433688620162684,
+                "mean_dist_evals": 11709.066666666668,
+                "n": 30,
+                "cpu_p50_ms": 6.488435999997932,
+                "cpu_p99_ms": 7.431136419996847,
+                "cpu_mean_ms": 6.487105799999426
+              },
+              "RACORN1": {
+                "recall": 0.9433333333333334,
+                "p50_ms": 4.998328499823401,
+                "p99_ms": 5.569442589994651,
+                "mean_dist_evals": 11839.6,
+                "n": 30,
+                "cpu_p50_ms": 4.9952365000081045,
+                "cpu_p99_ms": 5.5663049300031275,
+                "cpu_mean_ms": 4.9895918000013735
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 3.198494000116625,
+                "p99_ms": 3.9201566500241825,
+                "mean_dist_evals": 8580.1,
+                "n": 30,
+                "cpu_p50_ms": 3.1949090000011893,
+                "cpu_p99_ms": 3.917077489994938,
+                "cpu_mean_ms": 3.2848640333317767
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 6.7140060002657265,
+                "p99_ms": 7.703029539984528,
+                "mean_dist_evals": 12504.7,
+                "n": 30,
+                "cpu_p50_ms": 6.710302000001889,
+                "cpu_p99_ms": 7.699708110006896,
+                "cpu_mean_ms": 6.750192433333761
+              },
+              "BitsetHNSW": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 4.450744999985545,
+                "p99_ms": 5.0728699600358595,
+                "mean_dist_evals": 5571.766666666666,
+                "n": 30,
+                "cpu_p50_ms": 4.447666499999059,
+                "cpu_p99_ms": 5.0621698099894274,
+                "cpu_mean_ms": 4.430764466668317
+              },
+              "RACORN1": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 3.7270974999046302,
+                "p99_ms": 4.2470491301492075,
+                "mean_dist_evals": 5621.333333333333,
+                "n": 30,
+                "cpu_p50_ms": 3.7240844999928413,
+                "cpu_p99_ms": 4.243841659997827,
+                "cpu_mean_ms": 3.7658999333283796
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 5.395495999891864,
+                "p99_ms": 5.652086650206911,
+                "mean_dist_evals": 18782.466666666667,
+                "n": 30,
+                "cpu_p50_ms": 5.3921709999968925,
+                "cpu_p99_ms": 5.648824330011735,
+                "cpu_mean_ms": 5.40586366666768
+              }
+            }
+          }
+        },
+        "ram": {
+          "plain_hnsw_bytes": 34000000,
+          "fp32_vector_bytes": 76800000,
+          "graph_plus_vectors_bytes": 110800000,
+          "by_method": {
+            "ExactSIMD": {
+              "bytes": 76800000,
+              "ratio_vs_graph": 2.2588235294117647,
+              "ratio_vs_graph_fp32": 0.6931407942238267
+            },
+            "BitsetHNSW": {
+              "bytes": 110800000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "RACORN1": {
+              "bytes": 110800000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "AtlasAdaptiveHNSW+QuantCutover": {
+              "bytes": 116176232,
+              "ratio_vs_graph": 1.1581244705882352,
+              "ratio_vs_graph_fp32": 1.0485219494584836
+            }
+          },
+          "atlas_bytes": 908008,
+          "sidecar_bytes": 2400000,
+          "atlas_method_bytes": 39376232
+        },
+        "storage": {
+          "components": {
+            "hnsw_graph": {
+              "raw_bytes": 34001750,
+              "compressed_bytes": 4262576
+            },
+            "fp32_vectors": {
+              "raw_bytes": 76800268,
+              "compressed_bytes": 71129485
+            },
+            "roaring_predicate_index": {
+              "raw_bytes": 2001264,
+              "compressed_bytes": 1367485
+            },
+            "quant_1bit_sidecar": {
+              "raw_bytes": 2400266,
+              "compressed_bytes": 2400978
+            },
+            "anchor_atlas": {
+              "raw_bytes": 900316,
+              "compressed_bytes": 848203
+            },
+            "ivf_lists": {
+              "raw_bytes": 0,
+              "compressed_bytes": 0
+            }
+          },
+          "by_method": {
+            "ExactSIMD": {
+              "components": [
+                "fp32_vectors",
+                "roaring_predicate_index"
+              ],
+              "raw_bytes": 78801532,
+              "compressed_bytes": 72496970,
+              "ratio_vs_plain_hnsw_raw": 0.7111922095137293,
+              "ratio_vs_plain_hnsw_compressed": 0.9615995243849349,
+              "ratio_vs_fp32_raw": 1.0260580340683185,
+              "ratio_vs_fp32_compressed": 1.019225290327914
+            },
+            "BitsetHNSW": {
+              "components": [
+                "hnsw_graph",
+                "fp32_vectors",
+                "roaring_predicate_index"
+              ],
+              "raw_bytes": 112803282,
+              "compressed_bytes": 76759546,
+              "ratio_vs_plain_hnsw_raw": 1.0180616205022548,
+              "ratio_vs_plain_hnsw_compressed": 1.018138315651034,
+              "ratio_vs_fp32_raw": 1.4687876089182397,
+              "ratio_vs_fp32_compressed": 1.0791522812234617
+            },
+            "RACORN1": {
+              "components": [
+                "hnsw_graph",
+                "fp32_vectors",
+                "roaring_predicate_index"
+              ],
+              "raw_bytes": 112803282,
+              "compressed_bytes": 76759546,
+              "ratio_vs_plain_hnsw_raw": 1.0180616205022548,
+              "ratio_vs_plain_hnsw_compressed": 1.018138315651034,
+              "ratio_vs_fp32_raw": 1.4687876089182397,
+              "ratio_vs_fp32_compressed": 1.0791522812234617
+            },
+            "AtlasAdaptiveHNSW+QuantCutover": {
+              "components": [
+                "hnsw_graph",
+                "fp32_vectors",
+                "roaring_predicate_index",
+                "quant_1bit_sidecar",
+                "anchor_atlas"
+              ],
+              "raw_bytes": 116103864,
+              "compressed_bytes": 80008727,
+              "ratio_vs_plain_hnsw_raw": 1.0478497241810163,
+              "ratio_vs_plain_hnsw_compressed": 1.061235439630706,
+              "ratio_vs_fp32_raw": 1.5117637870742846,
+              "ratio_vs_fp32_compressed": 1.1248320861594878
+            }
+          },
+          "plain_hnsw_raw_bytes": 110802018,
+          "plain_hnsw_compressed_bytes": 75392061,
+          "fp32_raw_bytes": 76800268,
+          "fp32_compressed_bytes": 71129485
+        },
+        "speedups": [
+          {
+            "regime": "adversarial",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 0.9377204999054811,
+            "exact_p50_ms": 0.6016504999024619,
+            "bitset_p50_ms": 36.63666349984851,
+            "speedup_vs_exact": 0.6416096267097777,
+            "speedup_vs_bitset": 39.069918492281396
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 2.9783889999634994,
+            "exact_p50_ms": 3.162653499884982,
+            "bitset_p50_ms": 15.453468000032444,
+            "speedup_vs_exact": 1.0618671704480982,
+            "speedup_vs_bitset": 5.188532458393389
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 4.57089199994698,
+            "exact_p50_ms": 4.069456000024729,
+            "bitset_p50_ms": 9.28081450024365,
+            "speedup_vs_exact": 0.8902979987433378,
+            "speedup_vs_bitset": 2.0304164920876064
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 6.8850710001697735,
+            "exact_p50_ms": 7.878885499849275,
+            "bitset_p50_ms": 5.75753350017294,
+            "speedup_vs_exact": 1.144343391615714,
+            "speedup_vs_bitset": 0.8362344411598616
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 0.33650599993961805,
+            "exact_p50_ms": 0.31023999986246054,
+            "bitset_p50_ms": 22.708853000040108,
+            "speedup_vs_exact": 0.9219449279303471,
+            "speedup_vs_bitset": 67.48424397816068
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 2.064070999949763,
+            "exact_p50_ms": 1.6062024999428104,
+            "bitset_p50_ms": 9.823250999943411,
+            "speedup_vs_exact": 0.7781721171325519,
+            "speedup_vs_bitset": 4.7591633234430875
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 3.198494000116625,
+            "exact_p50_ms": 3.0358305002664565,
+            "bitset_p50_ms": 6.492041499768675,
+            "speedup_vs_exact": 0.9491437220628717,
+            "speedup_vs_bitset": 2.02971820473384
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 5.395495999891864,
+            "exact_p50_ms": 6.7140060002657265,
+            "bitset_p50_ms": 4.450744999985545,
+            "speedup_vs_exact": 1.2443723432285536,
+            "speedup_vs_bitset": 0.824900064808638
+          }
+        ]
+      },
+      "100000": {
+        "meta": {
+          "n_vectors": 100000,
+          "dim": 384,
+          "n_queries": 30,
+          "m": 16,
+          "ef_construction": 128,
+          "ef_search": 100,
+          "build_seconds": 158.04125633900003,
+          "build_wall_s": 158.04125633900003,
+          "build_cpu_s": 158.02244018700003,
+          "unfiltered_recall": 0.9533333333333334,
+          "exact_scan_threshold": 512,
+          "atlas_k": 727
+        },
+        "cells": {
+          "adversarial": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 1.2157290000232024,
+                "p99_ms": 1.2657033398454587,
+                "mean_dist_evals": 1000.6,
+                "n": 30,
+                "cpu_p50_ms": 1.212616499969954,
+                "cpu_p99_ms": 1.253284660002123,
+                "cpu_mean_ms": 1.2129882666651308
+              },
+              "BitsetHNSW": {
+                "recall": 0.76,
+                "p50_ms": 28.03160000007665,
+                "p99_ms": 36.05876581023949,
+                "mean_dist_evals": 40916.066666666666,
+                "n": 30,
+                "cpu_p50_ms": 28.027512499988916,
+                "cpu_p99_ms": 35.91017629000817,
+                "cpu_mean_ms": 28.537931199999395
+              },
+              "RACORN1": {
+                "recall": 0.74,
+                "p50_ms": 26.05280350007888,
+                "p99_ms": 30.30568158000733,
+                "mean_dist_evals": 41406.76666666667,
+                "n": 30,
+                "cpu_p50_ms": 26.04898000001299,
+                "cpu_p99_ms": 30.29781876997731,
+                "cpu_mean_ms": 26.18193676666465
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9966666666666666,
+                "p50_ms": 1.90134449985635,
+                "p99_ms": 2.243060869936926,
+                "mean_dist_evals": 1719.1333333333334,
+                "n": 30,
+                "cpu_p50_ms": 1.8981145000225297,
+                "cpu_p99_ms": 2.238766279998572,
+                "cpu_mean_ms": 1.8158326666726528
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 5.443366500003322,
+                "p99_ms": 5.547023309718497,
+                "mean_dist_evals": 5002.066666666667,
+                "n": 30,
+                "cpu_p50_ms": 5.440116499983105,
+                "cpu_p99_ms": 5.541860600021664,
+                "cpu_mean_ms": 5.43799909999052
+              },
+              "BitsetHNSW": {
+                "recall": 0.8866666666666667,
+                "p50_ms": 16.19799599984617,
+                "p99_ms": 19.103962119911557,
+                "mean_dist_evals": 20780.6,
+                "n": 30,
+                "cpu_p50_ms": 16.1941679999984,
+                "cpu_p99_ms": 19.092847439983416,
+                "cpu_mean_ms": 16.57969163332685
+              },
+              "RACORN1": {
+                "recall": 0.8833333333333333,
+                "p50_ms": 12.953071000083582,
+                "p99_ms": 14.233961549839478,
+                "mean_dist_evals": 20672.166666666668,
+                "n": 30,
+                "cpu_p50_ms": 12.950715000016544,
+                "cpu_p99_ms": 14.230366609973544,
+                "cpu_mean_ms": 13.028104566664448
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9966666666666666,
+                "p50_ms": 5.598489500243886,
+                "p99_ms": 6.139659329915048,
+                "mean_dist_evals": 8697.866666666667,
+                "n": 30,
+                "cpu_p50_ms": 5.594916000006833,
+                "cpu_p99_ms": 6.136222710005654,
+                "cpu_mean_ms": 5.7098840666697015
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 9.512548500197227,
+                "p99_ms": 10.334154180063706,
+                "mean_dist_evals": 10004.466666666667,
+                "n": 30,
+                "cpu_p50_ms": 9.509275999988631,
+                "cpu_p99_ms": 10.329466150020608,
+                "cpu_mean_ms": 9.556203899999597
+              },
+              "BitsetHNSW": {
+                "recall": 0.9600000000000001,
+                "p50_ms": 13.979332499957309,
+                "p99_ms": 16.25077332974797,
+                "mean_dist_evals": 12262.366666666667,
+                "n": 30,
+                "cpu_p50_ms": 13.975868499983335,
+                "cpu_p99_ms": 16.246495200005597,
+                "cpu_mean_ms": 13.788583600008527
+              },
+              "RACORN1": {
+                "recall": 0.9600000000000001,
+                "p50_ms": 11.865007000096739,
+                "p99_ms": 13.491141409785996,
+                "mean_dist_evals": 12352.333333333334,
+                "n": 30,
+                "cpu_p50_ms": 11.861495499999819,
+                "cpu_p99_ms": 13.48771519996717,
+                "cpu_mean_ms": 11.723739499999889
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 8.97357550002198,
+                "p99_ms": 9.693032550085263,
+                "mean_dist_evals": 15953.666666666666,
+                "n": 30,
+                "cpu_p50_ms": 8.966574499993385,
+                "cpu_p99_ms": 9.689771629974189,
+                "cpu_mean_ms": 9.032805099997177
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 23.924499500026286,
+                "p99_ms": 27.674757119943934,
+                "mean_dist_evals": 25011.733333333334,
+                "n": 30,
+                "cpu_p50_ms": 23.921351499978982,
+                "cpu_p99_ms": 27.661592050002355,
+                "cpu_mean_ms": 24.256463300001013
+              },
+              "BitsetHNSW": {
+                "recall": 0.9700000000000001,
+                "p50_ms": 11.736988000166093,
+                "p99_ms": 12.906553500079099,
+                "mean_dist_evals": 4244.666666666667,
+                "n": 30,
+                "cpu_p50_ms": 11.729513500000621,
+                "cpu_p99_ms": 12.903591679993838,
+                "cpu_mean_ms": 11.665618033327974
+              },
+              "RACORN1": {
+                "recall": 0.9700000000000001,
+                "p50_ms": 10.571905000006154,
+                "p99_ms": 11.516939330049354,
+                "mean_dist_evals": 4314.7,
+                "n": 30,
+                "cpu_p50_ms": 10.568447500020284,
+                "cpu_p99_ms": 11.514105030032624,
+                "cpu_mean_ms": 10.543409466669118
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.99,
+                "p50_ms": 11.112134999848422,
+                "p99_ms": 16.48421581980074,
+                "mean_dist_evals": 10733.066666666668,
+                "n": 30,
+                "cpu_p50_ms": 11.104731999978412,
+                "cpu_p99_ms": 16.481288829986056,
+                "cpu_mean_ms": 12.006008066665194
+              }
+            }
+          },
+          "uncorrelated": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 0.6186170001001301,
+                "p99_ms": 0.6627348299025471,
+                "mean_dist_evals": 1004.9,
+                "n": 30,
+                "cpu_p50_ms": 0.6157409999900665,
+                "cpu_p99_ms": 0.6596105700026555,
+                "cpu_mean_ms": 0.6184977333380933
+              },
+              "BitsetHNSW": {
+                "recall": 0.73,
+                "p50_ms": 27.694671500057666,
+                "p99_ms": 35.42342277001808,
+                "mean_dist_evals": 40091.433333333334,
+                "n": 30,
+                "cpu_p50_ms": 27.68463199998905,
+                "cpu_p99_ms": 35.41988966001213,
+                "cpu_mean_ms": 28.12437590000248
+              },
+              "RACORN1": {
+                "recall": 0.7566666666666666,
+                "p50_ms": 23.129916000016237,
+                "p99_ms": 26.5121542800307,
+                "mean_dist_evals": 40927.0,
+                "n": 30,
+                "cpu_p50_ms": 23.12682099997687,
+                "cpu_p99_ms": 26.509221289975926,
+                "cpu_mean_ms": 23.070755033328776
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 1.320416499993371,
+                "p99_ms": 1.4702958601310456,
+                "mean_dist_evals": 1798.1,
+                "n": 30,
+                "cpu_p50_ms": 1.3176225000108843,
+                "cpu_p99_ms": 1.4671442000172874,
+                "cpu_mean_ms": 1.253653299998329
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 3.750643999865133,
+                "p99_ms": 4.003886419932314,
+                "mean_dist_evals": 5005.466666666666,
+                "n": 30,
+                "cpu_p50_ms": 3.7477584999976443,
+                "cpu_p99_ms": 4.000464309997938,
+                "cpu_mean_ms": 3.75787213333183
+              },
+              "BitsetHNSW": {
+                "recall": 0.9233333333333333,
+                "p50_ms": 13.185919500074306,
+                "p99_ms": 15.502786030056086,
+                "mean_dist_evals": 20986.166666666668,
+                "n": 30,
+                "cpu_p50_ms": 13.178173000000015,
+                "cpu_p99_ms": 15.499535529997956,
+                "cpu_mean_ms": 13.418920800000933
+              },
+              "RACORN1": {
+                "recall": 0.91,
+                "p50_ms": 10.084301000006235,
+                "p99_ms": 11.54566496989446,
+                "mean_dist_evals": 20695.7,
+                "n": 30,
+                "cpu_p50_ms": 10.08094999997411,
+                "cpu_p99_ms": 11.542355339993264,
+                "cpu_mean_ms": 10.145018800000116
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 3.7283500000739878,
+                "p99_ms": 4.314628059814822,
+                "mean_dist_evals": 8753.566666666668,
+                "n": 30,
+                "cpu_p50_ms": 3.724969499984354,
+                "cpu_p99_ms": 4.311143549977601,
+                "cpu_mean_ms": 3.8691923666685093
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 7.423045500217995,
+                "p99_ms": 7.733996910174028,
+                "mean_dist_evals": 10004.2,
+                "n": 30,
+                "cpu_p50_ms": 7.420003500016037,
+                "cpu_p99_ms": 7.5693949100264035,
+                "cpu_mean_ms": 7.417500033343079
+              },
+              "BitsetHNSW": {
+                "recall": 0.9366666666666668,
+                "p50_ms": 12.204447499925664,
+                "p99_ms": 15.82884063014717,
+                "mean_dist_evals": 12504.466666666667,
+                "n": 30,
+                "cpu_p50_ms": 12.195723000019143,
+                "cpu_p99_ms": 15.823142079986496,
+                "cpu_mean_ms": 12.198986433331052
+              },
+              "RACORN1": {
+                "recall": 0.9366666666666668,
+                "p50_ms": 13.145680999969045,
+                "p99_ms": 14.86195369996949,
+                "mean_dist_evals": 12626.166666666666,
+                "n": 30,
+                "cpu_p50_ms": 13.140777000018034,
+                "cpu_p99_ms": 14.856098200012866,
+                "cpu_mean_ms": 13.080289433340416
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 8.614746999910494,
+                "p99_ms": 10.578936629904092,
+                "mean_dist_evals": 15872.866666666667,
+                "n": 30,
+                "cpu_p50_ms": 8.577888500013842,
+                "cpu_p99_ms": 10.572908230012672,
+                "cpu_mean_ms": 8.799513233327616
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 22.507646499889233,
+                "p99_ms": 32.41720762021032,
+                "mean_dist_evals": 25004.533333333333,
+                "n": 30,
+                "cpu_p50_ms": 22.505120999994688,
+                "cpu_p99_ms": 32.411264289998485,
+                "cpu_mean_ms": 24.97387186666818
+              },
+              "BitsetHNSW": {
+                "recall": 0.9700000000000001,
+                "p50_ms": 9.121950999997352,
+                "p99_ms": 10.08910782019484,
+                "mean_dist_evals": 4129.833333333333,
+                "n": 30,
+                "cpu_p50_ms": 9.119215999987773,
+                "cpu_p99_ms": 10.08593168002676,
+                "cpu_mean_ms": 9.168254866672973
+              },
+              "RACORN1": {
+                "recall": 0.9700000000000001,
+                "p50_ms": 8.372443499865767,
+                "p99_ms": 9.095006869906683,
+                "mean_dist_evals": 4197.966666666666,
+                "n": 30,
+                "cpu_p50_ms": 8.369513499985715,
+                "cpu_p99_ms": 9.084577189997276,
+                "cpu_mean_ms": 8.357795100001416
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9766666666666667,
+                "p50_ms": 8.93136200011213,
+                "p99_ms": 13.945676659800483,
+                "mean_dist_evals": 7836.866666666667,
+                "n": 30,
+                "cpu_p50_ms": 8.928392499996107,
+                "cpu_p99_ms": 13.942227769971396,
+                "cpu_mean_ms": 9.451034766662284
+              }
+            }
+          }
+        },
+        "ram": {
+          "plain_hnsw_bytes": 68000000,
+          "fp32_vector_bytes": 153600000,
+          "graph_plus_vectors_bytes": 221600000,
+          "by_method": {
+            "ExactSIMD": {
+              "bytes": 153600000,
+              "ratio_vs_graph": 2.2588235294117647,
+              "ratio_vs_graph_fp32": 0.6931407942238267
+            },
+            "BitsetHNSW": {
+              "bytes": 221600000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "RACORN1": {
+              "bytes": 221600000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "AtlasAdaptiveHNSW+QuantCutover": {
+              "bytes": 231879260,
+              "ratio_vs_graph": 1.151165588235294,
+              "ratio_vs_graph_fp32": 1.0463865523465703
+            }
+          },
+          "atlas_bytes": 1342844,
+          "sidecar_bytes": 4800000,
+          "atlas_method_bytes": 78279260
+        },
+        "storage": {
+          "components": {
+            "hnsw_graph": {
+              "raw_bytes": 68001750,
+              "compressed_bytes": 9155148
+            },
+            "fp32_vectors": {
+              "raw_bytes": 153600268,
+              "compressed_bytes": 142258833
+            },
+            "roaring_predicate_index": {
+              "raw_bytes": 4078648,
+              "compressed_bytes": 2828006
+            },
+            "quant_1bit_sidecar": {
+              "raw_bytes": 4800266,
+              "compressed_bytes": 4801709
+            },
+            "anchor_atlas": {
+              "raw_bytes": 1337544,
+              "compressed_bytes": 1263973
+            },
+            "ivf_lists": {
+              "raw_bytes": 0,
+              "compressed_bytes": 0
+            }
+          },
+          "by_method": {
+            "ExactSIMD": {
+              "components": [
+                "fp32_vectors",
+                "roaring_predicate_index"
+              ],
+              "raw_bytes": 157678916,
+              "compressed_bytes": 145086839,
+              "ratio_vs_plain_hnsw_raw": 0.7115409752270396,
+              "ratio_vs_plain_hnsw_compressed": 0.9582129605323566,
+              "ratio_vs_fp32_raw": 1.0265536515860767,
+              "ratio_vs_fp32_compressed": 1.0198792998674466
+            },
+            "BitsetHNSW": {
+              "components": [
+                "hnsw_graph",
+                "fp32_vectors",
+                "roaring_predicate_index"
+              ],
+              "raw_bytes": 225680666,
+              "compressed_bytes": 154241987,
+              "ratio_vs_plain_hnsw_raw": 1.0184052836558555,
+              "ratio_vs_plain_hnsw_compressed": 1.0186773109149017,
+              "ratio_vs_fp32_raw": 1.4692726056962349,
+              "ratio_vs_fp32_compressed": 1.0842348678623
+            },
+            "RACORN1": {
+              "components": [
+                "hnsw_graph",
+                "fp32_vectors",
+                "roaring_predicate_index"
+              ],
+              "raw_bytes": 225680666,
+              "compressed_bytes": 154241987,
+              "ratio_vs_plain_hnsw_raw": 1.0184052836558555,
+              "ratio_vs_plain_hnsw_compressed": 1.0186773109149017,
+              "ratio_vs_fp32_raw": 1.4692726056962349,
+              "ratio_vs_fp32_compressed": 1.0842348678623
+            },
+            "AtlasAdaptiveHNSW+QuantCutover": {
+              "components": [
+                "hnsw_graph",
+                "fp32_vectors",
+                "roaring_predicate_index",
+                "quant_1bit_sidecar",
+                "anchor_atlas"
+              ],
+              "raw_bytes": 231818476,
+              "compressed_bytes": 160307669,
+              "ratio_vs_plain_hnsw_raw": 1.0461027299850671,
+              "ratio_vs_plain_hnsw_compressed": 1.0587375613616552,
+              "ratio_vs_fp32_raw": 1.5092322364958373,
+              "ratio_vs_fp32_compressed": 1.1268732184805705
+            }
+          },
+          "plain_hnsw_raw_bytes": 221602018,
+          "plain_hnsw_compressed_bytes": 151413981,
+          "fp32_raw_bytes": 153600268,
+          "fp32_compressed_bytes": 142258833
+        },
+        "speedups": [
+          {
+            "regime": "adversarial",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 1.90134449985635,
+            "exact_p50_ms": 1.2157290000232024,
+            "bitset_p50_ms": 28.03160000007665,
+            "speedup_vs_exact": 0.6394049053788269,
+            "speedup_vs_bitset": 14.743041043953102
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 5.598489500243886,
+            "exact_p50_ms": 5.443366500003322,
+            "bitset_p50_ms": 16.19799599984617,
+            "speedup_vs_exact": 0.9722919905031872,
+            "speedup_vs_bitset": 2.893279696093123
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 8.97357550002198,
+            "exact_p50_ms": 9.512548500197227,
+            "bitset_p50_ms": 13.979332499957309,
+            "speedup_vs_exact": 1.0600622349668676,
+            "speedup_vs_bitset": 1.5578330510422593
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 11.112134999848422,
+            "exact_p50_ms": 23.924499500026286,
+            "bitset_p50_ms": 11.736988000166093,
+            "speedup_vs_exact": 2.1530065554776496,
+            "speedup_vs_bitset": 1.0562315882884967
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 1.320416499993371,
+            "exact_p50_ms": 0.6186170001001301,
+            "bitset_p50_ms": 27.694671500057666,
+            "speedup_vs_exact": 0.4685014161086565,
+            "speedup_vs_bitset": 20.974193748863865
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 3.7283500000739878,
+            "exact_p50_ms": 3.750643999865133,
+            "bitset_p50_ms": 13.185919500074306,
+            "speedup_vs_exact": 1.0059795887700196,
+            "speedup_vs_bitset": 3.5366635374395203
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 8.614746999910494,
+            "exact_p50_ms": 7.423045500217995,
+            "bitset_p50_ms": 12.204447499925664,
+            "speedup_vs_exact": 0.8616672666411584,
+            "speedup_vs_bitset": 1.416692504150437
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 8.93136200011213,
+            "exact_p50_ms": 22.507646499889233,
+            "bitset_p50_ms": 9.121950999997352,
+            "speedup_vs_exact": 2.5200687755805506,
+            "speedup_vs_bitset": 1.021339298517161
+          }
+        ]
+      },
+      "200000": {
+        "meta": {
+          "n_vectors": 200000,
+          "dim": 384,
+          "n_queries": 30,
+          "m": 16,
+          "ef_construction": 128,
+          "ef_search": 100,
+          "build_seconds": 329.78862663200016,
+          "build_wall_s": 329.78862663200016,
+          "build_cpu_s": 329.74786024699995,
+          "unfiltered_recall": 0.8733333333333333,
+          "exact_scan_threshold": 512,
+          "atlas_k": 1029
+        },
+        "cells": {
+          "adversarial": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 2.0690100000138045,
+                "p99_ms": 2.3539647097732086,
+                "mean_dist_evals": 2000.7666666666667,
+                "n": 30,
+                "cpu_p50_ms": 2.066330999980437,
+                "cpu_p99_ms": 2.351286599963487,
+                "cpu_mean_ms": 2.0812521000076836
+              },
+              "BitsetHNSW": {
+                "recall": 0.7100000000000001,
+                "p50_ms": 31.327796999903512,
+                "p99_ms": 36.67989607007257,
+                "mean_dist_evals": 44244.333333333336,
+                "n": 30,
+                "cpu_p50_ms": 31.324331000007533,
+                "cpu_p99_ms": 36.67647622001937,
+                "cpu_mean_ms": 31.624026066666982
+              },
+              "RACORN1": {
+                "recall": 0.6666666666666666,
+                "p50_ms": 23.980375000292042,
+                "p99_ms": 27.83931389974441,
+                "mean_dist_evals": 44195.53333333333,
+                "n": 30,
+                "cpu_p50_ms": 23.977296499936074,
+                "cpu_p99_ms": 27.835953339990738,
+                "cpu_mean_ms": 24.05103976666017
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 3.002506499797164,
+                "p99_ms": 3.1900030598535523,
+                "mean_dist_evals": 3307.133333333333,
+                "n": 30,
+                "cpu_p50_ms": 2.998790999981793,
+                "cpu_p99_ms": 3.1863606599574723,
+                "cpu_mean_ms": 2.9535790666462467
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 9.63833900004829,
+                "p99_ms": 10.352120410079806,
+                "mean_dist_evals": 10005.266666666666,
+                "n": 30,
+                "cpu_p50_ms": 9.634949000030701,
+                "cpu_p99_ms": 10.346853250001686,
+                "cpu_mean_ms": 9.692608266671717
+              },
+              "BitsetHNSW": {
+                "recall": 0.9233333333333333,
+                "p50_ms": 21.486920999905124,
+                "p99_ms": 26.523633710139624,
+                "mean_dist_evals": 21702.466666666667,
+                "n": 30,
+                "cpu_p50_ms": 21.483953000029032,
+                "cpu_p99_ms": 26.520632400015533,
+                "cpu_mean_ms": 21.114666699997997
+              },
+              "RACORN1": {
+                "recall": 0.9299999999999999,
+                "p50_ms": 17.397618999893893,
+                "p99_ms": 20.942438080214743,
+                "mean_dist_evals": 21830.266666666666,
+                "n": 30,
+                "cpu_p50_ms": 17.394413000033637,
+                "cpu_p99_ms": 20.93869397004255,
+                "cpu_mean_ms": 17.23878003332402
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 9.469857500107537,
+                "p99_ms": 12.333911010346132,
+                "mean_dist_evals": 16240.766666666666,
+                "n": 30,
+                "cpu_p50_ms": 9.466745000054289,
+                "cpu_p99_ms": 12.3305819599716,
+                "cpu_mean_ms": 9.543883233338116
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 19.902357499859136,
+                "p99_ms": 25.126076990050027,
+                "mean_dist_evals": 20010.133333333335,
+                "n": 30,
+                "cpu_p50_ms": 19.891446500025722,
+                "cpu_p99_ms": 25.11793105000834,
+                "cpu_mean_ms": 20.33668873333833
+              },
+              "BitsetHNSW": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 16.17627900009211,
+                "p99_ms": 18.904453819773153,
+                "mean_dist_evals": 9574.366666666667,
+                "n": 30,
+                "cpu_p50_ms": 16.173351500015087,
+                "cpu_p99_ms": 18.901291489916048,
+                "cpu_mean_ms": 15.758429466666257
+              },
+              "RACORN1": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 14.51509549997354,
+                "p99_ms": 16.831622780109683,
+                "mean_dist_evals": 9760.033333333333,
+                "n": 30,
+                "cpu_p50_ms": 14.511986499940122,
+                "cpu_p99_ms": 16.82865594005989,
+                "cpu_mean_ms": 14.206335500000478
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 14.037646000133464,
+                "p99_ms": 15.130908679907407,
+                "mean_dist_evals": 26775.266666666666,
+                "n": 30,
+                "cpu_p50_ms": 14.03361450002194,
+                "cpu_p99_ms": 15.106066660035822,
+                "cpu_mean_ms": 14.04427286668124
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 56.79783000005045,
+                "p99_ms": 67.17618731994662,
+                "mean_dist_evals": 50020.0,
+                "n": 30,
+                "cpu_p50_ms": 56.79262450001943,
+                "cpu_p99_ms": 66.82984920999274,
+                "cpu_mean_ms": 57.13188716666764
+              },
+              "BitsetHNSW": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 14.19317900013084,
+                "p99_ms": 19.25502746003986,
+                "mean_dist_evals": 2614.6666666666665,
+                "n": 30,
+                "cpu_p50_ms": 14.160461000017222,
+                "cpu_p99_ms": 19.246636920004224,
+                "cpu_mean_ms": 14.355868100002075
+              },
+              "RACORN1": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 13.370020000138538,
+                "p99_ms": 19.126461979917625,
+                "mean_dist_evals": 2691.7,
+                "n": 30,
+                "cpu_p50_ms": 13.360756000054153,
+                "cpu_p99_ms": 19.120378279985747,
+                "cpu_mean_ms": 13.778904000006756
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 14.149200999781897,
+                "p99_ms": 20.15701294012615,
+                "mean_dist_evals": 4418.066666666667,
+                "n": 30,
+                "cpu_p50_ms": 14.144052000006013,
+                "cpu_p99_ms": 20.152936040027498,
+                "cpu_mean_ms": 14.627224366673394
+              }
+            }
+          },
+          "uncorrelated": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 1.2165714999810007,
+                "p99_ms": 1.2810450999268141,
+                "mean_dist_evals": 2010.5666666666666,
+                "n": 30,
+                "cpu_p50_ms": 1.2135974999978316,
+                "cpu_p99_ms": 1.2776206499756881,
+                "cpu_mean_ms": 1.2175965333350784
+              },
+              "BitsetHNSW": {
+                "recall": 0.7533333333333334,
+                "p50_ms": 27.238293499976862,
+                "p99_ms": 33.652239450020716,
+                "mean_dist_evals": 43135.36666666667,
+                "n": 30,
+                "cpu_p50_ms": 27.234828500013464,
+                "cpu_p99_ms": 33.64127029003157,
+                "cpu_mean_ms": 27.425594666666104
+              },
+              "RACORN1": {
+                "recall": 0.7433333333333334,
+                "p50_ms": 22.475575499811384,
+                "p99_ms": 27.26145980997444,
+                "mean_dist_evals": 44329.26666666667,
+                "n": 30,
+                "cpu_p50_ms": 22.467068499963716,
+                "cpu_p99_ms": 27.257683520015235,
+                "cpu_mean_ms": 22.210645733321144
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 2.117113500389678,
+                "p99_ms": 2.264854050131362,
+                "mean_dist_evals": 3147.1666666666665,
+                "n": 30,
+                "cpu_p50_ms": 2.1136405000561354,
+                "cpu_p99_ms": 2.2612024099976225,
+                "cpu_mean_ms": 2.0136694333321734
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 7.207787000197641,
+                "p99_ms": 7.618603210044057,
+                "mean_dist_evals": 10010.166666666666,
+                "n": 30,
+                "cpu_p50_ms": 7.204249499977777,
+                "cpu_p99_ms": 7.611783690034599,
+                "cpu_mean_ms": 7.209756166681321
+              },
+              "BitsetHNSW": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 16.987997500109486,
+                "p99_ms": 20.031508710162598,
+                "mean_dist_evals": 20768.6,
+                "n": 30,
+                "cpu_p50_ms": 16.98404150005217,
+                "cpu_p99_ms": 20.02664584000513,
+                "cpu_mean_ms": 16.98740966667553
+              },
+              "RACORN1": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 14.254086500159246,
+                "p99_ms": 16.323576509917075,
+                "mean_dist_evals": 21073.1,
+                "n": 30,
+                "cpu_p50_ms": 14.250351499924818,
+                "cpu_p99_ms": 16.194812540027215,
+                "cpu_mean_ms": 13.908181066661504
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 6.382451500030584,
+                "p99_ms": 7.032109830079207,
+                "mean_dist_evals": 16144.2,
+                "n": 30,
+                "cpu_p50_ms": 6.379178000031516,
+                "cpu_p99_ms": 7.028699070020821,
+                "cpu_mean_ms": 6.523766633332191
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 17.065309000145135,
+                "p99_ms": 21.364768649873444,
+                "mean_dist_evals": 20010.7,
+                "n": 30,
+                "cpu_p50_ms": 17.05083500002047,
+                "cpu_p99_ms": 21.343525919946845,
+                "cpu_mean_ms": 17.313448666675413
+              },
+              "BitsetHNSW": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 11.693033000028663,
+                "p99_ms": 13.64291360000152,
+                "mean_dist_evals": 9235.1,
+                "n": 30,
+                "cpu_p50_ms": 11.690345500028343,
+                "cpu_p99_ms": 13.640103800015595,
+                "cpu_mean_ms": 11.859061599996798
+              },
+              "RACORN1": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 10.198557999956392,
+                "p99_ms": 13.720208509921578,
+                "mean_dist_evals": 9387.6,
+                "n": 30,
+                "cpu_p50_ms": 10.195485999986431,
+                "cpu_p99_ms": 13.716753139995037,
+                "cpu_mean_ms": 10.37795913333639
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 10.368571000299198,
+                "p99_ms": 12.606387870055187,
+                "mean_dist_evals": 27459.566666666666,
+                "n": 30,
+                "cpu_p50_ms": 10.365574499985541,
+                "cpu_p99_ms": 12.602741130015147,
+                "cpu_mean_ms": 10.520629666658957
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 48.3618094999656,
+                "p99_ms": 62.25863885995751,
+                "mean_dist_evals": 50009.833333333336,
+                "n": 30,
+                "cpu_p50_ms": 48.32932900001197,
+                "cpu_p99_ms": 62.246471719995505,
+                "cpu_mean_ms": 49.07110876666062
+              },
+              "BitsetHNSW": {
+                "recall": 0.98,
+                "p50_ms": 10.86088549982378,
+                "p99_ms": 11.805483449757048,
+                "mean_dist_evals": 2648.0333333333333,
+                "n": 30,
+                "cpu_p50_ms": 10.857124499978,
+                "cpu_p99_ms": 11.800583680021646,
+                "cpu_mean_ms": 10.924877800001317
+              },
+              "RACORN1": {
+                "recall": 0.98,
+                "p50_ms": 10.265248499990776,
+                "p99_ms": 12.51764940008343,
+                "mean_dist_evals": 2722.9,
+                "n": 30,
+                "cpu_p50_ms": 10.260666499959825,
+                "cpu_p99_ms": 12.512518829998955,
+                "cpu_mean_ms": 10.419494733332613
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.98,
+                "p50_ms": 11.075650000066162,
+                "p99_ms": 13.323033700135058,
+                "mean_dist_evals": 2648.0333333333333,
+                "n": 30,
+                "cpu_p50_ms": 11.071753500004888,
+                "cpu_p99_ms": 13.309857709995187,
+                "cpu_mean_ms": 11.184909533339274
+              }
+            }
+          }
+        },
+        "ram": {
+          "plain_hnsw_bytes": 136000000,
+          "fp32_vector_bytes": 307200000,
+          "graph_plus_vectors_bytes": 443200000,
+          "by_method": {
+            "ExactSIMD": {
+              "bytes": 307200000,
+              "ratio_vs_graph": 2.2588235294117647,
+              "ratio_vs_graph_fp32": 0.6931407942238267
+            },
+            "BitsetHNSW": {
+              "bytes": 443200000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "RACORN1": {
+              "bytes": 443200000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "AtlasAdaptiveHNSW+QuantCutover": {
+              "bytes": 462763908,
+              "ratio_vs_graph": 1.1438522647058824,
+              "ratio_vs_graph_fp32": 1.044142391696751
+            }
+          },
+          "atlas_bytes": 2017588,
+          "sidecar_bytes": 9600000,
+          "atlas_method_bytes": 155563908
+        },
+        "storage": {
+          "components": {
+            "hnsw_graph": {
+              "raw_bytes": 136001750,
+              "compressed_bytes": 19167787
+            },
+            "fp32_vectors": {
+              "raw_bytes": 307200268,
+              "compressed_bytes": 284519600
+            },
+            "roaring_predicate_index": {
+              "raw_bytes": 7983984,
+              "compressed_bytes": 5489116
+            },
+            "quant_1bit_sidecar": {
+              "raw_bytes": 9600266,
+              "compressed_bytes": 9603177
+            },
+            "anchor_atlas": {
+              "raw_bytes": 2025016,
+              "compressed_bytes": 1920398
+            },
+            "ivf_lists": {
+              "raw_bytes": 0,
+              "compressed_bytes": 0
+            }
+          },
+          "by_method": {
+            "ExactSIMD": {
+              "components": [
+                "fp32_vectors",
+                "roaring_predicate_index"
+              ],
+              "raw_bytes": 315184252,
+              "compressed_bytes": 290008716,
+              "ratio_vs_plain_hnsw_raw": 0.7111525651943218,
+              "ratio_vs_plain_hnsw_compressed": 0.9549580536250588,
+              "ratio_vs_fp32_raw": 1.025989508576861,
+              "ratio_vs_fp32_compressed": 1.019292575977191
+            },
+            "BitsetHNSW": {
+              "components": [
+                "hnsw_graph",
+                "fp32_vectors",
+                "roaring_predicate_index"
+              ],
+              "raw_bytes": 451186002,
+              "compressed_bytes": 309176503,
+              "ratio_vs_plain_hnsw_raw": 1.0180143223084333,
+              "ratio_vs_plain_hnsw_compressed": 1.0180748896232559,
+              "ratio_vs_fp32_raw": 1.4687031523032394,
+              "ratio_vs_fp32_compressed": 1.0866615270090356
+            },
+            "RACORN1": {
+              "components": [
+                "hnsw_graph",
+                "fp32_vectors",
+                "roaring_predicate_index"
+              ],
+              "raw_bytes": 451186002,
+              "compressed_bytes": 309176503,
+              "ratio_vs_plain_hnsw_raw": 1.0180143223084333,
+              "ratio_vs_plain_hnsw_compressed": 1.0180748896232559,
+              "ratio_vs_fp32_raw": 1.4687031523032394,
+              "ratio_vs_fp32_compressed": 1.0866615270090356
+            },
+            "AtlasAdaptiveHNSW+QuantCutover": {
+              "components": [
+                "hnsw_graph",
+                "fp32_vectors",
+                "roaring_predicate_index",
+                "quant_1bit_sidecar",
+                "anchor_atlas"
+              ],
+              "raw_bytes": 462811284,
+              "compressed_bytes": 320700078,
+              "ratio_vs_plain_hnsw_raw": 1.044244532298136,
+              "ratio_vs_plain_hnsw_compressed": 1.056020406932475,
+              "ratio_vs_fp32_raw": 1.5065458341331917,
+              "ratio_vs_fp32_compressed": 1.1271633940157375
+            }
+          },
+          "plain_hnsw_raw_bytes": 443202018,
+          "plain_hnsw_compressed_bytes": 303687387,
+          "fp32_raw_bytes": 307200268,
+          "fp32_compressed_bytes": 284519600
+        },
+        "speedups": [
+          {
+            "regime": "adversarial",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 3.002506499797164,
+            "exact_p50_ms": 2.0690100000138045,
+            "bitset_p50_ms": 31.327796999903512,
+            "speedup_vs_exact": 0.6890942617954624,
+            "speedup_vs_bitset": 10.433881492686155
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 9.469857500107537,
+            "exact_p50_ms": 9.63833900004829,
+            "bitset_p50_ms": 21.486920999905124,
+            "speedup_vs_exact": 1.0177913447946645,
+            "speedup_vs_bitset": 2.268980393808579
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 14.037646000133464,
+            "exact_p50_ms": 19.902357499859136,
+            "bitset_p50_ms": 16.17627900009211,
+            "speedup_vs_exact": 1.4177845416296944,
+            "speedup_vs_bitset": 1.1523498312992302
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 14.149200999781897,
+            "exact_p50_ms": 56.79783000005045,
+            "bitset_p50_ms": 14.19317900013084,
+            "speedup_vs_exact": 4.014207586769455,
+            "speedup_vs_bitset": 1.003108161397214
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 2.117113500389678,
+            "exact_p50_ms": 1.2165714999810007,
+            "bitset_p50_ms": 27.238293499976862,
+            "speedup_vs_exact": 0.5746368816584833,
+            "speedup_vs_bitset": 12.865769121477594
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 6.382451500030584,
+            "exact_p50_ms": 7.207787000197641,
+            "bitset_p50_ms": 16.987997500109486,
+            "speedup_vs_exact": 1.1293132427505486,
+            "speedup_vs_bitset": 2.6616727914075153
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 10.368571000299198,
+            "exact_p50_ms": 17.065309000145135,
+            "bitset_p50_ms": 11.693033000028663,
+            "speedup_vs_exact": 1.645868943719698,
+            "speedup_vs_bitset": 1.1277381424779986
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 11.075650000066162,
+            "exact_p50_ms": 48.3618094999656,
+            "bitset_p50_ms": 10.86088549982378,
+            "speedup_vs_exact": 4.366498535045501,
+            "speedup_vs_bitset": 0.9806093095898571
+          }
+        ]
+      }
+    }
+  },
+  "verdict": [
+    "WaldSPRT trap-mean Recall@10=0.976, p50=5.280 ms, detector fire=10.0%, time-to-detect=73.7 evals / 1.0 hops.",
+    "NaiveWindow trap-mean Recall@10=0.975, p50=5.578 ms, detector fire=100.0%, time-to-detect=304.9 evals / 8.3 hops.",
+    "False-alarm FP cutover: WaldSPRT 56.00% vs NaiveWindow 72.00%; uncorrelated detector fire WaldSPRT 0.0% vs NaiveWindow 100.0%; uncorrelated p50 WaldSPRT 4.628 ms vs NaiveWindow 5.188 ms.",
+    "Time-to-detect is averaged only over queries where the detector itself fired. WaldSPRT uses the v4 first-window rule (W=24) and then stops observing, so a low trap fire rate means most trap queries fall through to the hard work-budget backstop.",
+    "Honest verdict: mixed result. WaldSPRT wins on trap p50 0.298 ms faster, false-alarm FP 16.00 pp lower, uncorrelated p50 0.560 ms faster, uncorrelated detector fire 100.0 pp lower; NaiveWindow wins on trap detector fire 90.0 pp higher. Neither detector dominates recall, latency, false-alarm rate, and time-to-detect together.",
+    "BudgetOnly trap-mean Recall@10=0.976, p50=5.128 ms. UpfrontOnly trap-mean Recall@10=0.455, p50=4.383 ms."
+  ]
+}

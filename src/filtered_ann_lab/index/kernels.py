@@ -742,9 +742,55 @@ def _sprt_observe(
     sprt_llr_low: float,
     pass_obs: np.ndarray,
     sprt_abort: np.ndarray,
+    trigger_mode: int,
+    naive_w: int,
+    naive_thresh: float,
+    naive_ring: np.ndarray,
+    naive_meta: np.ndarray,
 ) -> tuple[bool, int, float, bool]:
-    """Returns (sprt_decided, obs, llr, abort_now)."""
-    if (not sprt_enable) or sprt_decided or obs >= sprt_w or nb < 0:
+    """Returns (sprt_decided, obs, llr, abort_now).
+
+    trigger_mode: 0 keeps Wald when sprt_enable (legacy), 1 = WaldSPRT, 2 = NaiveWindow.
+    naive_meta: [filled, ring_idx, window_passes, total_obs].
+    """
+    if (not sprt_enable) or sprt_decided or nb < 0:
+        return sprt_decided, obs, llr, False
+    mode = trigger_mode if trigger_mode != 0 else 1
+    if mode == 2:
+        bit = 1 if authorized[nb] != 0 else 0
+        filled = int(naive_meta[0])
+        idx = int(naive_meta[1])
+        passes = int(naive_meta[2])
+        w = naive_w if naive_w > 0 else 30
+        if w > naive_ring.shape[0]:
+            w = naive_ring.shape[0]
+        if filled < w:
+            naive_ring[filled] = bit
+            filled += 1
+            passes += bit
+            naive_meta[0] = filled
+            naive_meta[2] = passes
+        else:
+            old = int(naive_ring[idx])
+            naive_ring[idx] = bit
+            idx += 1
+            if idx >= w:
+                idx = 0
+            passes = passes + bit - old
+            naive_meta[1] = idx
+            naive_meta[2] = passes
+        naive_meta[3] += 1
+        obs += 1
+        if bit != 0:
+            pass_obs[0] += 1
+        pass_obs[1] += 1
+        if filled >= w:
+            rate = passes / float(w)
+            if rate < naive_thresh:
+                sprt_abort[0] = 1
+                return True, obs, llr, True
+        return False, obs, llr, False
+    if obs >= sprt_w:
         return sprt_decided, obs, llr, False
     obs += 1
     if authorized[nb] != 0:
@@ -796,6 +842,11 @@ def search_layer_filtered(
     dist_budget: int,
     budget_abort: np.ndarray,
     racorn_b: float,
+    trigger_mode: int,
+    naive_w: int,
+    naive_thresh: float,
+    naive_ring: np.ndarray,
+    naive_meta: np.ndarray,
 ) -> int:
     """Layer-0 filtered beam search.
 
@@ -812,6 +863,10 @@ def search_layer_filtered(
     sprt_decided = False
     sprt_abort[0] = 0
     budget_abort[0] = 0
+    naive_meta[0] = 0
+    naive_meta[1] = 0
+    naive_meta[2] = 0
+    naive_meta[3] = 0
     allow_unauth = mode != MODE_ACORN and mode != MODE_RACORN
     batch_ids = np.empty(BATCH_CAP, dtype=np.int32)
     batch_d = np.empty(BATCH_CAP, dtype=np.float64)
@@ -867,6 +922,11 @@ def search_layer_filtered(
                     sprt_llr_low,
                     pass_obs,
                     sprt_abort,
+                    trigger_mode,
+                    naive_w,
+                    naive_thresh,
+                    naive_ring,
+                    naive_meta,
                 )
                 if abort_now:
                     hops_out[0] += hops
@@ -941,6 +1001,11 @@ def search_layer_filtered(
                         sprt_llr_low,
                         pass_obs,
                         sprt_abort,
+                        trigger_mode,
+                        naive_w,
+                        naive_thresh,
+                        naive_ring,
+                        naive_meta,
                     )
                     if abort_now:
                         hops_out[0] += hops
@@ -1029,6 +1094,11 @@ def search_layer_filtered(
                     sprt_llr_low,
                     pass_obs,
                     sprt_abort,
+                    trigger_mode,
+                    naive_w,
+                    naive_thresh,
+                    naive_ring,
+                    naive_meta,
                 )
                 if abort_now:
                     hops_out[0] += hops
@@ -1121,7 +1191,7 @@ def search_layer_filtered(
                                         res_size, _, _ = maxheap_pop(res_d, res_i, res_size)
                                         res_size = maxheap_push(res_d, res_i, res_size, d, nb)
 
-        if sprt_enable and (not sprt_decided) and obs >= sprt_w:
+        if sprt_enable and trigger_mode != 2 and (not sprt_decided) and obs >= sprt_w:
             rate = pass_obs[0] / obs if obs > 0 else 0.0
             if rate <= sprt_p1:
                 sprt_abort[0] = 1
@@ -1177,6 +1247,11 @@ def knn_search_filtered(
     dist_budget: int,
     budget_abort: np.ndarray,
     racorn_b: float,
+    trigger_mode: int,
+    naive_w: int,
+    naive_thresh: float,
+    naive_ring: np.ndarray,
+    naive_meta: np.ndarray,
 ) -> int:
     dist_evals[0] = 0
     hops_out[0] = 0
@@ -1270,6 +1345,11 @@ def knn_search_filtered(
         dist_budget,
         budget_abort,
         racorn_b,
+        trigger_mode,
+        naive_w,
+        naive_thresh,
+        naive_ring,
+        naive_meta,
     )
     return _extract_sorted(res_size, res_i, res_d, out_ids, out_dists)
 
