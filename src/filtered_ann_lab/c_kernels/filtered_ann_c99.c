@@ -9,6 +9,8 @@
  * ExactSIMD, 1-bit/4-bit scans, BitsetHNSW, and BudgetQuantHNSW sit on equal
  * compiled footing. v9 adds UpfrontSQ4FastScan: AVX2 vpshufb 16-entry LUT
  * accumulation over 32-vector transposed SQ4 blocks, with a scalar fallback.
+ * v10 MaskSwitched-IVF lives in mask_switched_ivf.c and is linked into the
+ * same shared library.
  */
 
 #include <math.h>
@@ -25,7 +27,7 @@
 #define FA_HAVE_AVX2 1
 #endif
 
-#define FA_ABI_VERSION 9
+#define FA_ABI_VERSION 10
 #define FA_FS_BLOCK 32
 #define FA_ISA_AVX2 1
 #define FA_ISA_AVX512 2

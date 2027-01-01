@@ -32,7 +32,7 @@ def test_c99_library_reports_abi_and_isa():
     path = compile_c99_library(force=True)
     assert path.is_file()
     lib = load_c99_library()
-    assert int(lib.fa_c99_abi_version()) == 9
+    assert int(lib.fa_c99_abi_version()) == 10
     report = isa_report()
     assert "isa_flags" in report
     assert "fastscan_uses_avx2" in report

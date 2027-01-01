@@ -188,3 +188,30 @@ Build wall/CPU: 50K **58.04 / 58.03s**; 100K **111.81 / 111.76s**; 200K **170.36
 - The claim that scalar nibble unpacking was the only reason SQ4 trailed ExactSIMD is incomplete: even with AVX2 FastScan, gather/transpose over filtered `A` plus top-`4k` FP32 rerank leaves FastScan behind ExactSIMD on the 50K–200K and GloVe grid means.
 - The claim that FastScan takes the overall Pareto crown is false on this suite.
 - The claim that SQ4 recall **1.000** depends on the scalar kernel is false: uint8 LUT FastScan matches that recall floor, including GloVe **1.000** and 1M **1.000**.
+
+## v10 — MaskSwitched-IVF: yield-adaptive density-switched IVF-SQ4 FastScan
+
+**Hypothesis.** v9 FastScan repaired scalar SQ4 latency and kept Recall@10 **1.000**, but it still scored filtered `A` as a gather/transpose over 32-wide blocks and did not close the Fast + Novel gap. A graph-free IVF with (a) cluster-reordered contiguous bitmask skips, (b) yield-budgeted probing, (c) per-cluster density-switched FastScan vs `tzcnt` SQ4 scoring, and (d) top-`R` FP32 rerank should beat compiled ExactSIMD by **2×–5×** at 1M / 5%–25% while holding recall `>= 0.98`, with 1M build `< 15s` and disk `~1.16×` FP32.
+
+Prior art verified before the run is in [`docs/prior_art_v10.md`](prior_art_v10.md). IVF² is the VecDB 2025 workshop paper at ICML, not an ICML main-conference paper.
+
+**Measured outcomes.** Live suite wall **1768.30s**. Archive: [`benchmarks/runs/v10_20270101/`](../benchmarks/runs/v10_20270101/), git SHA `a1dc5d3fd7dd145de9ad4f350d82b66b023d06ce`. Hardware: Intel Xeon; ISA flags `31`. Same protocol as v9 plus MaskSwitchedIVF and two ablations. Calibration on this suite set the surviving-candidate budget to `|A|` because smaller caps missed 0.98 recall at 1M.
+
+Grid-mean Recall@10 / min cell / p50 / p95 / CPU p50:
+
+- 50K: ExactSIMD **1.000 / 1.000 / 1.656 / 1.965 / 1.654 ms**; FastScan **1.000 / 1.000 / 2.638 / 2.983 / 2.636 ms**; BudgetQuant **1.000 / 0.996 / 1.810 / 2.018 / 1.808 ms**; MaskSwitchedIVF **1.000 / 1.000 / 2.368 / 2.849 / 2.366 ms**; FixedNprobe **0.764 / 0.256 / 1.458 / 1.716 / 1.456 ms**; AlwaysFastScan **1.000 / 1.000 / 2.282 / 2.650 / 2.279 ms**.
+- 100K: ExactSIMD **4.329 ms**; FastScan **5.619**; BudgetQuant **3.976**; MaskSwitchedIVF **5.336**; FixedNprobe recall **0.695**; AlwaysFastScan **5.456**. MaskSwitchedIVF min recall **1.000**.
+- 200K: ExactSIMD **7.947 ms**; FastScan **9.470**; BudgetQuant **6.119**; MaskSwitchedIVF **8.840**; FixedNprobe recall **0.693**; AlwaysFastScan **8.504**. MaskSwitchedIVF min recall **1.000**.
+- GloVe-100: ExactSIMD **1.151 ms**; FastScan **1.588**; BudgetQuant **1.432**; MaskSwitchedIVF **1.562**; FixedNprobe recall **0.683** (**55/72** below 0.98); AlwaysFastScan **1.511**.
+- 1M `D=128` equality, Recall@10 / p50 ms: uncorrelated 25% Exact **1.000 / 54.325**, FastScan **1.000 / 56.012**, BudgetQuant **0.907 / 46.883**, MaskSwitchedIVF **1.000 / 57.003**, FixedNprobe **0.763 / 38.997**, AlwaysFastScan **1.000 / 54.454**. Adversarial 25%: Exact **1.000 / 73.120**, MaskSwitchedIVF **1.000 / 68.285**. MaskSwitchedIVF beat ExactSIMD p50 in **2/8** 1M cells and never reached 2× ExactSIMD at 5%–25%.
+
+Build wall: HNSW 50K/100K/200K/GloVe/1M **62.83 / 104.38 / 217.52 / 22.79 / 692.00s**. IVF **1.44 / 2.13 / 6.91 / 0.35 / 15.98s**. 50K disk MaskSwitchedIVF **99,303,354 / 87,570,118** (**1.293×** raw FP32). 1M disk **684,324,770 / 598,380,639** (**1.337×** raw FP32).
+
+**Honest verdict.** The recall half of the hypothesis holds: MaskSwitchedIVF keeps min Recall@10 **1.000** on every `hard_intrinsic` scale, GloVe, and all eight 1M cells. Fixed-`nprobe` does not. The speed half fails. Grid-mean p50 still belongs to ExactSIMD at 50K and GloVe, and to BudgetQuantHNSW at 100K/200K among recall-holding methods. At 1M, MaskSwitchedIVF is not 2×–5× faster than ExactSIMD at 5%–25%. Density-switch does beat always-FastScan on **130/224** cells and on **38/58** cells at 1%–5%, including both 1M 1% cells, but that local kernel win does not create an ExactSIMD crossover.
+
+**Falsified / diagnosed.**
+- The claim that MaskSwitched-IVF beats ExactSIMD by 2×–5× at 1M / 5%–25% while holding `>= 0.98` recall is false on this suite.
+- The claim that a surviving-candidate budget of a few thousand is enough for 0.98 recall at 1M is false: holding recall required scoring essentially every matching id, so yield-budgeted probing visited almost every non-empty cluster.
+- The claim that 1M IVF build stays `< 15s` is narrowly missed: measured **15.98s**.
+- The claim that disk stays `~1.16×` FP32 is false: 50K raw disk is **1.293×** FP32 because both row-major SQ4 and packed FastScan blocks are stored.
+- The claim that density-switching always beats always-FastScan at 1%–5% is incomplete: it wins **38/58** of those cells, not all of them.

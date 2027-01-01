@@ -1100,8 +1100,124 @@ def render_v8_report(results: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def render_v10_report(results: dict[str, Any]) -> str:
+    meta = results["meta"]
+    isa = meta.get("isa") or {}
+    lines: list[str] = []
+    lines.append("# Filtered ANN Lab — v10 Benchmark Report")
+    lines.append("")
+    lines.append(
+        f"v10 compiled C99 suite: methods `{', '.join(meta.get('methods', []))}`. "
+        f"Scale N=`{', '.join(str(n) for n in meta.get('scale_ns', []))}`. "
+        f"Wall time **{meta.get('wall_seconds', 0.0):.2f}s**. "
+        f"C99 flags `{meta.get('c99_compile_flags', '')}`."
+    )
+    lines.append("")
+    simd = meta.get("cpu_simd") or {}
+    lines.append(
+        f"CPU `{meta.get('cpu_model', 'unknown')}`. Host SIMD flags: "
+        f"AVX2=**{simd.get('avx2', False)}**, AVX-512=**{simd.get('avx512', simd.get('avx512f', False))}**, "
+        f"FMA=**{simd.get('fma', False)}**, POPCNT=**{simd.get('popcnt', False)}**."
+    )
+    lines.append("")
+    lines.append(
+        f"ISA runtime: flags `{isa.get('isa_flags', '')}` "
+        f"({', '.join(isa.get('isa_flag_names') or []) or 'none'}); "
+        f"FastScan AVX2 vpshufb path **{isa.get('fastscan_uses_avx2', False)}**. "
+        f"Calibrated surviving-candidate budget is `|A|` after measuring that smaller caps missed 0.98 recall; "
+        f"CLI default floor **{meta.get('yield_budget', 0)}**, density threshold θ=**{meta.get('theta', 0.125)}**, "
+        f"rerank R=**{meta.get('rerank_k', 0)}**."
+    )
+    lines.append("")
+    lines.append(meta.get("timing_boundary", TIMING_FALLBACK))
+    lines.append("")
+    real = meta.get("real_embedding") or {}
+    if real.get("ok"):
+        lines.append(
+            f"Real embedding dataset `{real.get('dataset_name')}` from `{real.get('source_url')}` "
+            f"SHA-256 `{real.get('sha256')}`, file **{real.get('file_bytes', 0)} bytes**, "
+            f"source train **{real.get('source_train_count')}** × **{real.get('source_dim')}d**."
+        )
+        lines.append("")
+    elif real.get("attempted"):
+        lines.append(f"Real embedding download failed: `{real.get('error', 'unknown error')}`.")
+        lines.append("")
+    scaling = results.get("scaling_curve") or {}
+    for n_key, block in (scaling.get("by_n") or {}).items():
+        bmeta = block.get("meta", {})
+        lines.append(f"## Scaling `hard_intrinsic` N={n_key}")
+        lines.append("")
+        lines.append(
+            f"HNSW build wall/CPU **{bmeta.get('build_wall_s', 0.0):.2f}s / "
+            f"{bmeta.get('build_cpu_s', 0.0):.2f}s**. "
+            f"MaskSwitched-IVF build wall/CPU **{bmeta.get('ivf_build_wall_s', 0.0):.2f}s / "
+            f"{bmeta.get('ivf_build_cpu_s', 0.0):.2f}s** "
+            f"(K={bmeta.get('ivf_k_clusters', 0)})."
+        )
+        lines.append("")
+        lines.extend(_render_v7_dataset(block))
+    real_block = results.get("real_public")
+    if real_block is not None:
+        lines.append("## Public `glove-100-angular`")
+        lines.append("")
+        lines.extend(_render_v7_dataset(real_block))
+    million = results.get("million_crossover")
+    if million is not None:
+        mmeta = million["meta"]
+        lines.append("## Real 1M compiled crossover")
+        lines.append("")
+        lines.append(
+            f"N=**{mmeta['n_vectors']}**, D=**{mmeta['dim']}**, Q=**{mmeta['n_queries']}**, "
+            f"`hard_intrinsic`, equality predicates. HNSW build **{mmeta.get('build_wall_s', 0.0):.2f}s**. "
+            f"MaskSwitched-IVF build **{mmeta.get('ivf_build_wall_s', 0.0):.2f}s** "
+            f"(K={mmeta.get('ivf_k_clusters', 0)})."
+        )
+        lines.append("")
+        lines.extend(_render_v7_dataset(million)[1:])
+    crossover = results.get("crossover") or {}
+    if crossover:
+        lines.append("## MaskSwitched-IVF vs compiled scans, graphs, and ablations")
+        lines.append("")
+        lines.append(
+            f"MaskSwitchedIVF beat ExactSIMD p50 in "
+            f"**{crossover.get('ivf_win_vs_exact', 0)}/{crossover.get('n_cells', 0)}** cells, "
+            f"beat UpfrontSQ4FastScan in "
+            f"**{crossover.get('ivf_win_vs_fastscan', 0)}/{crossover.get('n_cells', 0)}**, "
+            f"and beat BudgetQuantHNSW in "
+            f"**{crossover.get('ivf_win_vs_budget', 0)}/{crossover.get('n_cells', 0)}**."
+        )
+        lines.append("")
+        lines.append(
+            f"Density-switch beat always-FastScan p50 in "
+            f"**{crossover.get('switch_win_vs_always_fastscan', 0)}/{crossover.get('n_cells', 0)}** cells; "
+            f"at 1%–5% selectivity in "
+            f"**{crossover.get('low_sel_switch_beats_always_fastscan', 0)}/"
+            f"{crossover.get('low_sel_cells', 0)}** cells."
+        )
+        lines.append("")
+        if million is not None:
+            lines.append(
+                f"At 1M, MaskSwitchedIVF beat ExactSIMD p50 in "
+                f"**{crossover.get('million_ivf_beats_exact', 0)}/"
+                f"{crossover.get('million_cells', 0)}** cells. "
+                f"Among 5%–25% cells with Recall@10 ≥ 0.98, speedup ≥2× ExactSIMD in "
+                f"**{crossover.get('million_mid_speedup_ge_2x', 0)}** and ≥5× in "
+                f"**{crossover.get('million_mid_speedup_ge_5x', 0)}**."
+            )
+            lines.append("")
+    if results.get("verdict"):
+        lines.append("## Honest verdict")
+        lines.append("")
+        for item in results["verdict"]:
+            lines.append(f"- {item}")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def render_report(results: dict[str, Any]) -> str:
     version = results.get("meta", {}).get("version")
+    if version == "v10":
+        return render_v10_report(results)
     if version == "v9":
         return render_v9_report(results)
     if version == "v8" or "million_crossover" in results:
