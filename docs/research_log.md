@@ -44,7 +44,7 @@ Chronological record of hypotheses, measured outcomes, and falsified ideas. Live
 - Graph completion alone is not exact on `hard_intrinsic` 25%–50% cells (v2 recall fell to 0.968–0.978). Residual fill is required for the 0.98 recall floor.
 - Live wall time **376.80s** missed the `< 5 minute` target. Two ~86s HNSW builds, even in parallel, plus the Q=50 dual-dataset grid dominate the remainder.
 
-## v4 — this PR
+## v4 — `dd29d95` (PR #4)
 
 **Hypothesis.** Lazy Anchor-Atlas teleportation can erase v3's ~0.6 ms p50 tax versus v2 on easy/uncorrelated queries while keeping Recall@10 `>= 0.995` and adversarial p99 in the v3 band. The same coarse k-means + per-cluster Roaring atlas can also power `BitmapPrunedIVF-RaBitQ`, and SOAR dual assignment can cut anti-correlated `nprobe` by 2–3×.
 
