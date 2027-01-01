@@ -167,6 +167,7 @@ def method_storage_footprint(
         "NaiveWindow",
         "BudgetOnly",
         "AtlasAdaptiveHNSW+QuantCutover",
+        "AtlasBudgetQuantHNSW",
     ):
         names = (
             "hnsw_graph",
@@ -174,6 +175,13 @@ def method_storage_footprint(
             "roaring_predicate_index",
             "quant_1bit_sidecar",
             "anchor_atlas",
+        )
+    elif method == "BudgetQuantHNSW":
+        names = (
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
         )
     else:
         names = ("hnsw_graph", "fp32_vectors")

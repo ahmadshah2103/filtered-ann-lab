@@ -11,6 +11,7 @@ from filtered_ann_lab.bench.archive import write_run_archive
 from filtered_ann_lab.bench.report import render_report, write_report
 from filtered_ann_lab.bench.runner import run_benchmark
 from filtered_ann_lab.bench.v5 import run_v5_benchmark
+from filtered_ann_lab.bench.v6 import run_v6_benchmark
 from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES
 from filtered_ann_lab.workloads.vectors import DATASET_KINDS
 
@@ -39,7 +40,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json-output", type=str, default=None)
     p.add_argument("--run-root", type=str, default="benchmarks/runs")
     p.add_argument("--version-tag", type=str, default="v4")
-    p.add_argument("--suite", type=str, default="v4", choices=("v4", "v5"))
+    p.add_argument("--suite", type=str, default="v4", choices=("v4", "v5", "v6"))
+    p.add_argument("--skip-real", action="store_true")
+    p.add_argument("--real-cache-dir", type=str, default=None)
     p.add_argument("--scale-queries", type=int, default=30)
     p.add_argument("--scale-ns", type=str, default="50000,100000,200000")
     p.add_argument("--scale-ef-construction", type=int, default=128)
@@ -100,8 +103,57 @@ def _run_v5(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_v6(args: argparse.Namespace) -> int:
+    results = run_v6_benchmark(
+        n_vectors=args.n_vectors,
+        dim=args.dim,
+        n_queries=args.queries,
+        k=args.k,
+        m=args.m,
+        ef_construction=args.ef_construction,
+        ef_search=args.ef_search,
+        seed=args.seed,
+        exact_scan_threshold=args.exact_scan_threshold,
+        sidecar_kind=args.sidecar_kind,
+        rerank_k=args.rerank_k,
+        run_real=not args.skip_real,
+        real_cache_dir=args.real_cache_dir,
+    )
+    report_md = render_report(results)
+    out = write_report(results, args.output)
+    print(f"Wrote {out}")
+    version = "v6"
+    if not args.no_archive:
+        run_dir = write_run_archive(
+            results,
+            report_md,
+            root=args.run_root,
+            version=version,
+        )
+        print(f"Archived immutable run to {run_dir}")
+    print(
+        f"v6 N={args.n_vectors} D={args.dim} Q={args.queries}  "
+        f"wall={results['meta']['wall_seconds']:.2f}s"
+    )
+    real = results["meta"].get("real_embedding") or {}
+    if real.get("ok"):
+        print(
+            f"  real: {real.get('dataset_name')} {real.get('source_url')} "
+            f"sha256={real.get('sha256')}"
+        )
+    elif real.get("attempted"):
+        print(f"  real: FAILED {real.get('error')}")
+    for item in results.get("verdict", []):
+        print(f"  {item}")
+    if args.json_output:
+        Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.suite == "v6":
+        return _run_v6(args)
     if args.suite == "v5":
         return _run_v5(args)
     if args.n_vectors > 1_000_000:
@@ -159,6 +211,13 @@ def main_v5(argv: list[str] | None = None) -> int:
     args = list(argv) if argv is not None else sys.argv[1:]
     if "--suite" not in args:
         args = ["--suite", "v5", *args]
+    return main(args)
+
+
+def main_v6(argv: list[str] | None = None) -> int:
+    args = list(argv) if argv is not None else sys.argv[1:]
+    if "--suite" not in args:
+        args = ["--suite", "v6", *args]
     return main(args)
 
 

@@ -4,6 +4,7 @@ from filtered_ann_lab.index.acorn import ACORN1
 from filtered_ann_lab.index.adaptive_bridge import AdaptiveBridgeHNSW
 from filtered_ann_lab.index.atlas_hnsw import AtlasAdaptiveHNSW
 from filtered_ann_lab.index.bitset import BitsetHNSW
+from filtered_ann_lab.index.budget_quant import AtlasBudgetQuantHNSW, BudgetQuantHNSW
 from filtered_ann_lab.index.cost_bounded import CostBoundedAdaptiveHNSW
 from filtered_ann_lab.index.exact import ExactSIMD
 from filtered_ann_lab.index.hnsw import HNSWIndex
@@ -15,8 +16,10 @@ __all__ = [
     "ACORN1",
     "AdaptiveBridgeHNSW",
     "AtlasAdaptiveHNSW",
+    "AtlasBudgetQuantHNSW",
     "BitsetHNSW",
     "BitmapPrunedIVFRaBitQ",
+    "BudgetQuantHNSW",
     "CostBoundedAdaptiveHNSW",
     "ExactSIMD",
     "HNSWIndex",
@@ -24,4 +27,4 @@ __all__ = [
     "RACORN1",
 ]
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"

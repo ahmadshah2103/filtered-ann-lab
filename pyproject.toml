@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "filtered-ann-lab"
-version = "0.5.0"
-description = "Reproducible general predicate-filtered ANN lab: v5 trigger ablation and 50K-200K scaling for AtlasAdaptiveHNSW+QuantCutover."
+version = "0.6.0"
+description = "Reproducible general predicate-filtered ANN lab: v6 Occam BudgetQuantHNSW ablation and real public embedding validation."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -20,11 +20,20 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
+    "matplotlib>=3.8",
+    "h5py>=3.10",
+]
+plot = [
+    "matplotlib>=3.8",
+]
+real = [
+    "h5py>=3.10",
 ]
 
 [project.scripts]
 filtered-ann-bench = "filtered_ann_lab.bench.cli:main"
 filtered-ann-v5 = "filtered_ann_lab.bench.cli:main_v5"
+filtered-ann-v6 = "filtered_ann_lab.bench.cli:main_v6"
 
 [tool.setuptools.packages.find]
 where = ["src"]

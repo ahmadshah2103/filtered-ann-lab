@@ -471,8 +471,151 @@ def _storage_method_table(storage: dict[str, Any], methods: list[str] | tuple[st
 TIMING_FALLBACK = "Timing includes runtime predicate evaluation for every method."
 
 
+def _render_v6_dataset(block: dict[str, Any]) -> list[str]:
+    meta = block["meta"]
+    lines: list[str] = []
+    dataset = meta.get("dataset", "hard_intrinsic")
+    lines.append(f"## Dataset `{dataset}`")
+    lines.append("")
+    source = meta.get("source") or {}
+    if source.get("source_url"):
+        lines.append(
+            f"Public source **{source.get('dataset_name', dataset)}** from "
+            f"`{source['source_url']}` (SHA-256 `{source.get('sha256', '')}`). "
+            f"Deterministic subset **N={meta['n_vectors']}**, **D={meta['dim']}**, "
+            f"**Q={meta['n_queries']}**, unit-normalized."
+        )
+        lines.append("")
+    lines.append(
+        f"Measured on **N={meta['n_vectors']}**, **D={meta['dim']}**, "
+        f"**Q={meta['n_queries']}** `{dataset}` vectors. "
+        f"HNSW `M={meta['m']}`, `efConstruction={meta['ef_construction']}`, "
+        f"`efSearch={meta['ef_search']}`."
+    )
+    lines.append("")
+    lines.append(
+        f"Build wall **{meta.get('build_wall_s', meta['build_seconds']):.2f}s**, "
+        f"build CPU **{meta.get('build_cpu_s', 0.0):.2f}s**. "
+        f"Unfiltered Recall@10 = **{meta.get('unfiltered_recall', 0.0):.4f}**. "
+        f"Exact-scan floor **{meta.get('exact_scan_threshold', 0)}**. "
+        f"Hardware calibration `r_hw={meta.get('r_hw', 0.0):.3f}`, "
+        f"`alpha_lat={meta.get('alpha_lat', 0.0):.3f}`. "
+        f"Atlas `K={meta.get('atlas_k', 0)}`."
+    )
+    lines.append("")
+    lines.append(meta.get("timing_boundary", TIMING_FALLBACK))
+    lines.append("")
+    lines.append("### Pareto summary")
+    lines.append("")
+    lines.append(
+        "| Method | Recall@10 | p50 ms | p99 ms | CPU p50 ms | CPU p99 ms | CPU mean ms | Mean dist evals | RAM bytes | RAM ratio vs graph |"
+    )
+    lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    for row in block.get("pareto", []):
+        lines.append(
+            f"| `{row['method']}` | {row['recall']:.3f} | {_fmt_ms(row['p50_ms'])} | "
+            f"{_fmt_ms(row['p99_ms'])} | {_fmt_ms(row.get('cpu_p50_ms', 0.0))} | "
+            f"{_fmt_ms(row.get('cpu_p99_ms', 0.0))} | {_fmt_ms(row.get('cpu_mean_ms', 0.0))} | "
+            f"{row['mean_dist_evals']:.1f} | {row.get('ram_bytes', 0)} | "
+            f"{row.get('ram_ratio', 0.0):.3f} |"
+        )
+    lines.append("")
+    ram = block.get("ram", {})
+    lines.append(
+        f"Plain HNSW graph **{ram.get('plain_hnsw_bytes', 0)} bytes**, "
+        f"FP32 vectors **{ram.get('fp32_vector_bytes', 0)} bytes**, "
+        f"1-bit sidecar **{ram.get('sidecar_bytes', 0)} bytes**, "
+        f"Anchor Atlas **{ram.get('atlas_bytes', 0)} bytes**."
+    )
+    lines.append("")
+    lines.append("### Cell-by-cell results")
+    lines.append("")
+    lines.append(
+        "| Predicate | Regime | Selectivity | Method | Recall@10 | p50 ms | p99 ms | CPU p50 ms | CPU p99 ms | Mean dist evals |"
+    )
+    lines.append("|---|---|---:|---|---:|---:|---:|---:|---:|---:|")
+    for ptype in block["predicate_types"]:
+        for regime in block["regimes"]:
+            for sel in block["selectivities"]:
+                cell_block = block["cells"][ptype][regime][str(sel)]
+                for method in block["methods"]:
+                    cell = cell_block[method]
+                    lines.append(
+                        f"| `{ptype}` | `{regime}` | {_fmt_pct(sel)} | `{method}` | "
+                        f"{cell['recall']:.3f} | {_fmt_ms(cell['p50_ms'])} | "
+                        f"{_fmt_ms(cell['p99_ms'])} | {_fmt_ms(cell.get('cpu_p50_ms', 0.0))} | "
+                        f"{_fmt_ms(cell.get('cpu_p99_ms', 0.0))} | {cell['mean_dist_evals']:.1f} |"
+                    )
+    lines.append("")
+    if block.get("win_loss"):
+        lines.append("### Win/loss vs ExactSIMD and BitsetHNSW")
+        lines.append("")
+        for method, wl in block["win_loss"].items():
+            lines.append(
+                f"- `{method}`: ≤ ExactSIMD p50 in {wl['faster_or_eq_exact_p50']}/{wl['cells']} cells; "
+                f"≤ BitsetHNSW p50 in {wl['faster_or_eq_bitset_p50']}/{wl['cells']} cells; "
+                f"{wl['recall_below_098']}/{wl['cells']} cells below 0.98 recall; "
+                f"adversarial 10%–25% slower than ExactSIMD p50 in "
+                f"{wl['adversarial_10_25_slower_than_exact_p50']}/{wl['adversarial_10_25_cells']} cells."
+            )
+        lines.append("")
+    storage = block.get("storage")
+    if storage:
+        lines.append("### Storage footprint")
+        lines.append("")
+        lines.append("| Component | Raw bytes | Compressed bytes |")
+        lines.append("|---|---:|---:|")
+        for name, info in storage.get("components", {}).items():
+            lines.append(
+                f"| `{name}` | {info.get('raw_bytes', 0)} | {info.get('compressed_bytes', 0)} |"
+            )
+        lines.append("")
+        lines.extend(_storage_method_table(storage, block["methods"]))
+    return lines
+
+
+def render_v6_report(results: dict[str, Any]) -> str:
+    meta = results["meta"]
+    lines: list[str] = []
+    lines.append("# Filtered ANN Lab — v6 Benchmark Report")
+    lines.append("")
+    lines.append(
+        f"v6 Occam suite: **N={meta['n_vectors']}**, **Q={meta['n_queries']}**, "
+        f"methods `{', '.join(meta.get('methods', []))}`. "
+        f"Wall time **{meta.get('wall_seconds', 0.0):.2f}s**."
+    )
+    lines.append("")
+    lines.append(meta.get("timing_boundary", TIMING_FALLBACK))
+    lines.append("")
+    real = meta.get("real_embedding") or {}
+    if real.get("ok"):
+        lines.append(
+            f"Real embedding dataset `{real.get('dataset_name')}` from `{real.get('source_url')}` "
+            f"SHA-256 `{real.get('sha256')}`, file **{real.get('file_bytes', 0)} bytes**, "
+            f"source train **{real.get('source_train_count')}** × **{real.get('source_dim')}d**."
+        )
+    elif real.get("attempted"):
+        lines.append(
+            f"Real embedding download failed: `{real.get('error', 'unknown error')}`."
+        )
+    lines.append("")
+    datasets = results.get("datasets") or {}
+    for block in datasets.values():
+        lines.extend(_render_v6_dataset(block))
+    if results.get("verdict"):
+        lines.append("## Occam verdict")
+        lines.append("")
+        for item in results["verdict"]:
+            lines.append(f"- {item}")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def render_report(results: dict[str, Any]) -> str:
-    if results.get("meta", {}).get("version") == "v5" or "trigger_ablation" in results:
+    version = results.get("meta", {}).get("version")
+    if version == "v6" or "hard_intrinsic" in results and "real_public" in results:
+        return render_v6_report(results)
+    if version == "v5" or "trigger_ablation" in results:
         return render_v5_report(results)
     lines: list[str] = []
     lines.append("# Filtered ANN Lab — Benchmark Report")
