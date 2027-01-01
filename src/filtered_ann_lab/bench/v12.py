@@ -32,6 +32,7 @@ from filtered_ann_lab.index.adaptive_router import (
     AdaptiveFilteredRouter,
     apply_method_config,
     pareto_entry,
+    recall_safe_config,
     route_method,
 )
 from filtered_ann_lab.index.c99_methods import (
@@ -323,7 +324,11 @@ def _apply_tier_configs(methods: dict[str, Any], dim: int, k: int, tier: float, 
         if name == "AdaptiveFilteredRouter":
             method.set_target(k=k, target_recall=tier)
             continue
-        apply_method_config(name, method, entry["methods"][name])
+        apply_method_config(
+            name,
+            method,
+            recall_safe_config(name, entry["methods"][name], tier),
+        )
     return entry
 
 

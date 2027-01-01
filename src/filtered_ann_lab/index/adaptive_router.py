@@ -199,7 +199,12 @@ def route_method(
     elif target_recall + 1e-12 >= 0.98 and dim < 256:
         method = "UpfrontSQ4FastScan"
         reason = "low_dim_sq4"
-    config = dict(entry["methods"].get(method) or {"name": "exact"})
+    config = recall_safe_config(
+        method,
+        dict(entry["methods"].get(method) or {"name": "exact"}),
+        target_recall,
+        n_match=n_match,
+    )
     return {
         "method": method,
         "config": config,
@@ -212,6 +217,44 @@ def route_method(
         "target_recall": target_recall,
         "n_vectors": int(n_vectors),
     }
+
+
+def recall_safe_config(
+    method_name: str,
+    config: dict[str, Any],
+    target_recall: float,
+    n_match: int | None = None,
+) -> dict[str, Any]:
+    """Lift frozen v11 shortlists that fail on correlated real-world filters.
+
+    Intra-tenant and other positively correlated match sets need a larger 1-bit
+    rerank than the v11 `hard_intrinsic` Pareto point. IVF yield budgets below
+    `|A|` also drop recall on those cells, so v12 scores the full match set.
+    """
+    out = dict(config)
+    target_recall = float(target_recall)
+    if method_name == "UpfrontQuantExactSIMD":
+        floor = 4000 if target_recall + 1e-12 >= 0.95 else 400
+        out["rerank_k"] = int(max(int(out.get("rerank_k", floor)), floor))
+        out["name"] = f"rerank_{out['rerank_k']}"
+    elif method_name == "UpfrontSQ4FastScan":
+        floor = 400 if target_recall + 1e-12 >= 0.95 else 40
+        out["rerank_k"] = int(max(int(out.get("rerank_k", floor)), floor))
+        out["name"] = f"rerank_{out['rerank_k']}"
+    elif method_name == "MaskSwitchedIVF":
+        out["yield_budget"] = 0
+        floor = 400 if target_recall + 1e-12 >= 0.95 else 40
+        out["rerank_k"] = int(max(int(out.get("rerank_k", floor)), floor))
+        out["name"] = f"yield_full_rerank_{out['rerank_k']}"
+    elif method_name == "BudgetQuantHNSW":
+        out["rerank_k"] = int(max(int(out.get("rerank_k", 400)), 400))
+        out["ef_search"] = int(max(int(out.get("ef_search", 100)), 100))
+        out["work_budget_alpha"] = float(max(float(out.get("work_budget_alpha", 0.50)), 0.50))
+        out["name"] = (
+            f"ef_{out['ef_search']}_alpha_{out['work_budget_alpha']:.2f}_rerank_{out['rerank_k']}"
+        )
+    _ = n_match
+    return out
 
 
 def apply_method_config(method_name: str, method: Any, config: dict[str, Any]) -> None:

@@ -142,7 +142,7 @@ def test_adaptive_router_uses_v11_map_and_small_match_exact():
     assert tiny["reason"] == "small_match_set_exact"
     large = route_method(768, 10, 25_000, 0.98, n_vectors=100_000)
     assert large["method"] == "UpfrontQuantExactSIMD"
-    assert large["config"]["rerank_k"] == 1000
+    assert large["config"]["rerank_k"] == 4000
     highd = route_method(1536, 10, 20_000, 0.95, n_vectors=100_000)
     assert highd["method"] == "UpfrontQuantExactSIMD"
     assert highd["config"]["rerank_k"] == 400
@@ -189,7 +189,7 @@ def test_adaptive_router_uses_v11_map_and_small_match_exact():
     assert router.last_route["method"] == "ExactSIMD"
     router.search(q, np.arange(20_000, dtype=np.int32), k=10)
     assert router.last_route["method"] == "UpfrontQuantExactSIMD"
-    assert methods["UpfrontQuantExactSIMD"].rerank_k == 1000
+    assert methods["UpfrontQuantExactSIMD"].rerank_k == 4000
 
 
 def test_v12_archive_and_smoke_metrics(tmp_path: Path):
