@@ -14,7 +14,7 @@ class ACORN1:
     def __init__(
         self,
         index: HNSWIndex,
-        ef_search: int = 64,
+        ef_search: int = 100,
         twohop_cap: int = 16,
     ) -> None:
         self.index = index

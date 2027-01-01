@@ -6,10 +6,11 @@ import numpy as np
 
 from filtered_ann_lab.bench.metrics import recall_at_k
 from filtered_ann_lab.index.acorn import ACORN1
-from filtered_ann_lab.index.adaptive_bridge import AdaptiveBridgeHNSW
 from filtered_ann_lab.index.bitset import BitsetHNSW
+from filtered_ann_lab.index.cost_bounded import CostBoundedAdaptiveHNSW
 from filtered_ann_lab.index.exact import ExactSIMD
 from filtered_ann_lab.index.postfilter import PostFilterHNSW
+from filtered_ann_lab.index.racorn import RACORN1
 from filtered_ann_lab.workloads.filters import generate_predicate_workload
 
 
@@ -40,11 +41,12 @@ def test_all_methods_return_matching_ids(small_dataset, small_index):
     post = PostFilterHNSW(small_index, ef_search=48, overfetch=8)
     bitset = BitsetHNSW(small_index, ef_search=48)
     acorn = ACORN1(small_index, ef_search=48, twohop_cap=8)
-    adaptive = AdaptiveBridgeHNSW(
-        small_index, use_bridges=False, ef_search=48, exact_scan_threshold=32
+    racorn = RACORN1(small_index, ef_search=48, twohop_cap=8)
+    adaptive = CostBoundedAdaptiveHNSW(
+        small_index, use_ema=False, ef_search=48, exact_scan_threshold=32
     )
-    adaptive_b = AdaptiveBridgeHNSW(
-        small_index, use_bridges=True, ef_search=48, exact_scan_threshold=32
+    adaptive_b = CostBoundedAdaptiveHNSW(
+        small_index, use_ema=True, ef_search=48, exact_scan_threshold=32
     )
 
     truth, _, _ = exact.search(fq.query, fq.matching_ids, k=10)
@@ -55,6 +57,7 @@ def test_all_methods_return_matching_ids(small_dataset, small_index):
         post.search(fq.query, fq.matching_mask, k=10)[0],
         bitset.search(fq.query, fq.matching_mask, k=10)[0],
         acorn.search(fq.query, fq.matching_mask, k=10)[0],
+        racorn.search(fq.query, fq.matching_mask, k=10)[0],
     ):
         _assert_matching(pred, fq.matching_mask)
         assert pred.size <= 10
@@ -78,8 +81,8 @@ def test_exact_floor_gives_perfect_recall(small_dataset, small_index):
     )
     fq = next(q for q in wl.queries if q.matching_ids.size >= 10)
     exact = ExactSIMD(small_dataset.vectors)
-    adaptive = AdaptiveBridgeHNSW(
-        small_index, use_bridges=False, ef_search=32, exact_scan_threshold=10_000
+    adaptive = CostBoundedAdaptiveHNSW(
+        small_index, use_ema=False, ef_search=32, exact_scan_threshold=10_000
     )
     adaptive.install_predicate_index(wl.index)
     pred, _, _ = adaptive.search(fq.query, k=10, predicate=fq.predicate)

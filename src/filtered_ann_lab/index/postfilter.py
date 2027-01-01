@@ -13,7 +13,7 @@ class PostFilterHNSW:
     def __init__(
         self,
         index: HNSWIndex,
-        ef_search: int = 64,
+        ef_search: int = 100,
         overfetch: int = 8,
     ) -> None:
         self.index = index

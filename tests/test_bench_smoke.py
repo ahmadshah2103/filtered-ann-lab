@@ -23,13 +23,15 @@ def test_benchmark_runner_and_report(tmp_path: Path):
         regimes=("uncorrelated", "adversarial"),
         predicate_types=("equality", "range"),
     )
-    assert results["ram"]["bridge_ratio"] < 1.3
+    assert results["ram"]["ema_ratio"] < 1.3
     cell = results["cells"]["equality"]["adversarial"]["0.05"]["ExactSIMD"]
     assert cell["recall"] == 1.0
     md = render_report(results)
     assert "Recall@10" in md
-    assert "AdaptiveBridgeHNSW" in md
+    assert "CostBoundedAdaptiveHNSW" in md
+    assert "RACORN1" in md
     assert "equality" in md
+    assert "Pareto summary" in md
     out = write_report(results, tmp_path / "report.md")
     assert out.exists()
     text = out.read_text(encoding="utf-8")

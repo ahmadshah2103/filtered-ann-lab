@@ -14,6 +14,7 @@ class SearchStats:
     dist_evals: int = 0
     hops: int = 0
     sprt_abort: bool = False
+    budget_abort: bool = False
     sprt_passes: int = 0
     sprt_obs: int = 0
 
@@ -24,7 +25,7 @@ class HNSWIndex:
 
     vectors: np.ndarray
     m: int = 16
-    ef_construction: int = 64
+    ef_construction: int = 200
     max_level_cap: int = 8
     seed: int = 0
     neigh0: np.ndarray = field(init=False)
@@ -49,6 +50,7 @@ class HNSWIndex:
     _scratch_d: np.ndarray = field(init=False, repr=False)
     _selected: np.ndarray = field(init=False, repr=False)
     _sprt_abort: np.ndarray = field(init=False, repr=False)
+    _budget_abort: np.ndarray = field(init=False, repr=False)
     _pass_obs: np.ndarray = field(init=False, repr=False)
     _built: bool = field(default=False, init=False)
 
@@ -59,7 +61,7 @@ class HNSWIndex:
         self.vectors = np.ascontiguousarray(vecs)
         n = self.vectors.shape[0]
         m_max0 = self.m * 2
-        cap = max(self.ef_construction * 16, 1024)
+        cap = max(self.ef_construction * 32, 4096)
         self.neigh0 = np.full((n, m_max0), -1, dtype=np.int32)
         self.deg0 = np.zeros(n, dtype=np.int32)
         self.neigh_u = np.full((self.max_level_cap, n, self.m), -1, dtype=np.int32)
@@ -76,11 +78,12 @@ class HNSWIndex:
         self._entries = np.empty(64, dtype=np.int32)
         self._out_ids = np.empty(cap, dtype=np.int32)
         self._out_dists = np.empty(cap, dtype=np.float64)
-        scratch = max(m_max0 + 2, self.ef_construction + 2)
+        scratch = max(m_max0 + 2, self.ef_construction + 2, 64)
         self._scratch_ids = np.empty(scratch, dtype=np.int32)
         self._scratch_d = np.empty(scratch, dtype=np.float64)
         self._selected = np.empty(m_max0, dtype=np.int32)
         self._sprt_abort = np.zeros(1, dtype=np.int32)
+        self._budget_abort = np.zeros(1, dtype=np.int32)
         self._pass_obs = np.zeros(2, dtype=np.int32)
 
     @property
@@ -211,6 +214,8 @@ class HNSWIndex:
         bridge_neigh: np.ndarray | None = None,
         bridge_deg: np.ndarray | None = None,
         use_bridges: bool = False,
+        dist_budget: int = 0,
+        racorn_b: float = 2.0,
     ) -> tuple[np.ndarray, np.ndarray, SearchStats]:
         self._ensure_built()
         q = np.ascontiguousarray(query, dtype=np.float32)
@@ -267,6 +272,9 @@ class HNSWIndex:
             b_neigh,
             b_deg,
             bool(use_bridges),
+            int(dist_budget),
+            self._budget_abort,
+            float(racorn_b),
         )
         take = n_found if k is None else min(k, n_found)
         ids = self._out_ids[:take].copy()
@@ -275,6 +283,7 @@ class HNSWIndex:
             dist_evals=int(self._dist_evals[0]),
             hops=int(self._hops[0]),
             sprt_abort=bool(self._sprt_abort[0]),
+            budget_abort=bool(self._budget_abort[0]),
             sprt_passes=int(self._pass_obs[0]),
             sprt_obs=int(self._pass_obs[1]),
         )

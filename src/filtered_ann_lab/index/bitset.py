@@ -11,7 +11,7 @@ from filtered_ann_lab.index.kernels import MODE_BITSET
 class BitsetHNSW:
     name = "BitsetHNSW"
 
-    def __init__(self, index: HNSWIndex, ef_search: int = 64) -> None:
+    def __init__(self, index: HNSWIndex, ef_search: int = 100) -> None:
         self.index = index
         self.ef_search = ef_search
 
