@@ -225,15 +225,26 @@ def _select_pareto_point(
 ) -> dict[str, Any]:
     eligible = [row for row in config_rows if float(row["min_recall"]) + 1e-12 >= target]
     achieved = bool(eligible)
-    pool = eligible if eligible else config_rows
-    best = min(
-        pool,
-        key=lambda row: (
-            float(row["mean_p50_ms"]),
-            -float(row["min_recall"]),
-            -float(row["mean_recall"]),
-        ),
-    )
+    if eligible:
+        pool = eligible
+        best = min(
+            pool,
+            key=lambda row: (
+                float(row["mean_p50_ms"]),
+                -float(row["min_recall"]),
+                -float(row["mean_recall"]),
+            ),
+        )
+    else:
+        # Misses report the highest min-cell recall actually reached, then latency.
+        best = max(
+            config_rows,
+            key=lambda row: (
+                float(row["min_recall"]),
+                float(row["mean_recall"]),
+                -float(row["mean_p50_ms"]),
+            ),
+        )
     out = dict(best)
     out["target_recall"] = float(target)
     out["achieved"] = achieved

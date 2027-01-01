@@ -1231,9 +1231,9 @@ def _render_winner_matrix(title: str, matrix: dict[str, Any], row_label: str) ->
     if cells:
         first = next(iter(cells.values()))
         tiers = list((first.get("tiers") or {}).keys())
-    header = f"| {row_label} | N | k | " + " | ".join(f"R≥{t}" for t in tiers) + " |"
+    header = f"| {row_label} | N | " + " | ".join(f"R≥{t}" for t in tiers) + " |"
     lines.append(header)
-    lines.append("|" + "---|" * (3 + len(tiers)))
+    lines.append("|" + "---|" * (2 + len(tiers)))
     for row_id, row in cells.items():
         wins = (matrix.get("winners") or {}).get(row_id) or {}
         bits = []
@@ -1244,7 +1244,7 @@ def _render_winner_matrix(title: str, matrix: dict[str, Any], row_label: str) ->
             else:
                 bits.append(f"{win['method']} {win['p50_ms']:.3f} ms")
         lines.append(
-            f"| {row_id} | {row.get('n_vectors')} | {row.get('k')} | " + " | ".join(bits) + " |"
+            f"| {row_id} | {row.get('n_vectors')} | " + " | ".join(bits) + " |"
         )
     lines.append("")
     return lines
