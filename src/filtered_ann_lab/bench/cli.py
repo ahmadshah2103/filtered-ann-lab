@@ -13,6 +13,7 @@ from filtered_ann_lab.bench.runner import run_benchmark
 from filtered_ann_lab.bench.v5 import run_v5_benchmark
 from filtered_ann_lab.bench.v6 import run_v6_benchmark
 from filtered_ann_lab.bench.v7 import run_v7_benchmark
+from filtered_ann_lab.bench.v8 import run_v8_benchmark
 from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES
 from filtered_ann_lab.workloads.vectors import DATASET_KINDS
 
@@ -41,7 +42,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json-output", type=str, default=None)
     p.add_argument("--run-root", type=str, default="benchmarks/runs")
     p.add_argument("--version-tag", type=str, default="v4")
-    p.add_argument("--suite", type=str, default="v4", choices=("v4", "v5", "v6", "v7"))
+    p.add_argument("--suite", type=str, default="v4", choices=("v4", "v5", "v6", "v7", "v8"))
+    p.add_argument("--million-n", type=int, default=1_000_000)
+    p.add_argument("--million-dim", type=int, default=128)
+    p.add_argument("--million-queries", type=int, default=30)
+    p.add_argument("--million-ef-construction", type=int, default=128)
+    p.add_argument("--skip-million", action="store_true")
     p.add_argument("--skip-probe", action="store_true")
     p.add_argument("--probe-n", type=int, default=1_000_000)
     p.add_argument("--probe-queries", type=int, default=20)
@@ -208,8 +214,65 @@ def _run_v7(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_v8(args: argparse.Namespace) -> int:
+    scale_ns = tuple(int(x.strip()) for x in args.scale_ns.split(",") if x.strip())
+    results = run_v8_benchmark(
+        n_vectors=args.n_vectors,
+        dim=args.dim,
+        n_queries=args.queries,
+        scale_queries=args.scale_queries,
+        k=args.k,
+        m=args.m,
+        ef_construction=args.ef_construction,
+        scale_ef_construction=args.scale_ef_construction,
+        ef_search=args.ef_search,
+        seed=args.seed,
+        scale_ns=scale_ns,
+        exact_scan_threshold=args.exact_scan_threshold,
+        rerank_k=args.rerank_k,
+        run_real=not args.skip_real,
+        run_million=not args.skip_million,
+        million_n=args.million_n,
+        million_dim=args.million_dim,
+        million_queries=args.million_queries,
+        million_ef_construction=args.million_ef_construction,
+        real_cache_dir=args.real_cache_dir,
+    )
+    report_md = render_report(results)
+    out = write_report(results, args.output)
+    print(f"Wrote {out}")
+    version = "v8"
+    if not args.no_archive:
+        run_dir = write_run_archive(
+            results,
+            report_md,
+            root=args.run_root,
+            version=version,
+        )
+        print(f"Archived immutable run to {run_dir}")
+    print(
+        f"v8 scale_ns={','.join(str(n) for n in scale_ns)} D={args.dim}  "
+        f"wall={results['meta']['wall_seconds']:.2f}s"
+    )
+    real = results["meta"].get("real_embedding") or {}
+    if real.get("ok"):
+        print(
+            f"  real: {real.get('dataset_name')} {real.get('source_url')} "
+            f"sha256={real.get('sha256')}"
+        )
+    elif real.get("attempted"):
+        print(f"  real: FAILED {real.get('error')}")
+    for item in results.get("verdict", []):
+        print(f"  {item}")
+    if args.json_output:
+        Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.suite == "v8":
+        return _run_v8(args)
     if args.suite == "v7":
         return _run_v7(args)
     if args.suite == "v6":
@@ -285,6 +348,13 @@ def main_v7(argv: list[str] | None = None) -> int:
     args = list(argv) if argv is not None else sys.argv[1:]
     if "--suite" not in args:
         args = ["--suite", "v7", *args]
+    return main(args)
+
+
+def main_v8(argv: list[str] | None = None) -> int:
+    args = list(argv) if argv is not None else sys.argv[1:]
+    if "--suite" not in args:
+        args = ["--suite", "v8", *args]
     return main(args)
 
 
