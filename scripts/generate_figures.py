@@ -74,44 +74,74 @@ def plot_pareto(runs_root: Path, out_dir: Path) -> list[Path]:
     if not series:
         raise FileNotFoundError("no v4/v6 results.json found for pareto figure")
 
-    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.6), sharey=True)
+    keep = (
+        "ExactSIMD",
+        "BitsetHNSW",
+        "RACORN1",
+        "BudgetQuantHNSW",
+        "AtlasBudgetQuantHNSW",
+        "AtlasAdaptiveHNSW+QuantCutover",
+        "CostBoundedAdaptiveHNSW+Teleport+QuantCutover",
+    )
+    markers = {
+        "v4 hard_intrinsic": "s",
+        "v6 hard_intrinsic": "o",
+    }
+    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.8), sharey=True)
+    seen_methods: set[str] = set()
+    seen_series: set[str] = set()
     for ax, metric, title in (
         (axes[0], "p50_ms", "Recall@10 vs p50 latency"),
         (axes[1], "p99_ms", "Recall@10 vs p99 latency"),
     ):
         for label, rows in series:
-            marker = "o" if label.startswith("v6") else "s"
+            marker = markers.get(label, "^")
             for row in rows:
                 method = row["method"]
-                if method not in (
-                    "ExactSIMD",
-                    "BitsetHNSW",
-                    "RACORN1",
-                    "BudgetQuantHNSW",
-                    "AtlasBudgetQuantHNSW",
-                    "AtlasAdaptiveHNSW+QuantCutover",
-                    "CostBoundedAdaptiveHNSW+Teleport+QuantCutover",
-                ):
+                if method not in keep:
                     continue
                 ax.scatter(
                     row[metric],
                     row["recall"],
-                    s=46,
+                    s=52,
                     marker=marker,
                     color=METHOD_COLORS.get(method, "#333333"),
-                    label=f"{method} ({label})" if metric == "p50_ms" else None,
                     alpha=0.9,
                     edgecolors="black",
                     linewidths=0.3,
                 )
+                if metric == "p50_ms" and method not in seen_methods:
+                    ax.scatter(
+                        [],
+                        [],
+                        s=52,
+                        marker="o",
+                        color=METHOD_COLORS.get(method, "#333333"),
+                        edgecolors="black",
+                        linewidths=0.3,
+                        label=method,
+                    )
+                    seen_methods.add(method)
+            if metric == "p50_ms" and label not in seen_series:
+                ax.scatter(
+                    [],
+                    [],
+                    s=52,
+                    marker=marker,
+                    color="#666666",
+                    edgecolors="black",
+                    linewidths=0.3,
+                    label=label,
+                )
+                seen_series.add(label)
         ax.set_xlabel(f"{metric.replace('_ms', '')} latency (ms)")
         ax.set_title(title)
         ax.grid(True, alpha=0.3)
-        ax.set_ylim(0.90, 1.005)
+        ax.set_ylim(0.88, 1.01)
     axes[0].set_ylabel("Recall@10")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=7, frameon=False)
-    fig.tight_layout(rect=(0, 0.16, 1, 1))
+    fig.tight_layout(rect=(0, 0.18, 1, 1))
     return _save(fig, out_dir, "pareto_recall_latency")
 
 

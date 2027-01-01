@@ -1,0 +1,283 @@
+{
+  "git_sha": "12fda9ff35eb9e96cc93bc1ec847c05fe41d6d2a",
+  "version": "v6",
+  "timestamp_utc": "2027-01-01T14:12:11Z",
+  "random_seed": 0,
+  "datasets": [
+    {
+      "name": "hard_intrinsic",
+      "n_vectors": 50000,
+      "dim": 384,
+      "n_queries": 50,
+      "unfiltered_recall": 0.968,
+      "build_time_s": 85.84206419399999,
+      "build_wall_s": 85.84206419399999,
+      "build_cpu_s": 85.83120156300001,
+      "atlas_k": 514,
+      "source": {}
+    },
+    {
+      "name": "glove-100-angular",
+      "n_vectors": 50000,
+      "dim": 100,
+      "n_queries": 50,
+      "unfiltered_recall": 0.772,
+      "build_time_s": 30.337042498000073,
+      "build_wall_s": 30.337042498000073,
+      "build_cpu_s": 30.539827236999997,
+      "atlas_k": 514,
+      "source": {
+        "dataset_name": "glove-100-angular",
+        "source_url": "https://ann-benchmarks.com/glove-100-angular.hdf5",
+        "local_path": "/tmp/ann-data/glove-100-angular.hdf5",
+        "sha256": "544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4",
+        "file_bytes": 485413888,
+        "n_vectors": 50000,
+        "dim": 100,
+        "n_queries": 50,
+        "metric": "angular",
+        "source_train_count": 1183514,
+        "source_test_count": 10000,
+        "source_dim": 100,
+        "distance": "angular",
+        "subset_n": 50000,
+        "subset_q": 50,
+        "unit_normalized": true,
+        "attempted": true,
+        "ok": true
+      }
+    }
+  ],
+  "hnsw_params": {
+    "M": 16,
+    "efConstruction": 200,
+    "efSearch": 100
+  },
+  "cpu_model": "Intel(R) Xeon(R) Processor",
+  "ram_total_bytes": 16780632064,
+  "python_version": "3.12.3",
+  "numpy_version": "2.5.5",
+  "pyroaring_version": "1.2.0",
+  "build_time_s": 116.17910669200006,
+  "build_wall_s": 116.17910669200006,
+  "build_cpu_s": 116.3710288,
+  "total_wall_time_s": 581.4138746640001,
+  "real_embedding": {
+    "dataset_name": "glove-100-angular",
+    "source_url": "https://ann-benchmarks.com/glove-100-angular.hdf5",
+    "sha256": "544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4",
+    "file_bytes": 485413888,
+    "n_vectors": 50000,
+    "dim": 100,
+    "n_queries": 50,
+    "source_train_count": 1183514,
+    "source_test_count": 10000,
+    "source_dim": 100,
+    "ok": true,
+    "error": null
+  },
+  "storage": {
+    "hard_intrinsic": {
+      "components": {
+        "hnsw_graph": {
+          "raw_bytes": 34001750,
+          "compressed_bytes": 4237258
+        },
+        "fp32_vectors": {
+          "raw_bytes": 76800268,
+          "compressed_bytes": 71129485
+        },
+        "roaring_predicate_index": {
+          "raw_bytes": 1968224,
+          "compressed_bytes": 1315681
+        },
+        "quant_1bit_sidecar": {
+          "raw_bytes": 2400266,
+          "compressed_bytes": 2400978
+        },
+        "anchor_atlas": {
+          "raw_bytes": 900316,
+          "compressed_bytes": 848203
+        },
+        "ivf_lists": {
+          "raw_bytes": 0,
+          "compressed_bytes": 0
+        }
+      },
+      "by_method": {
+        "ExactSIMD": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 78768492,
+          "compressed_bytes": 72445166,
+          "ratio_vs_plain_hnsw_raw": 0.7108940199988054,
+          "ratio_vs_plain_hnsw_compressed": 0.9612351962721807,
+          "ratio_vs_fp32_raw": 1.0256278272362278,
+          "ratio_vs_fp32_compressed": 1.018496984759555
+        },
+        "BitsetHNSW": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 112770242,
+          "compressed_bytes": 76682424,
+          "ratio_vs_plain_hnsw_raw": 1.017763430987331,
+          "ratio_vs_plain_hnsw_compressed": 1.0174570499882156,
+          "ratio_vs_fp32_raw": 1.468357402086149,
+          "ratio_vs_fp32_compressed": 1.0780680332495027
+        },
+        "RACORN1": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 112770242,
+          "compressed_bytes": 76682424,
+          "ratio_vs_plain_hnsw_raw": 1.017763430987331,
+          "ratio_vs_plain_hnsw_compressed": 1.0174570499882156,
+          "ratio_vs_fp32_raw": 1.468357402086149,
+          "ratio_vs_fp32_compressed": 1.0780680332495027
+        },
+        "BudgetQuantHNSW": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar"
+          ],
+          "raw_bytes": 115170508,
+          "compressed_bytes": 79083402,
+          "ratio_vs_plain_hnsw_raw": 1.0394260869869716,
+          "ratio_vs_plain_hnsw_compressed": 1.0493143109554304,
+          "ratio_vs_fp32_raw": 1.4996107565666308,
+          "ratio_vs_fp32_compressed": 1.1118230646545522
+        },
+        "AtlasBudgetQuantHNSW": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+            "anchor_atlas"
+          ],
+          "raw_bytes": 116070824,
+          "compressed_bytes": 79931605,
+          "ratio_vs_plain_hnsw_raw": 1.0475515346660924,
+          "ratio_vs_plain_hnsw_compressed": 1.0605686516133515,
+          "ratio_vs_fp32_raw": 1.5113335802421939,
+          "ratio_vs_fp32_compressed": 1.1237478381855288
+        }
+      },
+      "plain_hnsw_raw_bytes": 110802018,
+      "plain_hnsw_compressed_bytes": 75366743,
+      "fp32_raw_bytes": 76800268,
+      "fp32_compressed_bytes": 71129485
+    },
+    "glove-100-angular": {
+      "components": {
+        "hnsw_graph": {
+          "raw_bytes": 34001750,
+          "compressed_bytes": 4267774
+        },
+        "fp32_vectors": {
+          "raw_bytes": 20000268,
+          "compressed_bytes": 18577009
+        },
+        "roaring_predicate_index": {
+          "raw_bytes": 1963844,
+          "compressed_bytes": 1309296
+        },
+        "quant_1bit_sidecar": {
+          "raw_bytes": 800266,
+          "compressed_bytes": 691814
+        },
+        "anchor_atlas": {
+          "raw_bytes": 316412,
+          "compressed_bytes": 306576
+        },
+        "ivf_lists": {
+          "raw_bytes": 0,
+          "compressed_bytes": 0
+        }
+      },
+      "by_method": {
+        "ExactSIMD": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 21964112,
+          "compressed_bytes": 19886305,
+          "ratio_vs_plain_hnsw_raw": 0.40672761525319295,
+          "ratio_vs_plain_hnsw_compressed": 0.8704965593238508,
+          "ratio_vs_fp32_raw": 1.098190884242151,
+          "ratio_vs_fp32_compressed": 1.0704793758780007
+        },
+        "BitsetHNSW": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 55965862,
+          "compressed_bytes": 24154079,
+          "ratio_vs_plain_hnsw_raw": 1.036366122466016,
+          "ratio_vs_plain_hnsw_compressed": 1.0573126914797133,
+          "ratio_vs_fp32_raw": 2.7982556033749146,
+          "ratio_vs_fp32_compressed": 1.300213559674757
+        },
+        "RACORN1": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 55965862,
+          "compressed_bytes": 24154079,
+          "ratio_vs_plain_hnsw_raw": 1.036366122466016,
+          "ratio_vs_plain_hnsw_compressed": 1.0573126914797133,
+          "ratio_vs_fp32_raw": 2.7982556033749146,
+          "ratio_vs_fp32_compressed": 1.300213559674757
+        },
+        "BudgetQuantHNSW": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar"
+          ],
+          "raw_bytes": 56766128,
+          "compressed_bytes": 24845893,
+          "ratio_vs_plain_hnsw_raw": 1.0511853094082522,
+          "ratio_vs_plain_hnsw_compressed": 1.0875959294513762,
+          "ratio_vs_fp32_raw": 2.8382683672038795,
+          "ratio_vs_fp32_compressed": 1.337453892604563
+        },
+        "AtlasBudgetQuantHNSW": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+            "anchor_atlas"
+          ],
+          "raw_bytes": 57082540,
+          "compressed_bytes": 25152469,
+          "ratio_vs_plain_hnsw_raw": 1.0570445719269232,
+          "ratio_vs_plain_hnsw_compressed": 1.1010158862091184,
+          "ratio_vs_fp32_raw": 2.85408875521068,
+          "ratio_vs_fp32_compressed": 1.3539568721746327
+        }
+      },
+      "plain_hnsw_raw_bytes": 54002018,
+      "plain_hnsw_compressed_bytes": 22844783,
+      "fp32_raw_bytes": 20000268,
+      "fp32_compressed_bytes": 18577009
+    }
+  }
+}
