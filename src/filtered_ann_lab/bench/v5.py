@@ -545,8 +545,15 @@ def _ablation_verdict(ablation: dict[str, Any]) -> list[str]:
     lines.append(
         f"False-alarm FP cutover: WaldSPRT {100.0 * w['false_alarm']['fp']:.2f}% vs "
         f"NaiveWindow {100.0 * n['false_alarm']['fp']:.2f}%; "
+        f"uncorrelated detector fire WaldSPRT {100.0 * w['false_alarm']['fire']:.1f}% vs "
+        f"NaiveWindow {100.0 * n['false_alarm']['fire']:.1f}%; "
         f"uncorrelated p50 WaldSPRT {w['false_alarm']['p50_ms']:.3f} ms vs "
         f"NaiveWindow {n['false_alarm']['p50_ms']:.3f} ms."
+    )
+    lines.append(
+        "Time-to-detect is averaged only over queries where the detector itself fired. "
+        "WaldSPRT uses the v4 first-window rule (W=24) and then stops observing, so a low "
+        "trap fire rate means most trap queries fall through to the hard work-budget backstop."
     )
 
     fire_delta = n["trap"]["fire"] - w["trap"]["fire"]
@@ -568,14 +575,25 @@ def _ablation_verdict(ablation: dict[str, Any]) -> list[str]:
         wald_wins.append(f"uncorrelated p50 {fa_p50_delta:.3f} ms faster")
     elif fa_p50_delta < -0.15:
         naive_wins.append(f"uncorrelated p50 {-fa_p50_delta:.3f} ms faster")
-    if ttd_eval_delta > 5.0:
-        wald_wins.append(f"time-to-detect {ttd_eval_delta:.1f} evals earlier")
-    elif ttd_eval_delta < -5.0:
-        naive_wins.append(f"time-to-detect {-ttd_eval_delta:.1f} evals earlier")
+    # TTD is conditional on detector fire. Do not credit a detector that rarely fires
+    # with a faster detect time; fire rate is the detection metric.
     if fire_delta > 0.05:
         naive_wins.append(f"trap detector fire {100.0 * fire_delta:.1f} pp higher")
     elif fire_delta < -0.05:
         wald_wins.append(f"trap detector fire {100.0 * -fire_delta:.1f} pp higher")
+    elif ttd_eval_delta > 5.0:
+        wald_wins.append(f"time-to-detect {ttd_eval_delta:.1f} evals earlier")
+    elif ttd_eval_delta < -5.0:
+        naive_wins.append(f"time-to-detect {-ttd_eval_delta:.1f} evals earlier")
+    fa_fire_delta = n["false_alarm"]["fire"] - w["false_alarm"]["fire"]
+    if fa_fire_delta > 0.05:
+        wald_wins.append(
+            f"uncorrelated detector fire {100.0 * fa_fire_delta:.1f} pp lower"
+        )
+    elif fa_fire_delta < -0.05:
+        naive_wins.append(
+            f"uncorrelated detector fire {100.0 * -fa_fire_delta:.1f} pp lower"
+        )
 
     if not wald_wins and not naive_wins:
         verdict = (

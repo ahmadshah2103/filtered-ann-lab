@@ -1,0 +1,72 @@
+{
+  "git_sha": "f246dc394f4c64dc2c7d15f4b6786c2f936e46dc",
+  "version": "v5",
+  "timestamp_utc": "2027-01-01T13:18:31Z",
+  "random_seed": 0,
+  "ablation": {
+    "n_vectors": 50000,
+    "dim": 384,
+    "n_queries": 50,
+    "unfiltered_recall": 0.968,
+    "build_time_s": 85.21532308600001,
+    "atlas_bytes": 908008,
+    "sidecar_bytes": 2400000,
+    "M": 16,
+    "efConstruction": 200,
+    "efSearch": 100
+  },
+  "scaling": [
+    {
+      "n_vectors": 50000,
+      "dim": 384,
+      "n_queries": 30,
+      "M": 16,
+      "efConstruction": 128,
+      "efSearch": 100,
+      "unfiltered_recall": 0.9866666666666667,
+      "build_time_s": 70.22945975000005,
+      "atlas_k": 514
+    },
+    {
+      "n_vectors": 100000,
+      "dim": 384,
+      "n_queries": 30,
+      "M": 16,
+      "efConstruction": 128,
+      "efSearch": 100,
+      "unfiltered_recall": 0.9533333333333334,
+      "build_time_s": 151.19743686900006,
+      "atlas_k": 727
+    },
+    {
+      "n_vectors": 200000,
+      "dim": 384,
+      "n_queries": 30,
+      "M": 16,
+      "efConstruction": 128,
+      "efSearch": 100,
+      "unfiltered_recall": 0.8733333333333333,
+      "build_time_s": 330.527398058,
+      "atlas_k": 1029
+    }
+  ],
+  "hnsw_params": {
+    "ablation": {
+      "M": 16,
+      "efConstruction": 200,
+      "efSearch": 100
+    },
+    "scaling": {
+      "M": 16,
+      "efConstruction": 128,
+      "efSearch": 100
+    }
+  },
+  "cpu_model": "Intel(R) Xeon(R) Processor",
+  "ram_total_bytes": 16780632064,
+  "python_version": "3.12.3",
+  "numpy_version": "1.26.4",
+  "pyroaring_version": "1.2.0",
+  "build_time_s": 637.1696177630001,
+  "total_wall_time_s": 943.634157628
+}

@@ -263,6 +263,14 @@ def render_v5_report(results: dict[str, Any]) -> str:
                 f"{_fmt_rate(row['midsearch_cutover_rate'])} |"
             )
     lines.append("")
+    lines.append(
+        "False-positive cutover is the share of uncorrelated queries that took a mid-search "
+        "cutover (detector or hard budget) when UpfrontOnly HNSW already returned Recall@10 = 1. "
+        "Detector fire is reported separately because the shared `alpha_lat` budget can cut over "
+        "even when the collapse detector stays quiet. Time-to-detect averages hops and distance "
+        "evaluations only over queries where that policy's trigger fired."
+    )
+    lines.append("")
     lines.append("### Honest verdict")
     lines.append("")
     for item in results.get("verdict", []):

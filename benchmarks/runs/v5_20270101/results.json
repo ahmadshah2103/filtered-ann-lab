@@ -1,0 +1,1718 @@
+{
+  "meta": {
+    "version": "v5",
+    "dim": 384,
+    "seed": 0,
+    "k": 10,
+    "m": 16,
+    "ef_search": 100,
+    "ablation_n": 50000,
+    "ablation_q": 50,
+    "ablation_ef_construction": 200,
+    "scale_q": 30,
+    "scale_ns": [
+      50000,
+      100000,
+      200000
+    ],
+    "scale_ef_construction": 128,
+    "n_vectors": 50000,
+    "n_queries": 50,
+    "ef_construction": 200,
+    "wall_seconds": 943.634157628,
+    "build_seconds": 637.1696177630001,
+    "timing_boundary": "Every method is charged identically for runtime Roaring predicate evaluation, match-id materialization, and mask fill, then for the search itself. Reported latency is end-to-end query time, not a pre-materialized match array.",
+    "sidecar_kind": "binary",
+    "rerank_k": 4000
+  },
+  "trigger_ablation": {
+    "meta": {
+      "dataset": "hard_intrinsic",
+      "n_vectors": 50000,
+      "dim": 384,
+      "n_queries": 50,
+      "k": 10,
+      "m": 16,
+      "ef_construction": 200,
+      "ef_search": 100,
+      "seed": 0,
+      "build_seconds": 85.21532308600001,
+      "atlas_build_seconds": 13.806202732999964,
+      "sidecar_build_seconds": 0.32065862100000686,
+      "unfiltered_recall": 0.968,
+      "exact_scan_threshold": 512,
+      "atlas_k": 514,
+      "atlas_bytes": 908008,
+      "sidecar_bytes": 2400000,
+      "graph_bytes": 34000000,
+      "fp32_vector_bytes": 76800000,
+      "timing_boundary": "Every method is charged identically for runtime Roaring predicate evaluation, match-id materialization, and mask fill, then for the search itself. Reported latency is end-to-end query time, not a pre-materialized match array.",
+      "predicate_type": "equality",
+      "naive_window": 30,
+      "naive_threshold": 0.05,
+      "policies": [
+        "WaldSPRT",
+        "NaiveWindow",
+        "BudgetOnly",
+        "UpfrontOnly"
+      ]
+    },
+    "trap_checks": {
+      "0.15": {
+        "local_k": 500,
+        "mean_local_match_rate": 0.0,
+        "max_local_match_rate": 0.0,
+        "mean_global_selectivity": 0.15
+      },
+      "0.25": {
+        "local_k": 500,
+        "mean_local_match_rate": 0.0,
+        "max_local_match_rate": 0.0,
+        "mean_global_selectivity": 0.25
+      }
+    },
+    "cells": {
+      "extreme_trap|trap|0.15": {
+        "regime": "extreme_trap",
+        "family": "trap",
+        "selectivity": 0.15,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 0.986,
+            "p50_ms": 4.083976499941855,
+            "p99_ms": 4.797783180034684,
+            "mean_dist_evals": 14237.5,
+            "n": 50,
+            "detector_fire_rate": 0.04,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 1.0,
+            "mean_time_to_detect_evals": 63.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.15
+          },
+          "NaiveWindow": {
+            "recall": 0.9840000000000001,
+            "p50_ms": 4.431215999943561,
+            "p99_ms": 4.546346780035719,
+            "mean_dist_evals": 14771.64,
+            "n": 50,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 2.64,
+            "mean_time_to_detect_evals": 172.14,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.15
+          },
+          "BudgetOnly": {
+            "recall": 0.986,
+            "p50_ms": 4.0167305000409215,
+            "p99_ms": 4.154057959995043,
+            "mean_dist_evals": 14216.9,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 223.76,
+            "mean_time_to_detect_evals": 3750.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.15
+          },
+          "UpfrontOnly": {
+            "recall": 0.48200000000000004,
+            "p50_ms": 3.5593889999745443,
+            "p99_ms": 4.017730759984487,
+            "mean_dist_evals": 12920.54,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.15
+          }
+        }
+      },
+      "extreme_trap|trap|0.25": {
+        "regime": "extreme_trap",
+        "family": "trap",
+        "selectivity": 0.25,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 0.966,
+            "p50_ms": 5.502392999972017,
+            "p99_ms": 6.5128071499805165,
+            "mean_dist_evals": 21350.3,
+            "n": 50,
+            "detector_fire_rate": 0.16,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 1.0,
+            "mean_time_to_detect_evals": 84.375,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.25
+          },
+          "NaiveWindow": {
+            "recall": 0.966,
+            "p50_ms": 5.967330000032689,
+            "p99_ms": 6.887682739962883,
+            "mean_dist_evals": 21898.42,
+            "n": 50,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 13.96,
+            "mean_time_to_detect_evals": 437.64,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.25
+          },
+          "BudgetOnly": {
+            "recall": 0.966,
+            "p50_ms": 6.000627499986422,
+            "p99_ms": 6.7661980900629715,
+            "mean_dist_evals": 21263.16,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 391.92,
+            "mean_time_to_detect_evals": 6250.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.25
+          },
+          "UpfrontOnly": {
+            "recall": 0.428,
+            "p50_ms": 4.048478500010333,
+            "p99_ms": 4.497595579915696,
+            "mean_dist_evals": 10137.42,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.25
+          }
+        }
+      },
+      "uncorrelated|false_alarm|0.15": {
+        "regime": "uncorrelated",
+        "family": "false_alarm",
+        "selectivity": 0.15,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 1.0,
+            "p50_ms": 3.039532999991934,
+            "p99_ms": 3.2910080999795355,
+            "mean_dist_evals": 14181.08,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.7,
+            "false_positive_cutover_rate": 0.7,
+            "false_positive_among_success": 1.0,
+            "mean_selectivity": 0.1501004
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 3.4537000000227636,
+            "p99_ms": 3.596240460010449,
+            "mean_dist_evals": 14762.16,
+            "n": 50,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 4.88,
+            "mean_time_to_detect_evals": 271.4,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.7,
+            "false_positive_cutover_rate": 0.7,
+            "false_positive_among_success": 1.0,
+            "mean_selectivity": 0.1501004
+          },
+          "BudgetOnly": {
+            "recall": 1.0,
+            "p50_ms": 3.099383500057229,
+            "p99_ms": 3.45823802003224,
+            "mean_dist_evals": 14181.08,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 225.14,
+            "mean_time_to_detect_evals": 3752.28,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.7,
+            "false_positive_cutover_rate": 0.7,
+            "false_positive_among_success": 1.0,
+            "mean_selectivity": 0.1501004
+          },
+          "UpfrontOnly": {
+            "recall": 0.9520000000000001,
+            "p50_ms": 2.902008000035039,
+            "p99_ms": 3.3960617600644127,
+            "mean_dist_evals": 9740.6,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.7,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501004
+          }
+        }
+      },
+      "uncorrelated|false_alarm|0.25": {
+        "regime": "uncorrelated",
+        "family": "false_alarm",
+        "selectivity": 0.25,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 0.992,
+            "p50_ms": 8.191727499990975,
+            "p99_ms": 11.178982939998146,
+            "mean_dist_evals": 15388.3,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.62,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 31,
+            "hnsw_success_rate": 0.74,
+            "false_positive_cutover_rate": 0.42,
+            "false_positive_among_success": 0.5675675675675675,
+            "mean_selectivity": 0.2500912
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 7.611552500009111,
+            "p99_ms": 8.88512284998228,
+            "mean_dist_evals": 22189.64,
+            "n": 50,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 96.54,
+            "mean_time_to_detect_evals": 1791.6,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.74,
+            "false_positive_cutover_rate": 0.74,
+            "false_positive_among_success": 1.0,
+            "mean_selectivity": 0.2500912
+          },
+          "BudgetOnly": {
+            "recall": 0.992,
+            "p50_ms": 7.257037500039587,
+            "p99_ms": 7.983598879943656,
+            "mean_dist_evals": 15388.3,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.62,
+            "mean_time_to_detect_hops": 385.06451612903226,
+            "mean_time_to_detect_evals": 6251.806451612903,
+            "n_triggers": 31,
+            "hnsw_success_rate": 0.74,
+            "false_positive_cutover_rate": 0.42,
+            "false_positive_among_success": 0.5675675675675675,
+            "mean_selectivity": 0.2500912
+          },
+          "UpfrontOnly": {
+            "recall": 0.9620000000000001,
+            "p50_ms": 3.368026499970256,
+            "p99_ms": 4.145655490018498,
+            "mean_dist_evals": 6459.6,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.74,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2500912
+          }
+        }
+      },
+      "adversarial|standard|0.1": {
+        "regime": "adversarial",
+        "family": "standard",
+        "selectivity": 0.1,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 1.0,
+            "p50_ms": 2.8801675000522664,
+            "p99_ms": 4.092912960061312,
+            "mean_dist_evals": 9738.68,
+            "n": 50,
+            "detector_fire_rate": 0.16,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 1.0,
+            "mean_time_to_detect_evals": 123.75,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1000876
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 3.0680110000389504,
+            "p99_ms": 3.4150633499609735,
+            "mean_dist_evals": 10193.9,
+            "n": 50,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 2.12,
+            "mean_time_to_detect_evals": 142.82,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1000876
+          },
+          "BudgetOnly": {
+            "recall": 1.0,
+            "p50_ms": 2.6665794999303216,
+            "p99_ms": 2.7928856200139762,
+            "mean_dist_evals": 9653.5,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 128.92,
+            "mean_time_to_detect_evals": 2501.98,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1000876
+          },
+          "UpfrontOnly": {
+            "recall": 0.934,
+            "p50_ms": 5.170002499994553,
+            "p99_ms": 6.015838319996192,
+            "mean_dist_evals": 13003.22,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1000876
+          }
+        }
+      },
+      "adversarial|standard|0.15": {
+        "regime": "adversarial",
+        "family": "standard",
+        "selectivity": 0.15,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 1.0,
+            "p50_ms": 3.854246499997771,
+            "p99_ms": 5.609266029948682,
+            "mean_dist_evals": 14198.12,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501244
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 3.7960989999419326,
+            "p99_ms": 4.214953580058136,
+            "mean_dist_evals": 14779.44,
+            "n": 50,
+            "detector_fire_rate": 1.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 4.62,
+            "mean_time_to_detect_evals": 263.52,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501244
+          },
+          "BudgetOnly": {
+            "recall": 1.0,
+            "p50_ms": 3.330197999957818,
+            "p99_ms": 4.352150570000504,
+            "mean_dist_evals": 14198.12,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 1.0,
+            "mean_time_to_detect_hops": 224.82,
+            "mean_time_to_detect_evals": 3752.88,
+            "n_triggers": 50,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501244
+          },
+          "UpfrontOnly": {
+            "recall": 0.94,
+            "p50_ms": 3.315210500034027,
+            "p99_ms": 4.202382450017694,
+            "mean_dist_evals": 9645.84,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.1501244
+          }
+        }
+      },
+      "adversarial|standard|0.25": {
+        "regime": "adversarial",
+        "family": "standard",
+        "selectivity": 0.25,
+        "policies": {
+          "WaldSPRT": {
+            "recall": 0.9940000000000001,
+            "p50_ms": 5.567615499955991,
+            "p99_ms": 7.225307299942185,
+            "mean_dist_evals": 16195.86,
+            "n": 50,
+            "detector_fire_rate": 0.02,
+            "midsearch_cutover_rate": 0.68,
+            "mean_time_to_detect_hops": 1.0,
+            "mean_time_to_detect_evals": 82.0,
+            "n_triggers": 34,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2502012
+          },
+          "NaiveWindow": {
+            "recall": 1.0,
+            "p50_ms": 6.090384499998436,
+            "p99_ms": 6.576753179997468,
+            "mean_dist_evals": 21686.66,
+            "n": 50,
+            "detector_fire_rate": 0.98,
+            "midsearch_cutover_rate": 0.98,
+            "mean_time_to_detect_hops": 66.40816326530613,
+            "mean_time_to_detect_evals": 1302.1632653061224,
+            "n_triggers": 49,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2502012
+          },
+          "BudgetOnly": {
+            "recall": 0.9940000000000001,
+            "p50_ms": 5.619763500021691,
+            "p99_ms": 5.976567789956562,
+            "mean_dist_evals": 16184.86,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.68,
+            "mean_time_to_detect_hops": 389.6764705882353,
+            "mean_time_to_detect_evals": 6254.558823529412,
+            "n_triggers": 34,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2502012
+          },
+          "UpfrontOnly": {
+            "recall": 0.9740000000000001,
+            "p50_ms": 2.641584499997407,
+            "p99_ms": 3.3130798200068057,
+            "mean_dist_evals": 6369.96,
+            "n": 50,
+            "detector_fire_rate": 0.0,
+            "midsearch_cutover_rate": 0.0,
+            "mean_time_to_detect_hops": 0.0,
+            "mean_time_to_detect_evals": 0.0,
+            "n_triggers": 0,
+            "hnsw_success_rate": 0.0,
+            "false_positive_cutover_rate": 0.0,
+            "false_positive_among_success": 0.0,
+            "mean_selectivity": 0.2502012
+          }
+        }
+      }
+    },
+    "policies": [
+      "WaldSPRT",
+      "NaiveWindow",
+      "BudgetOnly",
+      "UpfrontOnly"
+    ]
+  },
+  "scaling_curve": {
+    "meta": {
+      "dataset": "hard_intrinsic",
+      "dim": 384,
+      "n_queries": 30,
+      "k": 10,
+      "m": 16,
+      "ef_construction": 128,
+      "ef_search": 100,
+      "seed": 0,
+      "ns": [
+        50000,
+        100000,
+        200000
+      ],
+      "selectivities": [
+        0.01,
+        0.05,
+        0.1,
+        0.25
+      ],
+      "regimes": [
+        "adversarial",
+        "uncorrelated"
+      ],
+      "methods": [
+        "ExactSIMD",
+        "BitsetHNSW",
+        "RACORN1",
+        "AtlasAdaptiveHNSW+QuantCutover"
+      ],
+      "predicate_type": "equality",
+      "timing_boundary": "Every method is charged identically for runtime Roaring predicate evaluation, match-id materialization, and mask fill, then for the search itself. Reported latency is end-to-end query time, not a pre-materialized match array.",
+      "note": "Scaling uses M=16, efConstruction=128, efSearch=100 so the 50K\u2013200K curve stays inside a practical CPU wall-time budget."
+    },
+    "by_n": {
+      "50000": {
+        "meta": {
+          "n_vectors": 50000,
+          "dim": 384,
+          "n_queries": 30,
+          "m": 16,
+          "ef_construction": 128,
+          "ef_search": 100,
+          "build_seconds": 70.22945975000005,
+          "unfiltered_recall": 0.9866666666666667,
+          "exact_scan_threshold": 512,
+          "atlas_k": 514
+        },
+        "cells": {
+          "adversarial": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 0.5751505000830548,
+                "p99_ms": 0.6065146300306878,
+                "mean_dist_evals": 500.46666666666664,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.87,
+                "p50_ms": 21.086561000004167,
+                "p99_ms": 24.631294190010067,
+                "mean_dist_evals": 32869.0,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.87,
+                "p50_ms": 10.964086000001316,
+                "p99_ms": 14.25404061994982,
+                "mean_dist_evals": 33438.066666666666,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 0.6177984999453656,
+                "p99_ms": 0.6756353800244597,
+                "mean_dist_evals": 500.46666666666664,
+                "n": 30
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 2.2935029999757717,
+                "p99_ms": 2.3878980799986493,
+                "mean_dist_evals": 2501.5666666666666,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.89,
+                "p50_ms": 14.317854000012176,
+                "p99_ms": 16.06123146999721,
+                "mean_dist_evals": 18385.133333333335,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.8833333333333333,
+                "p50_ms": 9.340133999955924,
+                "p99_ms": 10.747636809991263,
+                "mean_dist_evals": 18278.666666666668,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 3.027348499983873,
+                "p99_ms": 3.4766746199784393,
+                "mean_dist_evals": 3334.8,
+                "n": 30
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 4.250833500009321,
+                "p99_ms": 4.468436029992517,
+                "mean_dist_evals": 5003.366666666667,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9233333333333333,
+                "p50_ms": 9.397338500036767,
+                "p99_ms": 10.272103389991116,
+                "mean_dist_evals": 11993.7,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9233333333333333,
+                "p50_ms": 7.125233499948536,
+                "p99_ms": 7.894019269955379,
+                "mean_dist_evals": 12112.833333333334,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 4.423027500024546,
+                "p99_ms": 5.025933490016996,
+                "mean_dist_evals": 8809.0,
+                "n": 30
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 7.615191500008223,
+                "p99_ms": 8.242584069985242,
+                "mean_dist_evals": 12509.5,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9566666666666667,
+                "p50_ms": 5.371870500027853,
+                "p99_ms": 6.034862450014771,
+                "mean_dist_evals": 5451.5,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9566666666666667,
+                "p50_ms": 4.920091499968748,
+                "p99_ms": 5.70020335995423,
+                "mean_dist_evals": 5504.333333333333,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 6.815044500001477,
+                "p99_ms": 7.229935659933062,
+                "mean_dist_evals": 18722.833333333332,
+                "n": 30
+              }
+            }
+          },
+          "uncorrelated": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 0.29327800001510695,
+                "p99_ms": 0.3143920399634226,
+                "mean_dist_evals": 504.8666666666667,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.8666666666666667,
+                "p50_ms": 19.591949999949065,
+                "p99_ms": 23.752869039954025,
+                "mean_dist_evals": 32392.266666666666,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.87,
+                "p50_ms": 10.291546500013737,
+                "p99_ms": 13.804683359950335,
+                "mean_dist_evals": 32695.666666666668,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 0.32685500002571644,
+                "p99_ms": 0.35213382998676934,
+                "mean_dist_evals": 504.8666666666667,
+                "n": 30
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 1.605414499977087,
+                "p99_ms": 1.6577492999920196,
+                "mean_dist_evals": 2504.766666666667,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9,
+                "p50_ms": 10.850797499983855,
+                "p99_ms": 11.919773209970117,
+                "mean_dist_evals": 18082.933333333334,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9033333333333334,
+                "p50_ms": 6.612729999972089,
+                "p99_ms": 7.5673375000019405,
+                "mean_dist_evals": 17953.166666666668,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9966666666666666,
+                "p50_ms": 2.027916499969251,
+                "p99_ms": 2.5087178099579432,
+                "mean_dist_evals": 3387.633333333333,
+                "n": 30
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 3.143575999956738,
+                "p99_ms": 3.3033531199907884,
+                "mean_dist_evals": 5004.966666666666,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9433333333333334,
+                "p50_ms": 6.20476649999091,
+                "p99_ms": 7.361478630012925,
+                "mean_dist_evals": 11709.066666666668,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9433333333333334,
+                "p50_ms": 4.620151000040096,
+                "p99_ms": 5.118847750022724,
+                "mean_dist_evals": 11839.6,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 3.0952564999893184,
+                "p99_ms": 3.5766142800423495,
+                "mean_dist_evals": 8786.0,
+                "n": 30
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 6.667248999974618,
+                "p99_ms": 7.102486930034502,
+                "mean_dist_evals": 12504.7,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 4.606057499984217,
+                "p99_ms": 5.5173300700107575,
+                "mean_dist_evals": 5571.766666666666,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 4.578159499942558,
+                "p99_ms": 5.250756729936938,
+                "mean_dist_evals": 5621.333333333333,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 6.136025499984044,
+                "p99_ms": 7.0601886600104535,
+                "mean_dist_evals": 19234.333333333332,
+                "n": 30
+              }
+            }
+          }
+        },
+        "ram": {
+          "plain_hnsw_bytes": 34000000,
+          "fp32_vector_bytes": 76800000,
+          "graph_plus_vectors_bytes": 110800000,
+          "by_method": {
+            "ExactSIMD": {
+              "bytes": 76800000,
+              "ratio_vs_graph": 2.2588235294117647,
+              "ratio_vs_graph_fp32": 0.6931407942238267
+            },
+            "BitsetHNSW": {
+              "bytes": 110800000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "RACORN1": {
+              "bytes": 110800000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "AtlasAdaptiveHNSW+QuantCutover": {
+              "bytes": 116176232,
+              "ratio_vs_graph": 1.1581244705882352,
+              "ratio_vs_graph_fp32": 1.0485219494584836
+            }
+          },
+          "atlas_bytes": 908008,
+          "sidecar_bytes": 2400000,
+          "atlas_method_bytes": 39376232
+        },
+        "speedups": [
+          {
+            "regime": "adversarial",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 0.6177984999453656,
+            "exact_p50_ms": 0.5751505000830548,
+            "bitset_p50_ms": 21.086561000004167,
+            "speedup_vs_exact": 0.9309677834017364,
+            "speedup_vs_bitset": 34.131777597176
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 3.027348499983873,
+            "exact_p50_ms": 2.2935029999757717,
+            "bitset_p50_ms": 14.317854000012176,
+            "speedup_vs_exact": 0.7575946409830218,
+            "speedup_vs_bitset": 4.7295030618669935
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 4.423027500024546,
+            "exact_p50_ms": 4.250833500009321,
+            "bitset_p50_ms": 9.397338500036767,
+            "speedup_vs_exact": 0.9610687475910406,
+            "speedup_vs_bitset": 2.1246394014020074
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 6.815044500001477,
+            "exact_p50_ms": 7.615191500008223,
+            "bitset_p50_ms": 5.371870500027853,
+            "speedup_vs_exact": 1.1174089178737676,
+            "speedup_vs_bitset": 0.7882370393952217
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 0.32685500002571644,
+            "exact_p50_ms": 0.29327800001510695,
+            "bitset_p50_ms": 19.591949999949065,
+            "speedup_vs_exact": 0.8972724908354845,
+            "speedup_vs_bitset": 59.94079943218737
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 2.027916499969251,
+            "exact_p50_ms": 1.605414499977087,
+            "bitset_p50_ms": 10.850797499983855,
+            "speedup_vs_exact": 0.7916571022531892,
+            "speedup_vs_bitset": 5.350712171900758
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 3.0952564999893184,
+            "exact_p50_ms": 3.143575999956738,
+            "bitset_p50_ms": 6.20476649999091,
+            "speedup_vs_exact": 1.0156108225497908,
+            "speedup_vs_bitset": 2.0046049495453198
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 6.136025499984044,
+            "exact_p50_ms": 6.667248999974618,
+            "bitset_p50_ms": 4.606057499984217,
+            "speedup_vs_exact": 1.086574526131281,
+            "speedup_vs_bitset": 0.7506581418209874
+          }
+        ]
+      },
+      "100000": {
+        "meta": {
+          "n_vectors": 100000,
+          "dim": 384,
+          "n_queries": 30,
+          "m": 16,
+          "ef_construction": 128,
+          "ef_search": 100,
+          "build_seconds": 151.19743686900006,
+          "unfiltered_recall": 0.9533333333333334,
+          "exact_scan_threshold": 512,
+          "atlas_k": 727
+        },
+        "cells": {
+          "adversarial": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 1.2214394998864009,
+                "p99_ms": 1.302661599916064,
+                "mean_dist_evals": 1000.6,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.76,
+                "p50_ms": 36.8413020000844,
+                "p99_ms": 45.90927114997385,
+                "mean_dist_evals": 40916.066666666666,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.74,
+                "p50_ms": 26.03188499983844,
+                "p99_ms": 29.603949689992533,
+                "mean_dist_evals": 41406.76666666667,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 1.9124355001167714,
+                "p99_ms": 2.186184530050923,
+                "mean_dist_evals": 1724.0333333333333,
+                "n": 30
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 5.329364500084921,
+                "p99_ms": 5.563928629983366,
+                "mean_dist_evals": 5002.066666666667,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.8866666666666667,
+                "p50_ms": 17.355032000068604,
+                "p99_ms": 19.051581970086318,
+                "mean_dist_evals": 20780.6,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.8833333333333333,
+                "p50_ms": 13.997475499991197,
+                "p99_ms": 15.587994029933725,
+                "mean_dist_evals": 20672.166666666668,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9966666666666666,
+                "p50_ms": 5.719810000073267,
+                "p99_ms": 6.677087659936661,
+                "mean_dist_evals": 8724.633333333333,
+                "n": 30
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 9.105583000064144,
+                "p99_ms": 9.813619140013543,
+                "mean_dist_evals": 10004.466666666667,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9600000000000001,
+                "p50_ms": 13.6656029999358,
+                "p99_ms": 17.39768620997211,
+                "mean_dist_evals": 12262.366666666667,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9600000000000001,
+                "p50_ms": 11.989680499937094,
+                "p99_ms": 13.48250224008325,
+                "mean_dist_evals": 12352.333333333334,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 9.087342999919201,
+                "p99_ms": 9.889275050056767,
+                "mean_dist_evals": 16004.766666666666,
+                "n": 30
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 28.386647500042272,
+                "p99_ms": 33.331546009990234,
+                "mean_dist_evals": 25011.733333333334,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9700000000000001,
+                "p50_ms": 12.011190499947588,
+                "p99_ms": 13.146432320020267,
+                "mean_dist_evals": 4244.666666666667,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9700000000000001,
+                "p50_ms": 11.675785499960512,
+                "p99_ms": 14.572019800054932,
+                "mean_dist_evals": 4314.7,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.99,
+                "p50_ms": 14.08916999992016,
+                "p99_ms": 19.90639627012797,
+                "mean_dist_evals": 8901.2,
+                "n": 30
+              }
+            }
+          },
+          "uncorrelated": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 0.6806174999383074,
+                "p99_ms": 0.7210583500682333,
+                "mean_dist_evals": 1004.9,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.73,
+                "p50_ms": 27.175843500003793,
+                "p99_ms": 31.415700859959088,
+                "mean_dist_evals": 40091.433333333334,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.7566666666666666,
+                "p50_ms": 19.76461150002251,
+                "p99_ms": 23.88139752996267,
+                "mean_dist_evals": 40927.0,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 1.36582449999878,
+                "p99_ms": 1.5471556799707287,
+                "mean_dist_evals": 1802.7333333333333,
+                "n": 30
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 3.772416500055442,
+                "p99_ms": 4.42829086013262,
+                "mean_dist_evals": 5005.466666666666,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9233333333333333,
+                "p50_ms": 15.243656000052397,
+                "p99_ms": 18.27491350004493,
+                "mean_dist_evals": 20986.166666666668,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.91,
+                "p50_ms": 11.882936000006339,
+                "p99_ms": 13.669883110028422,
+                "mean_dist_evals": 20695.7,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9966666666666666,
+                "p50_ms": 4.0218059998551325,
+                "p99_ms": 4.604603609946025,
+                "mean_dist_evals": 8780.0,
+                "n": 30
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 7.447608500001479,
+                "p99_ms": 7.701845960129958,
+                "mean_dist_evals": 10004.2,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9366666666666668,
+                "p50_ms": 11.807968999960394,
+                "p99_ms": 13.446754589883767,
+                "mean_dist_evals": 12504.466666666667,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9366666666666668,
+                "p50_ms": 10.035199999947508,
+                "p99_ms": 11.164209850087445,
+                "mean_dist_evals": 12626.166666666666,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9966666666666666,
+                "p50_ms": 7.2719379999171,
+                "p99_ms": 7.750902019840851,
+                "mean_dist_evals": 15924.166666666666,
+                "n": 30
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 24.99368200005847,
+                "p99_ms": 29.182043820048875,
+                "mean_dist_evals": 25004.533333333333,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9700000000000001,
+                "p50_ms": 9.44250899999588,
+                "p99_ms": 10.40048579007589,
+                "mean_dist_evals": 4129.833333333333,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9700000000000001,
+                "p50_ms": 8.88272450004024,
+                "p99_ms": 9.974961050029378,
+                "mean_dist_evals": 4197.966666666666,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9766666666666667,
+                "p50_ms": 9.6621685000855,
+                "p99_ms": 14.936458489905817,
+                "mean_dist_evals": 6920.1,
+                "n": 30
+              }
+            }
+          }
+        },
+        "ram": {
+          "plain_hnsw_bytes": 68000000,
+          "fp32_vector_bytes": 153600000,
+          "graph_plus_vectors_bytes": 221600000,
+          "by_method": {
+            "ExactSIMD": {
+              "bytes": 153600000,
+              "ratio_vs_graph": 2.2588235294117647,
+              "ratio_vs_graph_fp32": 0.6931407942238267
+            },
+            "BitsetHNSW": {
+              "bytes": 221600000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "RACORN1": {
+              "bytes": 221600000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "AtlasAdaptiveHNSW+QuantCutover": {
+              "bytes": 231879260,
+              "ratio_vs_graph": 1.151165588235294,
+              "ratio_vs_graph_fp32": 1.0463865523465703
+            }
+          },
+          "atlas_bytes": 1342844,
+          "sidecar_bytes": 4800000,
+          "atlas_method_bytes": 78279260
+        },
+        "speedups": [
+          {
+            "regime": "adversarial",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 1.9124355001167714,
+            "exact_p50_ms": 1.2214394998864009,
+            "bitset_p50_ms": 36.8413020000844,
+            "speedup_vs_exact": 0.6386827162598796,
+            "speedup_vs_bitset": 19.26407557161269
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 5.719810000073267,
+            "exact_p50_ms": 5.329364500084921,
+            "bitset_p50_ms": 17.355032000068604,
+            "speedup_vs_exact": 0.9317380297626418,
+            "speedup_vs_bitset": 3.034197289743243
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 9.087342999919201,
+            "exact_p50_ms": 9.105583000064144,
+            "bitset_p50_ms": 13.6656029999358,
+            "speedup_vs_exact": 1.0020071873753533,
+            "speedup_vs_bitset": 1.5038062280753908
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 14.08916999992016,
+            "exact_p50_ms": 28.386647500042272,
+            "bitset_p50_ms": 12.011190499947588,
+            "speedup_vs_exact": 2.0147849376651097,
+            "speedup_vs_bitset": 0.8525122842591617
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 1.36582449999878,
+            "exact_p50_ms": 0.6806174999383074,
+            "bitset_p50_ms": 27.175843500003793,
+            "speedup_vs_exact": 0.4983198792662713,
+            "speedup_vs_bitset": 19.897024471319753
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 4.0218059998551325,
+            "exact_p50_ms": 3.772416500055442,
+            "bitset_p50_ms": 15.243656000052397,
+            "speedup_vs_exact": 0.9379906689162347,
+            "speedup_vs_bitset": 3.790251444401217
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 7.2719379999171,
+            "exact_p50_ms": 7.447608500001479,
+            "bitset_p50_ms": 11.807968999960394,
+            "speedup_vs_exact": 1.0241573154345351,
+            "speedup_vs_bitset": 1.6237719573647362
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 9.6621685000855,
+            "exact_p50_ms": 24.99368200005847,
+            "bitset_p50_ms": 9.44250899999588,
+            "speedup_vs_exact": 2.58675699971878,
+            "speedup_vs_bitset": 0.9772660246933517
+          }
+        ]
+      },
+      "200000": {
+        "meta": {
+          "n_vectors": 200000,
+          "dim": 384,
+          "n_queries": 30,
+          "m": 16,
+          "ef_construction": 128,
+          "ef_search": 100,
+          "build_seconds": 330.527398058,
+          "unfiltered_recall": 0.8733333333333333,
+          "exact_scan_threshold": 512,
+          "atlas_k": 1029
+        },
+        "cells": {
+          "adversarial": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 2.0985664999670917,
+                "p99_ms": 2.2001676599325037,
+                "mean_dist_evals": 2000.7666666666667,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.7100000000000001,
+                "p50_ms": 30.91757149991281,
+                "p99_ms": 36.102888490024725,
+                "mean_dist_evals": 44244.333333333336,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.6666666666666666,
+                "p50_ms": 23.121043000060126,
+                "p99_ms": 27.368850449965976,
+                "mean_dist_evals": 44195.53333333333,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 3.0539135000253737,
+                "p99_ms": 5.749200720010779,
+                "mean_dist_evals": 3327.9333333333334,
+                "n": 30
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 9.694128999967688,
+                "p99_ms": 10.56652149997717,
+                "mean_dist_evals": 10005.266666666666,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9233333333333333,
+                "p50_ms": 20.89321950006706,
+                "p99_ms": 24.84950892007646,
+                "mean_dist_evals": 21702.466666666667,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9299999999999999,
+                "p50_ms": 16.83070900014627,
+                "p99_ms": 20.031018359961763,
+                "mean_dist_evals": 21830.266666666666,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 9.240071999897737,
+                "p99_ms": 10.033259979991271,
+                "mean_dist_evals": 16338.4,
+                "n": 30
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 19.581396500143455,
+                "p99_ms": 25.07759415005467,
+                "mean_dist_evals": 20010.133333333335,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 15.804522500047824,
+                "p99_ms": 17.965537789998507,
+                "mean_dist_evals": 9574.366666666667,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 14.04450299992277,
+                "p99_ms": 16.48123886999656,
+                "mean_dist_evals": 9760.033333333333,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 13.711891999946602,
+                "p99_ms": 15.237453930012634,
+                "mean_dist_evals": 26168.233333333334,
+                "n": 30
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 50.4147204999299,
+                "p99_ms": 57.18641340996328,
+                "mean_dist_evals": 50020.0,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 13.893367500031673,
+                "p99_ms": 16.78465941991135,
+                "mean_dist_evals": 2614.6666666666665,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 13.026745000047413,
+                "p99_ms": 14.200989720070538,
+                "mean_dist_evals": 2691.7,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 13.855389000013929,
+                "p99_ms": 18.759990459966506,
+                "mean_dist_evals": 4418.066666666667,
+                "n": 30
+              }
+            }
+          },
+          "uncorrelated": {
+            "0.01": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 1.2305525000328998,
+                "p99_ms": 1.3048124799934158,
+                "mean_dist_evals": 2010.5666666666666,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.7533333333333334,
+                "p50_ms": 26.952038499985065,
+                "p99_ms": 32.47267695009441,
+                "mean_dist_evals": 43135.36666666667,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.7433333333333334,
+                "p50_ms": 21.78302600009374,
+                "p99_ms": 25.316682109944395,
+                "mean_dist_evals": 44329.26666666667,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 2.149331000055099,
+                "p99_ms": 2.233820799958721,
+                "mean_dist_evals": 3167.5666666666666,
+                "n": 30
+              }
+            },
+            "0.05": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 7.163070499927926,
+                "p99_ms": 7.325504819930302,
+                "mean_dist_evals": 10010.166666666666,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9633333333333333,
+                "p50_ms": 16.067160999909902,
+                "p99_ms": 18.394095259998267,
+                "mean_dist_evals": 20768.6,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 13.721488499982115,
+                "p99_ms": 17.94278629000019,
+                "mean_dist_evals": 21073.1,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 6.529168000042773,
+                "p99_ms": 7.208645149974018,
+                "mean_dist_evals": 16241.8,
+                "n": 30
+              }
+            },
+            "0.1": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 16.78859449987158,
+                "p99_ms": 22.92204764995859,
+                "mean_dist_evals": 20010.7,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 11.451667499954965,
+                "p99_ms": 13.42863858990313,
+                "mean_dist_evals": 9235.1,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.9666666666666667,
+                "p50_ms": 10.255568499928813,
+                "p99_ms": 12.890097270014849,
+                "mean_dist_evals": 9387.6,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 1.0,
+                "p50_ms": 10.595653499990476,
+                "p99_ms": 12.861361579959977,
+                "mean_dist_evals": 27643.733333333334,
+                "n": 30
+              }
+            },
+            "0.25": {
+              "ExactSIMD": {
+                "recall": 1.0,
+                "p50_ms": 49.34109299995271,
+                "p99_ms": 66.65535250994027,
+                "mean_dist_evals": 50009.833333333336,
+                "n": 30
+              },
+              "BitsetHNSW": {
+                "recall": 0.98,
+                "p50_ms": 10.990685999900052,
+                "p99_ms": 11.64103526999952,
+                "mean_dist_evals": 2648.0333333333333,
+                "n": 30
+              },
+              "RACORN1": {
+                "recall": 0.98,
+                "p50_ms": 10.12985399995614,
+                "p99_ms": 11.028668750111592,
+                "mean_dist_evals": 2722.9,
+                "n": 30
+              },
+              "AtlasAdaptiveHNSW+QuantCutover": {
+                "recall": 0.98,
+                "p50_ms": 11.076167000055648,
+                "p99_ms": 11.639656549996289,
+                "mean_dist_evals": 2648.0333333333333,
+                "n": 30
+              }
+            }
+          }
+        },
+        "ram": {
+          "plain_hnsw_bytes": 136000000,
+          "fp32_vector_bytes": 307200000,
+          "graph_plus_vectors_bytes": 443200000,
+          "by_method": {
+            "ExactSIMD": {
+              "bytes": 307200000,
+              "ratio_vs_graph": 2.2588235294117647,
+              "ratio_vs_graph_fp32": 0.6931407942238267
+            },
+            "BitsetHNSW": {
+              "bytes": 443200000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "RACORN1": {
+              "bytes": 443200000,
+              "ratio_vs_graph": 3.2588235294117647,
+              "ratio_vs_graph_fp32": 1.0
+            },
+            "AtlasAdaptiveHNSW+QuantCutover": {
+              "bytes": 462763908,
+              "ratio_vs_graph": 1.1438522647058824,
+              "ratio_vs_graph_fp32": 1.044142391696751
+            }
+          },
+          "atlas_bytes": 2017588,
+          "sidecar_bytes": 9600000,
+          "atlas_method_bytes": 155563908
+        },
+        "speedups": [
+          {
+            "regime": "adversarial",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 3.0539135000253737,
+            "exact_p50_ms": 2.0985664999670917,
+            "bitset_p50_ms": 30.91757149991281,
+            "speedup_vs_exact": 0.687172868501238,
+            "speedup_vs_bitset": 10.123918539164888
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 9.240071999897737,
+            "exact_p50_ms": 9.694128999967688,
+            "bitset_p50_ms": 20.89321950006706,
+            "speedup_vs_exact": 1.0491399850645078,
+            "speedup_vs_bitset": 2.261153322214188
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 13.711891999946602,
+            "exact_p50_ms": 19.581396500143455,
+            "bitset_p50_ms": 15.804522500047824,
+            "speedup_vs_exact": 1.4280594173451564,
+            "speedup_vs_bitset": 1.1526142781834463
+          },
+          {
+            "regime": "adversarial",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 13.855389000013929,
+            "exact_p50_ms": 50.4147204999299,
+            "bitset_p50_ms": 13.893367500031673,
+            "speedup_vs_exact": 3.6386362374870322,
+            "speedup_vs_bitset": 1.0027410634243257
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.01,
+            "atlas_p50_ms": 2.149331000055099,
+            "exact_p50_ms": 1.2305525000328998,
+            "bitset_p50_ms": 26.952038499985065,
+            "speedup_vs_exact": 0.572528149457368,
+            "speedup_vs_bitset": 12.539733758687767
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.05,
+            "atlas_p50_ms": 6.529168000042773,
+            "exact_p50_ms": 7.163070499927926,
+            "bitset_p50_ms": 16.067160999909902,
+            "speedup_vs_exact": 1.097087791259315,
+            "speedup_vs_bitset": 2.46082824026042
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.1,
+            "atlas_p50_ms": 10.595653499990476,
+            "exact_p50_ms": 16.78859449987158,
+            "bitset_p50_ms": 11.451667499954965,
+            "speedup_vs_exact": 1.5844793810864681,
+            "speedup_vs_bitset": 1.0807891651010726
+          },
+          {
+            "regime": "uncorrelated",
+            "selectivity": 0.25,
+            "atlas_p50_ms": 11.076167000055648,
+            "exact_p50_ms": 49.34109299995271,
+            "bitset_p50_ms": 10.990685999900052,
+            "speedup_vs_exact": 4.454708293916552,
+            "speedup_vs_bitset": 0.9922824384866022
+          }
+        ]
+      }
+    }
+  },
+  "verdict": [
+    "WaldSPRT trap-mean Recall@10=0.976, p50=4.793 ms, detector fire=10.0%, time-to-detect=73.7 evals / 1.0 hops.",
+    "NaiveWindow trap-mean Recall@10=0.975, p50=5.199 ms, detector fire=100.0%, time-to-detect=304.9 evals / 8.3 hops.",
+    "False-alarm FP cutover: WaldSPRT 56.00% vs NaiveWindow 72.00%; uncorrelated detector fire WaldSPRT 0.0% vs NaiveWindow 100.0%; uncorrelated p50 WaldSPRT 5.616 ms vs NaiveWindow 5.533 ms.",
+    "Time-to-detect is averaged only over queries where the detector itself fired. WaldSPRT uses the v4 first-window rule (W=24) and then stops observing, so a low trap fire rate means most trap queries fall through to the hard work-budget backstop.",
+    "Honest verdict: mixed result. WaldSPRT wins on trap p50 0.406 ms faster, false-alarm FP 16.00 pp lower, uncorrelated detector fire 100.0 pp lower; NaiveWindow wins on trap detector fire 90.0 pp higher. Neither detector dominates recall, latency, false-alarm rate, and time-to-detect together.",
+    "BudgetOnly trap-mean Recall@10=0.976, p50=5.009 ms. UpfrontOnly trap-mean Recall@10=0.455, p50=3.804 ms."
+  ]
+}
