@@ -1,0 +1,67 @@
+"""CLI entry point: filtered-ann-bench."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from filtered_ann_lab.bench.report import write_report
+from filtered_ann_lab.bench.runner import run_benchmark
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="filtered-ann-bench",
+        description="Benchmark EpochBridgeHNSW against ExactSIMD / PostFilter / Bitset / ACORN-1.",
+    )
+    p.add_argument("--n-vectors", type=int, default=50_000)
+    p.add_argument("--dim", type=int, default=128)
+    p.add_argument("--queries", type=int, default=50)
+    p.add_argument("--k", type=int, default=10)
+    p.add_argument("--m", type=int, default=16)
+    p.add_argument("--ef-construction", type=int, default=64)
+    p.add_argument("--ef-search", type=int, default=64)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--exact-scan-threshold", type=int, default=None)
+    p.add_argument("--output", type=str, default="benchmarks/latest_report.md")
+    p.add_argument("--json-output", type=str, default=None)
+    p.add_argument("--narrow-queries", type=int, default=20)
+    p.add_argument("--union-queries", type=int, default=20)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.n_vectors > 1_000_000:
+        print("n-vectors is capped at 1,000,000", file=sys.stderr)
+        return 2
+    results = run_benchmark(
+        n_vectors=args.n_vectors,
+        dim=args.dim,
+        n_queries=args.queries,
+        k=args.k,
+        m=args.m,
+        ef_construction=args.ef_construction,
+        ef_search=args.ef_search,
+        seed=args.seed,
+        exact_scan_threshold=args.exact_scan_threshold,
+        n_narrow=args.narrow_queries,
+        n_union=args.union_queries,
+    )
+    out = write_report(results, args.output)
+    print(f"Wrote {out}")
+    print(
+        f"N={args.n_vectors} D={args.dim} Q={args.queries}  "
+        f"build={results['meta']['build_seconds']:.2f}s  "
+        f"leak={results['revocation']['leak_rate']:.4%}  "
+        f"RAM+bridges={results['ram']['epoch_bridges_ratio']:.3f}x"
+    )
+    if args.json_output:
+        Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
