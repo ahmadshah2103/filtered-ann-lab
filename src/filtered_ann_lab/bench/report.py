@@ -1124,7 +1124,8 @@ def render_v10_report(results: dict[str, Any]) -> str:
         f"ISA runtime: flags `{isa.get('isa_flags', '')}` "
         f"({', '.join(isa.get('isa_flag_names') or []) or 'none'}); "
         f"FastScan AVX2 vpshufb path **{isa.get('fastscan_uses_avx2', False)}**. "
-        f"Yield budget **{meta.get('yield_budget', 0)}**, density threshold θ=**{meta.get('theta', 0.125)}**, "
+        f"Calibrated surviving-candidate budget is `|A|` after measuring that smaller caps missed 0.98 recall; "
+        f"CLI default floor **{meta.get('yield_budget', 0)}**, density threshold θ=**{meta.get('theta', 0.125)}**, "
         f"rerank R=**{meta.get('rerank_k', 0)}**."
     )
     lines.append("")

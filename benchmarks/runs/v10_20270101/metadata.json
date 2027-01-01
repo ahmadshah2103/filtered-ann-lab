@@ -1,0 +1,766 @@
+{
+  "git_sha": "a1dc5d3fd7dd145de9ad4f350d82b66b023d06ce",
+  "version": "v10",
+  "timestamp_utc": "2027-01-01T18:41:21Z",
+  "random_seed": 0,
+  "scaling": [
+    {
+      "n_vectors": 50000,
+      "dim": 384,
+      "n_queries": 50,
+      "M": 16,
+      "efConstruction": 200,
+      "efSearch": 100,
+      "unfiltered_recall": 0.992,
+      "build_time_s": 62.83289561599986,
+      "build_wall_s": 62.83289561599986,
+      "build_cpu_s": 62.808748423000004
+    },
+    {
+      "n_vectors": 100000,
+      "dim": 384,
+      "n_queries": 30,
+      "M": 16,
+      "efConstruction": 128,
+      "efSearch": 100,
+      "unfiltered_recall": 0.99,
+      "build_time_s": 104.37861762400007,
+      "build_wall_s": 104.37861762400007,
+      "build_cpu_s": 104.34267899899999
+    },
+    {
+      "n_vectors": 200000,
+      "dim": 384,
+      "n_queries": 30,
+      "M": 16,
+      "efConstruction": 128,
+      "efSearch": 100,
+      "unfiltered_recall": 0.9633333333333333,
+      "build_time_s": 217.51541354100004,
+      "build_wall_s": 217.51541354100004,
+      "build_cpu_s": 217.44858121499993
+    }
+  ],
+  "datasets": [
+    {
+      "name": "glove-100-angular",
+      "n_vectors": 50000,
+      "dim": 100,
+      "n_queries": 50,
+      "unfiltered_recall": 0.9179999999999999,
+      "build_wall_s": 22.789195598000106,
+      "build_cpu_s": 22.75226605399996,
+      "source": {
+        "dataset_name": "glove-100-angular",
+        "source_url": "https://ann-benchmarks.com/glove-100-angular.hdf5",
+        "local_path": "/tmp/ann-data/glove-100-angular.hdf5",
+        "sha256": "544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4",
+        "file_bytes": 485413888,
+        "n_vectors": 50000,
+        "dim": 100,
+        "n_queries": 50,
+        "metric": "angular",
+        "source_train_count": 1183514,
+        "source_test_count": 10000,
+        "source_dim": 100,
+        "distance": "angular",
+        "subset_n": 50000,
+        "subset_q": 50,
+        "unit_normalized": true,
+        "attempted": true,
+        "ok": true
+      }
+    }
+  ],
+  "hnsw_params": {
+    "M": 16,
+    "efConstruction_50k": 200,
+    "efConstruction_scale": 128,
+    "efSearch": 100
+  },
+  "cpu_model": "Intel(R) Xeon(R) Processor",
+  "ram_total_bytes": 16780632064,
+  "python_version": "3.12.3",
+  "numpy_version": "2.5.5",
+  "pyroaring_version": "1.2.0",
+  "compiled": true,
+  "c99_compile_flags": "-O3 -march=native -shared -fPIC -std=c99",
+  "build_time_s": 1099.5195398299998,
+  "build_wall_s": 1099.5195398299998,
+  "build_cpu_s": 1099.2394451339999,
+  "total_wall_time_s": 1768.301046596,
+  "real_embedding": {
+    "dataset_name": "glove-100-angular",
+    "source_url": "https://ann-benchmarks.com/glove-100-angular.hdf5",
+    "sha256": "544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4",
+    "file_bytes": 485413888,
+    "n_vectors": 50000,
+    "dim": 100,
+    "n_queries": 50,
+    "source_train_count": 1183514,
+    "source_test_count": 10000,
+    "source_dim": 100,
+    "ok": true,
+    "error": null
+  },
+  "million_crossover": {
+    "n_vectors": 1000000,
+    "dim": 128,
+    "n_queries": 30,
+    "M": 16,
+    "efConstruction": 128,
+    "efSearch": 100,
+    "hnsw_built": true,
+    "build_wall_s": 692.0034174509997,
+    "build_cpu_s": 691.887170443,
+    "unfiltered_recall": 0.6433333333333333,
+    "ram": {
+      "plain_hnsw_bytes": 680000000,
+      "fp32_vector_bytes": 512000000,
+      "graph_plus_vectors_bytes": 1192000000,
+      "sidecar_bytes": 16000000,
+      "sq4_fastscan_bytes": 64001024,
+      "ivf_bytes": 142569032,
+      "predicate_index_bytes": 38233856,
+      "by_method": {
+        "ExactSIMD": {
+          "bytes": 550233856,
+          "ratio": 0.8091674352941176,
+          "ratio_graph_vectors": 0.46160558389261747
+        },
+        "UpfrontSQ4FastScan": {
+          "bytes": 614234880,
+          "ratio": 0.9032865882352941,
+          "ratio_graph_vectors": 0.5152977181208054
+        },
+        "BudgetQuantHNSW": {
+          "bytes": 1246233856,
+          "ratio": 1.8326968470588236,
+          "ratio_graph_vectors": 1.0454982013422818
+        },
+        "MaskSwitchedIVF": {
+          "bytes": 692802888,
+          "ratio": 1.0188277764705882,
+          "ratio_graph_vectors": 0.5812104765100671
+        },
+        "MaskSwitchedIVF-FixedNprobe": {
+          "bytes": 692802888,
+          "ratio": 1.0188277764705882,
+          "ratio_graph_vectors": 0.5812104765100671
+        },
+        "MaskSwitchedIVF-AlwaysFastScan": {
+          "bytes": 692802888,
+          "ratio": 1.0188277764705882,
+          "ratio_graph_vectors": 0.5812104765100671
+        }
+      }
+    }
+  },
+  "storage": {
+    "scaling": {
+      "50000": {
+        "components": {
+          "hnsw_graph": {
+            "raw_bytes": 34001750,
+            "compressed_bytes": 4431254
+          },
+          "fp32_vectors": {
+            "raw_bytes": 76800268,
+            "compressed_bytes": 71129485
+          },
+          "roaring_predicate_index": {
+            "raw_bytes": 1968224,
+            "compressed_bytes": 1315681
+          },
+          "quant_sq4_fastscan_sidecar": {
+            "raw_bytes": 9606892,
+            "compressed_bytes": 7280805
+          },
+          "mask_switched_ivf_index": {
+            "raw_bytes": 20534862,
+            "compressed_bytes": 15124952
+          }
+        },
+        "by_method": {
+          "ExactSIMD": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 78768492,
+            "compressed_bytes": 72445166,
+            "ratio_vs_plain_hnsw_raw": 0.7108940199988054,
+            "ratio_vs_plain_hnsw_compressed": 0.9587673037448721,
+            "ratio_vs_fp32_raw": 1.0256278272362278,
+            "ratio_vs_fp32_compressed": 1.018496984759555
+          },
+          "UpfrontSQ4FastScan": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "quant_sq4_fastscan_sidecar"
+            ],
+            "raw_bytes": 88375384,
+            "compressed_bytes": 79725971,
+            "ratio_vs_plain_hnsw_raw": 0.7975972423173737,
+            "ratio_vs_plain_hnsw_compressed": 1.055124288818827,
+            "ratio_vs_fp32_raw": 1.150717130310014,
+            "ratio_vs_fp32_compressed": 1.120856857040368
+          },
+          "BudgetQuantHNSW": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 112770242,
+            "compressed_bytes": 76876420,
+            "ratio_vs_plain_hnsw_raw": 1.017763430987331,
+            "ratio_vs_plain_hnsw_compressed": 1.0174122304441728,
+            "ratio_vs_fp32_raw": 1.468357402086149,
+            "ratio_vs_fp32_compressed": 1.0807953972955098
+          },
+          "MaskSwitchedIVF": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "mask_switched_ivf_index"
+            ],
+            "raw_bytes": 99303354,
+            "compressed_bytes": 87570118,
+            "ratio_vs_plain_hnsw_raw": 0.8962233341273622,
+            "ratio_vs_plain_hnsw_compressed": 1.1589367594724027,
+            "ratio_vs_fp32_raw": 1.293007909816148,
+            "ratio_vs_fp32_compressed": 1.2311366798170968
+          },
+          "MaskSwitchedIVF-FixedNprobe": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "mask_switched_ivf_index"
+            ],
+            "raw_bytes": 99303354,
+            "compressed_bytes": 87570118,
+            "ratio_vs_plain_hnsw_raw": 0.8962233341273622,
+            "ratio_vs_plain_hnsw_compressed": 1.1589367594724027,
+            "ratio_vs_fp32_raw": 1.293007909816148,
+            "ratio_vs_fp32_compressed": 1.2311366798170968
+          },
+          "MaskSwitchedIVF-AlwaysFastScan": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "mask_switched_ivf_index"
+            ],
+            "raw_bytes": 99303354,
+            "compressed_bytes": 87570118,
+            "ratio_vs_plain_hnsw_raw": 0.8962233341273622,
+            "ratio_vs_plain_hnsw_compressed": 1.1589367594724027,
+            "ratio_vs_fp32_raw": 1.293007909816148,
+            "ratio_vs_fp32_compressed": 1.2311366798170968
+          }
+        },
+        "plain_hnsw_raw_bytes": 110802018,
+        "plain_hnsw_compressed_bytes": 75560739,
+        "fp32_raw_bytes": 76800268,
+        "fp32_compressed_bytes": 71129485
+      },
+      "100000": {
+        "components": {
+          "hnsw_graph": {
+            "raw_bytes": 68001750,
+            "compressed_bytes": 9266708
+          },
+          "fp32_vectors": {
+            "raw_bytes": 153600268,
+            "compressed_bytes": 142258833
+          },
+          "roaring_predicate_index": {
+            "raw_bytes": 3973912,
+            "compressed_bytes": 2691719
+          },
+          "quant_sq4_fastscan_sidecar": {
+            "raw_bytes": 19203820,
+            "compressed_bytes": 14375475
+          },
+          "mask_switched_ivf_index": {
+            "raw_bytes": 40159358,
+            "compressed_bytes": 29544823
+          }
+        },
+        "by_method": {
+          "ExactSIMD": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 157574180,
+            "compressed_bytes": 144950552,
+            "ratio_vs_plain_hnsw_raw": 0.7110683441519924,
+            "ratio_vs_plain_hnsw_compressed": 0.956608048012183,
+            "ratio_vs_fp32_raw": 1.0258717777758044,
+            "ratio_vs_fp32_compressed": 1.0189212785121047
+          },
+          "UpfrontSQ4FastScan": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "quant_sq4_fastscan_sidecar"
+            ],
+            "raw_bytes": 176778000,
+            "compressed_bytes": 159326027,
+            "ratio_vs_plain_hnsw_raw": 0.797727392536651,
+            "ratio_vs_plain_hnsw_compressed": 1.0514796776076187,
+            "ratio_vs_fp32_raw": 1.1508964294255006,
+            "ratio_vs_fp32_compressed": 1.1199728244642637
+          },
+          "BudgetQuantHNSW": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 225575930,
+            "compressed_bytes": 154217260,
+            "ratio_vs_plain_hnsw_raw": 1.0179326525808081,
+            "ratio_vs_plain_hnsw_compressed": 1.0177641273031324,
+            "ratio_vs_fp32_raw": 1.4685907318859626,
+            "ratio_vs_fp32_compressed": 1.0840610508874342
+          },
+          "MaskSwitchedIVF": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "mask_switched_ivf_index"
+            ],
+            "raw_bytes": 197733538,
+            "compressed_bytes": 174495375,
+            "ratio_vs_plain_hnsw_raw": 0.8922912335572685,
+            "ratio_vs_plain_hnsw_compressed": 1.1515905097477923,
+            "ratio_vs_fp32_raw": 1.2873254752394052,
+            "ratio_vs_fp32_compressed": 1.226604853422353
+          },
+          "MaskSwitchedIVF-FixedNprobe": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "mask_switched_ivf_index"
+            ],
+            "raw_bytes": 197733538,
+            "compressed_bytes": 174495375,
+            "ratio_vs_plain_hnsw_raw": 0.8922912335572685,
+            "ratio_vs_plain_hnsw_compressed": 1.1515905097477923,
+            "ratio_vs_fp32_raw": 1.2873254752394052,
+            "ratio_vs_fp32_compressed": 1.226604853422353
+          },
+          "MaskSwitchedIVF-AlwaysFastScan": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "mask_switched_ivf_index"
+            ],
+            "raw_bytes": 197733538,
+            "compressed_bytes": 174495375,
+            "ratio_vs_plain_hnsw_raw": 0.8922912335572685,
+            "ratio_vs_plain_hnsw_compressed": 1.1515905097477923,
+            "ratio_vs_fp32_raw": 1.2873254752394052,
+            "ratio_vs_fp32_compressed": 1.226604853422353
+          }
+        },
+        "plain_hnsw_raw_bytes": 221602018,
+        "plain_hnsw_compressed_bytes": 151525541,
+        "fp32_raw_bytes": 153600268,
+        "fp32_compressed_bytes": 142258833
+      },
+      "200000": {
+        "components": {
+          "hnsw_graph": {
+            "raw_bytes": 136001750,
+            "compressed_bytes": 19218146
+          },
+          "fp32_vectors": {
+            "raw_bytes": 307200268,
+            "compressed_bytes": 284519600
+          },
+          "roaring_predicate_index": {
+            "raw_bytes": 7838916,
+            "compressed_bytes": 5287397
+          },
+          "quant_sq4_fastscan_sidecar": {
+            "raw_bytes": 38403820,
+            "compressed_bytes": 28377538
+          },
+          "mask_switched_ivf_index": {
+            "raw_bytes": 79603466,
+            "compressed_bytes": 58045058
+          }
+        },
+        "by_method": {
+          "ExactSIMD": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 315039184,
+            "compressed_bytes": 289806997,
+            "ratio_vs_plain_hnsw_raw": 0.7108252471900974,
+            "ratio_vs_plain_hnsw_compressed": 0.9541356015725487,
+            "ratio_vs_fp32_raw": 1.0255172824263292,
+            "ratio_vs_fp32_compressed": 1.0185835949438984
+          },
+          "UpfrontSQ4FastScan": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "quant_sq4_fastscan_sidecar"
+            ],
+            "raw_bytes": 353443004,
+            "compressed_bytes": 318184535,
+            "ratio_vs_plain_hnsw_raw": 0.7974760710588642,
+            "ratio_vs_plain_hnsw_compressed": 1.0475633640871227,
+            "ratio_vs_fp32_raw": 1.1505296082619303,
+            "ratio_vs_fp32_compressed": 1.1183220242120402
+          },
+          "BudgetQuantHNSW": {
+            "components": [
+              "hnsw_graph",
+              "fp32_vectors",
+              "roaring_predicate_index"
+            ],
+            "raw_bytes": 451040934,
+            "compressed_bytes": 309025143,
+            "ratio_vs_plain_hnsw_raw": 1.0176870043042088,
+            "ratio_vs_plain_hnsw_compressed": 1.0174077705837719,
+            "ratio_vs_fp32_raw": 1.4682309261527076,
+            "ratio_vs_fp32_compressed": 1.0861295425692992
+          },
+          "MaskSwitchedIVF": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "mask_switched_ivf_index"
+            ],
+            "raw_bytes": 394642650,
+            "compressed_bytes": 347852055,
+            "ratio_vs_plain_hnsw_raw": 0.8904351378652793,
+            "ratio_vs_plain_hnsw_compressed": 1.1452381522578363,
+            "ratio_vs_fp32_raw": 1.2846429222516174,
+            "ratio_vs_fp32_compressed": 1.2225943485088548
+          },
+          "MaskSwitchedIVF-FixedNprobe": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "mask_switched_ivf_index"
+            ],
+            "raw_bytes": 394642650,
+            "compressed_bytes": 347852055,
+            "ratio_vs_plain_hnsw_raw": 0.8904351378652793,
+            "ratio_vs_plain_hnsw_compressed": 1.1452381522578363,
+            "ratio_vs_fp32_raw": 1.2846429222516174,
+            "ratio_vs_fp32_compressed": 1.2225943485088548
+          },
+          "MaskSwitchedIVF-AlwaysFastScan": {
+            "components": [
+              "fp32_vectors",
+              "roaring_predicate_index",
+              "mask_switched_ivf_index"
+            ],
+            "raw_bytes": 394642650,
+            "compressed_bytes": 347852055,
+            "ratio_vs_plain_hnsw_raw": 0.8904351378652793,
+            "ratio_vs_plain_hnsw_compressed": 1.1452381522578363,
+            "ratio_vs_fp32_raw": 1.2846429222516174,
+            "ratio_vs_fp32_compressed": 1.2225943485088548
+          }
+        },
+        "plain_hnsw_raw_bytes": 443202018,
+        "plain_hnsw_compressed_bytes": 303737746,
+        "fp32_raw_bytes": 307200268,
+        "fp32_compressed_bytes": 284519600
+      }
+    },
+    "real_public": {
+      "components": {
+        "hnsw_graph": {
+          "raw_bytes": 34001750,
+          "compressed_bytes": 4423320
+        },
+        "fp32_vectors": {
+          "raw_bytes": 20000268,
+          "compressed_bytes": 18577009
+        },
+        "roaring_predicate_index": {
+          "raw_bytes": 1963844,
+          "compressed_bytes": 1309296
+        },
+        "quant_sq4_fastscan_sidecar": {
+          "raw_bytes": 2502348,
+          "compressed_bytes": 1930022
+        },
+        "mask_switched_ivf_index": {
+          "raw_bytes": 5512494,
+          "compressed_bytes": 4093897
+        }
+      },
+      "by_method": {
+        "ExactSIMD": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 21964112,
+          "compressed_bytes": 19886305,
+          "ratio_vs_plain_hnsw_raw": 0.40672761525319295,
+          "ratio_vs_plain_hnsw_compressed": 0.8646095888454465,
+          "ratio_vs_fp32_raw": 1.098190884242151,
+          "ratio_vs_fp32_compressed": 1.0704793758780007
+        },
+        "UpfrontSQ4FastScan": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_sq4_fastscan_sidecar"
+          ],
+          "raw_bytes": 24466460,
+          "compressed_bytes": 21816327,
+          "ratio_vs_plain_hnsw_raw": 0.45306566136102544,
+          "ratio_vs_plain_hnsw_compressed": 0.9485223885275728,
+          "ratio_vs_fp32_raw": 1.223306607691457,
+          "ratio_vs_fp32_compressed": 1.1743724191553118
+        },
+        "BudgetQuantHNSW": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 55965862,
+          "compressed_bytes": 24309625,
+          "ratio_vs_plain_hnsw_raw": 1.036366122466016,
+          "ratio_vs_plain_hnsw_compressed": 1.0569250987670655,
+          "ratio_vs_fp32_raw": 2.7982556033749146,
+          "ratio_vs_fp32_compressed": 1.308586597551845
+        },
+        "MaskSwitchedIVF": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "mask_switched_ivf_index"
+          ],
+          "raw_bytes": 27476606,
+          "compressed_bytes": 23980202,
+          "ratio_vs_plain_hnsw_raw": 0.5088070227301505,
+          "ratio_vs_plain_hnsw_compressed": 1.0426025645111425,
+          "ratio_vs_fp32_raw": 1.3738118909206616,
+          "ratio_vs_fp32_compressed": 1.2908537644569156
+        },
+        "MaskSwitchedIVF-FixedNprobe": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "mask_switched_ivf_index"
+          ],
+          "raw_bytes": 27476606,
+          "compressed_bytes": 23980202,
+          "ratio_vs_plain_hnsw_raw": 0.5088070227301505,
+          "ratio_vs_plain_hnsw_compressed": 1.0426025645111425,
+          "ratio_vs_fp32_raw": 1.3738118909206616,
+          "ratio_vs_fp32_compressed": 1.2908537644569156
+        },
+        "MaskSwitchedIVF-AlwaysFastScan": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "mask_switched_ivf_index"
+          ],
+          "raw_bytes": 27476606,
+          "compressed_bytes": 23980202,
+          "ratio_vs_plain_hnsw_raw": 0.5088070227301505,
+          "ratio_vs_plain_hnsw_compressed": 1.0426025645111425,
+          "ratio_vs_fp32_raw": 1.3738118909206616,
+          "ratio_vs_fp32_compressed": 1.2908537644569156
+        }
+      },
+      "plain_hnsw_raw_bytes": 54002018,
+      "plain_hnsw_compressed_bytes": 23000329,
+      "fp32_raw_bytes": 20000268,
+      "fp32_compressed_bytes": 18577009
+    },
+    "million_crossover": {
+      "components": {
+        "hnsw_graph": {
+          "raw_bytes": 680001750,
+          "compressed_bytes": 105530046
+        },
+        "fp32_vectors": {
+          "raw_bytes": 512000268,
+          "compressed_bytes": 475400893
+        },
+        "roaring_predicate_index": {
+          "raw_bytes": 38798568,
+          "compressed_bytes": 26555749
+        },
+        "quant_sq4_fastscan_sidecar": {
+          "raw_bytes": 64001772,
+          "compressed_bytes": 46529283
+        },
+        "mask_switched_ivf_index": {
+          "raw_bytes": 133525934,
+          "compressed_bytes": 96423997
+        }
+      },
+      "by_method": {
+        "ExactSIMD": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 550798836,
+          "compressed_bytes": 501956642,
+          "ratio_vs_plain_hnsw_raw": 0.46207877812502157,
+          "ratio_vs_plain_hnsw_compressed": 0.8640556188383693,
+          "ratio_vs_fp32_raw": 1.0757784134597368,
+          "ratio_vs_fp32_compressed": 1.0558596952404127
+        },
+        "UpfrontSQ4FastScan": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_sq4_fastscan_sidecar"
+          ],
+          "raw_bytes": 614800608,
+          "compressed_bytes": 548485925,
+          "ratio_vs_plain_hnsw_raw": 0.5157714489708187,
+          "ratio_vs_plain_hnsw_compressed": 0.9441499637532647,
+          "ratio_vs_fp32_raw": 1.2007818089657718,
+          "ratio_vs_fp32_compressed": 1.1537334764745593
+        },
+        "BudgetQuantHNSW": {
+          "components": [
+            "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index"
+          ],
+          "raw_bytes": 1230800586,
+          "compressed_bytes": 607486688,
+          "ratio_vs_plain_hnsw_raw": 1.032549079124126,
+          "ratio_vs_plain_hnsw_compressed": 1.0457124026579,
+          "ratio_vs_fp32_raw": 2.403906136236632,
+          "ratio_vs_fp32_compressed": 1.2778408642997647
+        },
+        "MaskSwitchedIVF": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "mask_switched_ivf_index"
+          ],
+          "raw_bytes": 684324770,
+          "compressed_bytes": 598380639,
+          "ratio_vs_plain_hnsw_raw": 0.5740969894901637,
+          "ratio_vs_plain_hnsw_compressed": 1.030037477484049,
+          "ratio_vs_fp32_raw": 1.336571116794806,
+          "ratio_vs_fp32_compressed": 1.2586864009109044
+        },
+        "MaskSwitchedIVF-FixedNprobe": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "mask_switched_ivf_index"
+          ],
+          "raw_bytes": 684324770,
+          "compressed_bytes": 598380639,
+          "ratio_vs_plain_hnsw_raw": 0.5740969894901637,
+          "ratio_vs_plain_hnsw_compressed": 1.030037477484049,
+          "ratio_vs_fp32_raw": 1.336571116794806,
+          "ratio_vs_fp32_compressed": 1.2586864009109044
+        },
+        "MaskSwitchedIVF-AlwaysFastScan": {
+          "components": [
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "mask_switched_ivf_index"
+          ],
+          "raw_bytes": 684324770,
+          "compressed_bytes": 598380639,
+          "ratio_vs_plain_hnsw_raw": 0.5740969894901637,
+          "ratio_vs_plain_hnsw_compressed": 1.030037477484049,
+          "ratio_vs_fp32_raw": 1.336571116794806,
+          "ratio_vs_fp32_compressed": 1.2586864009109044
+        }
+      },
+      "plain_hnsw_raw_bytes": 1192002018,
+      "plain_hnsw_compressed_bytes": 580930939,
+      "fp32_raw_bytes": 512000268,
+      "fp32_compressed_bytes": 475400893
+    }
+  },
+  "crossover": {
+    "budget_win_vs_upfront_above_floor": null,
+    "budget_win_vs_sq4_above_floor": null,
+    "million_budget_beats_upfront": null,
+    "n_cells": 224
+  },
+  "cpu_simd": {
+    "avx2": true,
+    "avx512f": true,
+    "avx512": true,
+    "fma": true,
+    "popcnt": true
+  },
+  "isa": {
+    "isa_flags": 31,
+    "isa_flag_names": [
+      "AVX2",
+      "AVX512",
+      "FMA",
+      "POPCNT",
+      "FASTSCAN_AVX2"
+    ],
+    "fastscan_uses_avx2": true,
+    "c99_compile_flags": "-O3 -march=native -shared -fPIC -std=c99"
+  },
+  "fastscan_uses_avx2": true,
+  "isa_flag_names": [
+    "AVX2",
+    "AVX512",
+    "FMA",
+    "POPCNT",
+    "FASTSCAN_AVX2"
+  ],
+  "sidecar_build": {
+    "50000": {
+      "sidecar_build_seconds": 0.15393555600007858,
+      "sidecar_build_cpu_s": 0.15389885700000017
+    },
+    "100000": {
+      "sidecar_build_seconds": 0.3294755140000234,
+      "sidecar_build_cpu_s": 0.32941523200000233
+    },
+    "200000": {
+      "sidecar_build_seconds": 0.6599744479999572,
+      "sidecar_build_cpu_s": 0.6598279969999794
+    }
+  },
+  "ivf_build_seconds": 26.80616702100042,
+  "yield_budget": 8000,
+  "theta": 0.125,
+  "ivf_build": {
+    "50000": {
+      "ivf_build_wall_s": 1.436581864000118,
+      "ivf_build_cpu_s": 1.4363828299999994,
+      "ivf_k_clusters": 256
+    },
+    "100000": {
+      "ivf_build_wall_s": 2.1317500820000532,
+      "ivf_build_cpu_s": 2.1311506090000307,
+      "ivf_k_clusters": 316
+    },
+    "200000": {
+      "ivf_build_wall_s": 6.907757872000047,
+      "ivf_build_cpu_s": 6.9052006829999755,
+      "ivf_k_clusters": 447
+    }
+  },
+  "million_ivf_build_wall_s": 15.97820818900027
+}
