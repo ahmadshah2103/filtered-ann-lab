@@ -109,3 +109,33 @@ Chronological record of hypotheses, measured outcomes, and falsified ideas. Live
 - Default `efSearch=100` under-recalls unfiltered GloVe-100 (**0.772**). Filtered BudgetQuantHNSW still reaches **0.998** via residual fill, which is an exact backstop rather than a graph success.
 - Predicate attributes on the public embedding run remain synthetic; only the vectors and queries are real.
 - Figures in `docs/figures/` are generated from `benchmarks/runs/` JSON by `scripts/generate_figures.py`.
+
+## v7 — UpfrontQuantExactSIMD killer baseline, QuantGraphBudgetHNSW, 1M probe
+
+**Hypothesis.** `BudgetQuantHNSW` may not be novel if the same 1-bit sidecar is scanned over all of `A` with a top-`4k` FP32 rerank and **zero HNSW** (`UpfrontQuantExactSIMD`). A second hypothesis: walking the HNSW graph with packed 1-bit Hamming (`QuantGraphBudgetHNSW`) can recover a graph advantage because v6 traversal still paid FP32 L2 (~2.47 ms grid-mean at 50K).
+
+**Measured outcomes.** Live suite wall **1821.64s**. Archive: [`benchmarks/runs/v7_20270101/`](../benchmarks/runs/v7_20270101/), git SHA `ad7069320b2055305fc5ab103f5ad4141fe14056`. Hardware: Intel Xeon, 4 cores, 16,780,632,064 bytes RAM reported in metadata. `hard_intrinsic` 50K / 100K / 200K used `Q=50/30/30` and `efConstruction=200/128/128`. GloVe-100 SHA-256 `544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4`. 1M probe built the packed sidecar and Roaring index only (`hnsw_built=false`). Primary rerank is top-`4k`.
+
+Grid-mean Recall@10 / p50 / p99 / CPU p50:
+
+- 50K: ExactSIMD **1.000 / 4.197 / 5.433 / 4.195 ms**; UpfrontQuantExactSIMD **0.998 / 1.891 / 2.089 / 1.889 ms**; BudgetQuantHNSW **1.000 / 2.327 / 2.621 / 2.325 ms**; QuantGraphBudgetHNSW **0.998 / 2.174 / 2.505 / 2.172 ms**; RACORN1 **0.934 / 10.255 / 12.607 / 10.251 ms**.
+- 100K: ExactSIMD **1.000 / 11.546 / 15.096 / 11.542 ms**; UpfrontQuantExactSIMD **0.998 / 3.959 / 4.435 / 3.956 ms**; BudgetQuantHNSW **0.999 / 4.759 / 5.418 / 4.757 ms**; QuantGraphBudgetHNSW **0.998 / 4.553 / 4.920 / 4.545 ms**; RACORN1 **0.889 / 25.426 / 31.907 / 25.416 ms**.
+- 200K: ExactSIMD **1.000 / 26.673 / 39.014 / 26.665 ms**; UpfrontQuantExactSIMD **0.995 / 6.369 / 6.902 / 6.366 ms**; BudgetQuantHNSW **0.999 / 7.759 / 8.443 / 7.754 ms**; QuantGraphBudgetHNSW **0.995 / 7.134 / 7.680 / 7.130 ms**; RACORN1 **0.851 / 45.110 / 50.949 / 45.101 ms**.
+- GloVe-100: ExactSIMD **1.000 / 1.619 ms**; UpfrontQuantExactSIMD **0.994 / 1.226 ms** (worst cell **0.930**, **10/72** below 0.98); BudgetQuantHNSW **0.998 / 1.444 ms** (**0/72** below 0.98); QuantGraphBudgetHNSW **0.994 / 1.444 ms** (worst **0.932**, **10/72** below 0.98); RACORN1 **0.911 / 7.115 ms**.
+- 1M UpfrontQuantExactSIMD equality/uncorrelated: 1% **0.995 / 3.214 / 3.340 / 3.210 ms**; 5% **0.975 / 17.653 / 17.980 / 17.650 ms**; 10% **0.985 / 29.231 / 29.571 / 29.212 ms**; 25% **0.955 / 46.062 / 48.545 / 46.045 ms**. ExactSIMD p50 at those selectivities: **5.578 / 53.757 / 122.335 / 352.939 ms**. Sidecar build **2.03s**. RAM: FP32 **1,536,000,000** + sidecar **48,000,000** + predicate index **38,320,000** = **1,622,320,000** bytes.
+
+Build wall/CPU: 50K HNSW **87.07 / 87.06s**, sidecar **0.24 / 0.24s**; 100K **158.29 / 158.26s**; 200K **354.16 / 354.11s**; GloVe **30.91 / 31.11s**. 50K RAM: graph **34,000,000**, FP32 **76,800,000**, sidecar **2,400,000**. BudgetQuantHNSW and QuantGraphBudgetHNSW share **115,215,360** RAM bytes (**1.130×** graph). UpfrontQuantExactSIMD RAM **81,207,136** bytes (vectors + sidecar + predicate index, no graph). On-disk raw/compressed at 50K: UpfrontQuant **81,168,758 / 74,846,144**; BudgetQuant/QuantGraph **115,170,508 / 79,083,402** (**1.039×** plain HNSW, **1.500×** FP32).
+
+Rerank diagnostic (not the primary comparison): 50K equality/uncorrelated s=0.50 Recall@10 **0.988 / 1.000 / 1.000** at `4k/8k/16k`. GloVe s=0.50 **0.970 / 0.996 / 1.000**. 1M s=0.25 **0.955 / 0.975 / 0.995**.
+
+**Honest verdict.** The reviewer challenge lands. Once `|A|` leaves the exact-scan floor, scanning the packed 1-bit sidecar over `A` beats both graph hybrids on latency at 100K and 200K, and on grid-mean p50 at every scale. Graph “wins” counted on the full 216-cell grid (BudgetQuant **86/216**, QuantGraph **66/216**) are almost entirely floor-path bookkeeping at `s<=5%`. Above the floor: BudgetQuantHNSW **2/18** at 50K (compound 25% cells, both `<0.16 ms`), then **0/27** at 100K and **0/36** at 200K; QuantGraphBudgetHNSW **0/18, 0/27, 0/36**.
+
+`BudgetQuantHNSW` is still the recall champion: **0** cells below 0.98 on all three `hard_intrinsic` scales and on GloVe. Top-`4k` 1-bit ranking is the recall hole: UpfrontQuantExactSIMD and QuantGraphBudgetHNSW miss **3/72** cells at 200K and **10/72** on GloVe. QuantGraphBudgetHNSW does **not** hold `>= 0.98` across the v7 suite, and it does **not** beat UpfrontQuantExactSIMD on above-floor latency. Replacing FP32 traversal with 1-bit traversal did not create a 50K–200K crossover.
+
+Scale crossover: **not observed through N=200K** on graph-path cells. At 1M, UpfrontQuantExactSIMD 25% p50 is **46.062 ms** with Recall@10 **0.955** at `4k`. A 1M HNSW was not built, so whether graph traversal eventually wins at 1M is unmeasured. Any future graph claim has to beat that scan **and** hold recall, which `4k` currently does not at 1M 5% and 25%.
+
+**Falsified / diagnosed.**
+- The claim that BudgetQuantHNSW is the latency champion once a fair 1-bit scan baseline exists is false on this suite.
+- The claim that 1-bit HNSW traversal restores a graph win over UpfrontQuantExactSIMD is false at 50K–200K above the floor.
+- The claim that top-`4k` is always enough for Recall@10 `>= 0.98` is false at 200K 50% cells, on GloVe, and at 1M 5%/25%.
+- Archive auto-verdict text that names `s=0.005` as the first graph win is a floor-path artifact; the live report and this log use the above-floor split.

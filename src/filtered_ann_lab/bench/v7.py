@@ -645,8 +645,14 @@ def _crossover_analysis(scaling: dict[str, Any], probe: dict[str, Any] | None) -
                             "upfront_recall": cell["UpfrontQuantExactSIMD"]["recall"],
                         }
                     )
-    first_budget = next((r for r in rows if r["budget_beats_upfront"]), None)
-    first_quant = next((r for r in rows if r["quant_graph_beats_upfront"]), None)
+    def _above_floor(row: dict[str, Any]) -> bool:
+        n_vectors = int(row["n_vectors"])
+        floor = default_exact_scan_threshold(n_vectors)
+        return float(row["selectivity"]) * n_vectors > floor
+
+    above = [r for r in rows if _above_floor(r)]
+    first_budget = next((r for r in above if r["budget_beats_upfront"]), None)
+    first_quant = next((r for r in above if r["quant_graph_beats_upfront"]), None)
     probe_rows = []
     if probe is not None:
         for sel, cell in probe.get("cells", {}).items():
@@ -669,6 +675,12 @@ def _crossover_analysis(scaling: dict[str, Any], probe: dict[str, Any] | None) -
         "n_cells": len(rows),
         "budget_win_cells": sum(1 for r in rows if r["budget_beats_upfront"]),
         "quant_graph_win_cells": sum(1 for r in rows if r["quant_graph_beats_upfront"]),
+        "above_floor_cells": len(above),
+        "budget_win_cells_above_floor": sum(1 for r in above if r["budget_beats_upfront"]),
+        "quant_graph_win_cells_above_floor": sum(1 for r in above if r["quant_graph_beats_upfront"]),
+        "graph_beats_upfront_above_floor": any(
+            r["budget_beats_upfront"] or r["quant_graph_beats_upfront"] for r in above
+        ),
         "cells": rows,
         "million_probe": probe_rows,
     }
@@ -727,18 +739,28 @@ def _honest_verdict(
         f"QuantGraphBudgetHNSW beat UpfrontQuantExactSIMD p50 in "
         f"{crossover['quant_graph_win_cells']}/{crossover['n_cells']} cells."
     )
-    if not crossover["graph_beats_upfront_anywhere_50k_200k"]:
+    lines.append(
+        f"Above the exact-scan floor, BudgetQuantHNSW beat UpfrontQuantExactSIMD p50 in "
+        f"{crossover.get('budget_win_cells_above_floor', 0)}/"
+        f"{crossover.get('above_floor_cells', 0)} cells; "
+        f"QuantGraphBudgetHNSW beat UpfrontQuantExactSIMD p50 in "
+        f"{crossover.get('quant_graph_win_cells_above_floor', 0)}/"
+        f"{crossover.get('above_floor_cells', 0)} cells. "
+        f"Wins below the floor are shared-scan bookkeeping, not graph traversal."
+    )
+    if not crossover.get("graph_beats_upfront_above_floor"):
         lines.append(
-            "Honest novelty verdict: on this 50K–200K suite, scanning the packed 1-bit "
-            "sidecar over A with a top-4k FP32 rerank (UpfrontQuantExactSIMD, zero HNSW) "
-            "is the latency champion. Graph traversal has not crossed over by N=200K."
+            "Honest novelty verdict: once |A| leaves the exact-scan floor, scanning the "
+            "packed 1-bit sidecar over A with a top-4k FP32 rerank (UpfrontQuantExactSIMD, "
+            "zero HNSW) is the latency champion on this 50K–200K suite. Graph traversal "
+            "has not crossed over by N=200K."
         )
     else:
         first = crossover["first_quant_graph_win"] or crossover["first_budget_win"]
         lines.append(
-            f"Honest novelty verdict: graph traversal first beats UpfrontQuantExactSIMD at "
-            f"N={first['n_vectors']} {first['predicate_type']}/{first['regime']}/"
-            f"s={first['selectivity']}."
+            f"Honest novelty verdict: above the exact-scan floor, graph traversal first "
+            f"beats UpfrontQuantExactSIMD at N={first['n_vectors']} "
+            f"{first['predicate_type']}/{first['regime']}/s={first['selectivity']}."
         )
     return lines
 
