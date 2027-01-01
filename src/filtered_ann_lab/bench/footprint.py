@@ -176,9 +176,15 @@ def method_storage_footprint(
             "quant_1bit_sidecar",
             "anchor_atlas",
         )
-    elif method == "BudgetQuantHNSW":
+    elif method in ("BudgetQuantHNSW", "QuantGraphBudgetHNSW"):
         names = (
             "hnsw_graph",
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+        )
+    elif method == "UpfrontQuantExactSIMD":
+        names = (
             "fp32_vectors",
             "roaring_predicate_index",
             "quant_1bit_sidecar",
