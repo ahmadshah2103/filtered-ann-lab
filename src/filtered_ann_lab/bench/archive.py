@@ -88,6 +88,7 @@ V7_CSV_COLUMNS = (
 
 V8_CSV_COLUMNS = V7_CSV_COLUMNS
 V9_CSV_COLUMNS = V7_CSV_COLUMNS
+V10_CSV_COLUMNS = V7_CSV_COLUMNS
 
 V6_CSV_COLUMNS = (
     "experiment",
@@ -570,7 +571,29 @@ def collect_v9_metadata(results: dict[str, Any], version: str) -> dict[str, Any]
     return payload
 
 
+def collect_v10_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    payload = collect_v9_metadata(results, version=version)
+    meta = results.get("meta", {})
+    payload["ivf_build_seconds"] = meta.get("ivf_build_seconds")
+    payload["yield_budget"] = meta.get("yield_budget")
+    payload["theta"] = meta.get("theta")
+    scaling = results.get("scaling_curve", {})
+    payload["ivf_build"] = {
+        n_key: {
+            "ivf_build_wall_s": block.get("meta", {}).get("ivf_build_wall_s"),
+            "ivf_build_cpu_s": block.get("meta", {}).get("ivf_build_cpu_s"),
+            "ivf_k_clusters": block.get("meta", {}).get("ivf_k_clusters"),
+        }
+        for n_key, block in scaling.get("by_n", {}).items()
+    }
+    million = results.get("million_crossover") or {}
+    payload["million_ivf_build_wall_s"] = (million.get("meta") or {}).get("ivf_build_wall_s")
+    return payload
+
+
 def collect_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    if version == "v10" or results.get("meta", {}).get("version") == "v10":
+        return collect_v10_metadata(results, version=version)
     if version == "v9" or results.get("meta", {}).get("version") == "v9":
         return collect_v9_metadata(results, version=version)
     if version == "v8" or results.get("meta", {}).get("version") == "v8":
@@ -954,7 +977,7 @@ def iter_v8_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def iter_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
-    if results.get("meta", {}).get("version") in ("v8", "v9") or "million_crossover" in results:
+    if results.get("meta", {}).get("version") in ("v8", "v9", "v10") or "million_crossover" in results:
         return iter_v8_csv_rows(results)
     if results.get("meta", {}).get("version") == "v7" or "million_probe" in results:
         return iter_v7_csv_rows(results)
@@ -1029,10 +1052,11 @@ def write_run_archive(
     metadata = collect_metadata(results, version=version)
     (run_dir / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     rows = iter_csv_rows(results)
-    if version in ("v7", "v8", "v9") or results.get("meta", {}).get("version") in (
+    if version in ("v7", "v8", "v9", "v10") or results.get("meta", {}).get("version") in (
         "v7",
         "v8",
         "v9",
+        "v10",
     ):
         columns = V7_CSV_COLUMNS
     elif version == "v6" or results.get("meta", {}).get("version") == "v6":

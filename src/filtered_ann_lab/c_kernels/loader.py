@@ -17,6 +17,7 @@ _COMPILE_SECONDS = 0.0
 _COMPILE_FLAGS = ""
 
 SOURCE_PATH = Path(__file__).with_name("filtered_ann_c99.c")
+IVF_SOURCE_PATH = Path(__file__).with_name("mask_switched_ivf.c")
 
 
 def _cache_dir() -> Path:
@@ -33,10 +34,14 @@ def compile_c99_library(force: bool = False) -> Path:
     """Compile the C99 source with gcc -O3. Tries -march=native, then portable."""
     global _COMPILE_SECONDS, _COMPILE_FLAGS
     src = SOURCE_PATH
+    ivf_src = IVF_SOURCE_PATH
     if not src.is_file():
         raise FileNotFoundError(f"missing C99 source {src}")
+    if not ivf_src.is_file():
+        raise FileNotFoundError(f"missing C99 source {ivf_src}")
     out = _cache_dir() / "libfiltered_ann_c99.so"
-    if out.is_file() and not force and out.stat().st_mtime >= src.stat().st_mtime:
+    newest_src = max(src.stat().st_mtime, ivf_src.stat().st_mtime)
+    if out.is_file() and not force and out.stat().st_mtime >= newest_src:
         if not _COMPILE_FLAGS:
             _COMPILE_FLAGS = "-O3 -march=native -shared -fPIC -std=c99"
         return out
@@ -52,9 +57,21 @@ def compile_c99_library(force: bool = False) -> Path:
             "-o",
             str(out),
             str(src),
+            str(ivf_src),
             "-lm",
         ],
-        [gcc, "-O3", "-shared", "-fPIC", "-std=c99", "-o", str(out), str(src), "-lm"],
+        [
+            gcc,
+            "-O3",
+            "-shared",
+            "-fPIC",
+            "-std=c99",
+            "-o",
+            str(out),
+            str(src),
+            str(ivf_src),
+            "-lm",
+        ],
     )
     last_err = ""
     t0 = time.perf_counter()
@@ -66,7 +83,7 @@ def compile_c99_library(force: bool = False) -> Path:
             continue
         if proc.returncode == 0 and out.is_file():
             _COMPILE_SECONDS = time.perf_counter() - t0
-            _COMPILE_FLAGS = " ".join(cmd[1:-4])
+            _COMPILE_FLAGS = " ".join(cmd[1:-5])
             return out
         last_err = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()
     raise RuntimeError(f"failed to compile C99 kernels: {last_err}")
@@ -246,8 +263,78 @@ def load_c99_library():
         ctypes.c_void_p,
         ctypes.c_void_p,
     ]
+    lib.fa_ivf_default_k.restype = ctypes.c_int
+    lib.fa_ivf_default_k.argtypes = [ctypes.c_int]
+    lib.fa_ivf_create.restype = ctypes.c_void_p
+    lib.fa_ivf_create.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    lib.fa_ivf_free.argtypes = [ctypes.c_void_p]
+    lib.fa_ivf_set_vectors.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    lib.fa_ivf_build.restype = ctypes.c_int
+    lib.fa_ivf_build.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+    ]
+    lib.fa_ivf_k_clusters.restype = ctypes.c_int
+    lib.fa_ivf_k_clusters.argtypes = [ctypes.c_void_p]
+    lib.fa_ivf_copy_offsets.restype = ctypes.c_int
+    lib.fa_ivf_copy_offsets.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    lib.fa_ivf_copy_reorder.restype = ctypes.c_int
+    lib.fa_ivf_copy_reorder.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    lib.fa_ivf_copy_centroids.restype = ctypes.c_int
+    lib.fa_ivf_copy_centroids.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    lib.fa_ivf_copy_sq4.restype = ctypes.c_int
+    lib.fa_ivf_copy_sq4.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    lib.fa_ivf_fs_nbytes.restype = ctypes.c_int
+    lib.fa_ivf_fs_nbytes.argtypes = [ctypes.c_void_p]
+    lib.fa_ivf_copy_fs.restype = ctypes.c_int
+    lib.fa_ivf_copy_fs.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    lib.fa_ivf_cluster_popcount.restype = ctypes.c_int
+    lib.fa_ivf_cluster_popcount.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+    lib.fa_ivf_search.restype = ctypes.c_int
+    lib.fa_ivf_search.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_float,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+    lib.fa_ivf_score_cluster_kernels.restype = ctypes.c_int
+    lib.fa_ivf_score_cluster_kernels.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_int,
+    ]
+    lib.fa_ivf_last_nprobe.restype = ctypes.c_int
+    lib.fa_ivf_last_nprobe.argtypes = [ctypes.c_void_p]
+    lib.fa_ivf_last_survivors.restype = ctypes.c_int
+    lib.fa_ivf_last_survivors.argtypes = [ctypes.c_void_p]
+    lib.fa_ivf_last_fastscan_clusters.restype = ctypes.c_int
+    lib.fa_ivf_last_fastscan_clusters.argtypes = [ctypes.c_void_p]
+    lib.fa_ivf_last_sparse_clusters.restype = ctypes.c_int
+    lib.fa_ivf_last_sparse_clusters.argtypes = [ctypes.c_void_p]
+    lib.fa_ivf_last_empty_skips.restype = ctypes.c_int
+    lib.fa_ivf_last_empty_skips.argtypes = [ctypes.c_void_p]
+    lib.fa_ivf_index_nbytes.restype = ctypes.c_int
+    lib.fa_ivf_index_nbytes.argtypes = [ctypes.c_void_p]
     abi = int(lib.fa_c99_abi_version())
-    if abi != 9:
+    if abi != 10:
         raise RuntimeError(f"unexpected C99 ABI version {abi}")
     _LIB = lib
     _LIB_PATH = path
@@ -597,3 +684,144 @@ class C99Engine:
             bool(self._budget_abort[0]),
             int(self._cutover[0]),
         )
+
+
+class C99IvfEngine:
+    """Compiled MaskSwitched-IVF index over cluster-reordered SQ4 codes."""
+
+    def __init__(
+        self,
+        vectors: np.ndarray,
+        *,
+        k_clusters: int | None = None,
+        seed: int = 0,
+        n_iter: int = 6,
+        sample_n: int | None = None,
+    ) -> None:
+        self.lib = load_c99_library()
+        self.vectors = np.ascontiguousarray(vectors, dtype=np.float32)
+        self.n = int(self.vectors.shape[0])
+        self.dim = int(self.vectors.shape[1])
+        default_k = int(self.lib.fa_ivf_default_k(self.n))
+        self.k_clusters = int(k_clusters if k_clusters is not None else default_k)
+        self.k_clusters = int(min(max(self.k_clusters, 1), self.n))
+        if sample_n is None:
+            sample_n = int(min(self.n, max(self.k_clusters * 32, 8192)))
+        self.sample_n = int(sample_n)
+        self.n_iter = int(n_iter)
+        self.seed = int(seed)
+        self._handle = self.lib.fa_ivf_create(self.n, self.dim, self.k_clusters)
+        if not self._handle:
+            raise RuntimeError("fa_ivf_create failed")
+        self.lib.fa_ivf_set_vectors(self._handle, _ptr(self.vectors))
+        t0 = time.perf_counter()
+        c0 = time.process_time()
+        rc = self.lib.fa_ivf_build(
+            self._handle, _ptr(self.vectors), self.seed, self.n_iter, self.sample_n
+        )
+        self.build_cpu_s = time.process_time() - c0
+        self.build_wall_s = time.perf_counter() - t0
+        if rc != 0:
+            raise RuntimeError(f"fa_ivf_build failed rc={rc}")
+        self._out_ids = np.empty(1024, dtype=np.int32)
+        self._out_dists = np.empty(1024, dtype=np.float64)
+        self._evals = np.zeros(1, dtype=np.int64)
+        self.offsets = np.empty(self.k_clusters + 1, dtype=np.int32)
+        self.reorder_ids = np.empty(self.n, dtype=np.int32)
+        self.lib.fa_ivf_copy_offsets(self._handle, _ptr(self.offsets))
+        self.lib.fa_ivf_copy_reorder(self._handle, _ptr(self.reorder_ids))
+        self.centroids = np.empty((self.k_clusters, self.dim), dtype=np.float32)
+        self.sq4 = np.empty((self.n, (self.dim + 1) // 2), dtype=np.uint8)
+        self.lib.fa_ivf_copy_centroids(self._handle, _ptr(self.centroids))
+        self.lib.fa_ivf_copy_sq4(self._handle, _ptr(self.sq4))
+        fs_nbytes = int(self.lib.fa_ivf_fs_nbytes(self._handle))
+        self.sq4_fs = np.empty(max(fs_nbytes, 1), dtype=np.uint8)
+        if fs_nbytes > 0:
+            self.lib.fa_ivf_copy_fs(self._handle, _ptr(self.sq4_fs))
+        else:
+            self.sq4_fs = np.empty(0, dtype=np.uint8)
+
+    def close(self) -> None:
+        if getattr(self, "_handle", None):
+            self.lib.fa_ivf_free(self._handle)
+            self._handle = None
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
+
+    def index_nbytes(self) -> int:
+        return int(self.lib.fa_ivf_index_nbytes(self._handle))
+
+    def cluster_popcount(self, mask: np.ndarray, cluster: int) -> int:
+        auth = np.ascontiguousarray(mask, dtype=np.uint8)
+        return int(self.lib.fa_ivf_cluster_popcount(self._handle, _ptr(auth), int(cluster)))
+
+    def last_stats(self) -> dict[str, int]:
+        return {
+            "nprobe": int(self.lib.fa_ivf_last_nprobe(self._handle)),
+            "survivors": int(self.lib.fa_ivf_last_survivors(self._handle)),
+            "fastscan_clusters": int(self.lib.fa_ivf_last_fastscan_clusters(self._handle)),
+            "sparse_clusters": int(self.lib.fa_ivf_last_sparse_clusters(self._handle)),
+            "empty_skips": int(self.lib.fa_ivf_last_empty_skips(self._handle)),
+        }
+
+    def search(
+        self,
+        query: np.ndarray,
+        ids: np.ndarray,
+        *,
+        k: int = 10,
+        rerank_k: int = 4000,
+        yield_budget: int = 4000,
+        nprobe: int = 0,
+        theta: float = 0.125,
+        kernel_mode: int = 0,
+    ):
+        q = np.ascontiguousarray(query, dtype=np.float32)
+        id_arr = np.ascontiguousarray(ids, dtype=np.int32)
+        n_found = self.lib.fa_ivf_search(
+            self._handle,
+            _ptr(q),
+            _ptr(id_arr),
+            int(id_arr.size),
+            int(k),
+            int(rerank_k),
+            int(yield_budget),
+            int(nprobe),
+            float(theta),
+            int(kernel_mode),
+            _ptr(self._out_ids),
+            _ptr(self._out_dists),
+            _ptr(self._evals),
+        )
+        return (
+            self._out_ids[:n_found].copy(),
+            self._out_dists[:n_found].copy(),
+            int(self._evals[0]),
+            self.last_stats(),
+        )
+
+    def score_cluster_kernels(self, query: np.ndarray, ids: np.ndarray, cluster: int):
+        q = np.ascontiguousarray(query, dtype=np.float32)
+        id_arr = np.ascontiguousarray(ids, dtype=np.int32)
+        cap = max(int(id_arr.size), 1)
+        out_ids = np.empty(cap, dtype=np.int32)
+        sparse = np.empty(cap, dtype=np.float32)
+        dense = np.empty(cap, dtype=np.float32)
+        n_keep = self.lib.fa_ivf_score_cluster_kernels(
+            self._handle,
+            _ptr(q),
+            _ptr(id_arr),
+            int(id_arr.size),
+            int(cluster),
+            _ptr(sparse),
+            _ptr(dense),
+            _ptr(out_ids),
+            cap,
+        )
+        if n_keep < 0:
+            raise RuntimeError(f"fa_ivf_score_cluster_kernels failed rc={n_keep}")
+        return out_ids[:n_keep].copy(), sparse[:n_keep].copy(), dense[:n_keep].copy()
