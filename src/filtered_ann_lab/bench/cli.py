@@ -18,8 +18,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="filtered-ann-bench",
         description=(
-            "Benchmark CostBoundedAdaptiveHNSW v3 against ExactSIMD / PostFilter / Bitset / "
-            "ACORN-1 / RACORN-1 on general equality, range, and compound predicates."
+            "Benchmark AtlasAdaptiveHNSW v4 and BitmapPrunedIVF-RaBitQ / SOAR-BitmapIVF-RaBitQ "
+            "against ExactSIMD / PostFilter / Bitset / ACORN-1 / RACORN-1 / CostBounded v2–v3."
         ),
     )
     p.add_argument("--n-vectors", type=int, default=50_000)
@@ -37,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", type=str, default="benchmarks/latest_report.md")
     p.add_argument("--json-output", type=str, default=None)
     p.add_argument("--run-root", type=str, default="benchmarks/runs")
-    p.add_argument("--version-tag", type=str, default="v3")
+    p.add_argument("--version-tag", type=str, default="v4")
     p.add_argument("--no-archive", action="store_true")
     p.add_argument(
         "--datasets",
@@ -98,6 +98,8 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"  {kind}: unfiltered_recall={block['meta']['unfiltered_recall']:.4f}  "
             f"RAM+Quant={block['ram']['quant_ratio']:.3f}x  "
+            f"RAM+Atlas={block['ram'].get('atlas_ratio', 0.0):.3f}x  "
+            f"IVF={block['ram'].get('ivf_bytes', 0)}B  "
             f"r_hw={block['meta']['r_hw']:.3f}  alpha_lat={block['meta']['alpha_lat']:.3f}"
         )
     if args.json_output:

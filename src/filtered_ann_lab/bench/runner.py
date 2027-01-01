@@ -10,6 +10,7 @@ import numpy as np
 
 from filtered_ann_lab.bench.metrics import latency_percentiles_ms, percentile_value, recall_at_k
 from filtered_ann_lab.index.acorn import ACORN1
+from filtered_ann_lab.index.atlas_hnsw import make_atlas_method
 from filtered_ann_lab.index.bitset import BitsetHNSW
 from filtered_ann_lab.index.cost_bounded import (
     CostBoundedAdaptiveHNSW,
@@ -18,6 +19,7 @@ from filtered_ann_lab.index.cost_bounded import (
 )
 from filtered_ann_lab.index.exact import ExactSIMD
 from filtered_ann_lab.index.hnsw import HNSWIndex
+from filtered_ann_lab.index.ivf_rabitq import make_ivf_method, make_soar_ivf_method
 from filtered_ann_lab.index.postfilter import PostFilterHNSW
 from filtered_ann_lab.index.racorn import RACORN1
 from filtered_ann_lab.workloads.filters import (
@@ -37,13 +39,24 @@ METHODS = (
     "CostBoundedAdaptiveHNSW",
     "CostBoundedAdaptiveHNSW+Teleport",
     "CostBoundedAdaptiveHNSW+Teleport+QuantCutover",
+    "AtlasAdaptiveHNSW+QuantCutover",
+    "BitmapPrunedIVF-RaBitQ",
+    "SOAR-BitmapIVF-RaBitQ",
 )
 
 COST_BOUNDED_METHODS = (
     "CostBoundedAdaptiveHNSW",
     "CostBoundedAdaptiveHNSW+Teleport",
     "CostBoundedAdaptiveHNSW+Teleport+QuantCutover",
+    "AtlasAdaptiveHNSW+QuantCutover",
 )
+
+IVF_METHODS = (
+    "BitmapPrunedIVF-RaBitQ",
+    "SOAR-BitmapIVF-RaBitQ",
+)
+
+ADAPTIVE_METHODS = COST_BOUNDED_METHODS + IVF_METHODS
 
 TIMING_BOUNDARY = (
     "Every method is charged identically for runtime Roaring predicate evaluation, "
@@ -70,13 +83,13 @@ class PredicateEvalWorkspace:
         self.n = n
         self.mask = np.zeros(n, dtype=np.uint8)
 
-    def evaluate(self, pindex, predicate) -> tuple[np.ndarray, np.ndarray]:
+    def evaluate(self, pindex, predicate) -> tuple[np.ndarray, np.ndarray, object]:
         bitmap = pindex.evaluate(predicate)
         ids = bitmap_to_ids(bitmap)
         self.mask.fill(0)
         if ids.size:
             self.mask[ids] = 1
-        return ids, self.mask
+        return ids, self.mask, bitmap
 
 
 def _cell_from_runs(recalls, lats, dists, cutover=None) -> dict[str, Any]:
@@ -96,7 +109,15 @@ def _cell_from_runs(recalls, lats, dists, cutover=None) -> dict[str, Any]:
 
 
 def _is_cost_bounded(method_name: str) -> bool:
-    return method_name.startswith("CostBoundedAdaptiveHNSW")
+    return method_name in COST_BOUNDED_METHODS
+
+
+def _is_ivf(method_name: str) -> bool:
+    return method_name in IVF_METHODS
+
+
+def _is_adaptive(method_name: str) -> bool:
+    return method_name in ADAPTIVE_METHODS
 
 
 def _eval_method_on_filter_queries(method_name, method, exact, workload, k: int, workspace):
@@ -108,12 +129,15 @@ def _eval_method_on_filter_queries(method_name, method, exact, workload, k: int,
     pindex = workload.index
 
     def _run(fq):
-        ids, mask = workspace.evaluate(pindex, fq.predicate)
+        ids, mask, bitmap = workspace.evaluate(pindex, fq.predicate)
         if method_name == "ExactSIMD":
             return method.search(fq.query, ids, k=k)
         if _is_cost_bounded(method_name):
-            method.bind_matches(ids)
+            method.bind_matches(ids, bitmap)
             return method.search(fq.query, k=k, predicate=None, selectivity_hint=fq.selectivity)
+        if _is_ivf(method_name):
+            method.bind_matches(ids, bitmap)
+            return method.search(fq.query, k=k)
         return method.search(fq.query, mask, k=k)
 
     if queries:
@@ -126,6 +150,9 @@ def _eval_method_on_filter_queries(method_name, method, exact, workload, k: int,
         "graph_completed": 0,
     }
     budget_ok = True
+    nprobes: list[float] = []
+    empty_skips: list[float] = []
+    atlas_triggers = 0
     for fq in queries:
         truth_ids, _, _ = exact.search(fq.query, fq.matching_ids, k=k)
         (pred, _, stats), dt = _time_call(lambda fq=fq: _run(fq))
@@ -136,19 +163,37 @@ def _eval_method_on_filter_queries(method_name, method, exact, workload, k: int,
                 budget = method.work_budget(int(fq.matching_ids.size))
                 if method.last_graph_dist_evals > budget:
                     budget_ok = False
+            if getattr(method, "last_atlas_triggered", False):
+                atlas_triggers += 1
+        if _is_ivf(method_name):
+            nprobes.append(float(method.last_nprobe_eff))
+            empty_skips.append(float(method.last_empty_skips))
+            kind = method.last_cutover
+            if kind == "exact_floor":
+                cut_counts["exact_floor"] += 1
+            elif kind == "budget_cutover":
+                cut_counts["budget_cutover"] += 1
+            else:
+                cut_counts["graph_completed"] += 1
         recalls.append(recall_at_k(pred, truth_ids, k=k))
         lats.append(dt)
         dists.append(float(stats.dist_evals))
     cutover = None
-    if _is_cost_bounded(method_name):
+    if _is_cost_bounded(method_name) or _is_ivf(method_name):
         total = max(sum(cut_counts.values()), 1)
         cutover = {key: cut_counts[key] / total for key in cut_counts}
         cutover["budget_respected"] = budget_ok
-        method.cutover.reset()
+        if _is_cost_bounded(method_name):
+            method.cutover.reset()
     cell = _cell_from_runs(recalls, lats, dists, cutover=cutover)
     cell["mean_selectivity"] = _mean([fq.selectivity for fq in queries])
     if graph_dists:
         cell["mean_graph_dist_evals"] = _mean(graph_dists)
+    if nprobes:
+        cell["mean_nprobe_eff"] = _mean(nprobes)
+        cell["mean_empty_skips"] = _mean(empty_skips)
+    if method_name == "AtlasAdaptiveHNSW+QuantCutover":
+        cell["atlas_trigger_rate"] = atlas_triggers / max(len(queries), 1)
     return cell
 
 
@@ -179,6 +224,15 @@ def _pareto_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
             cut_sprt = _mean(sprt_vals)
             cut_budget = _mean(bud_vals)
         ram_info = ram.get("by_method", {}).get(method, {"ratio": 1.0, "bytes": ram["plain_hnsw_bytes"]})
+        nprobe = 0.0
+        if method in IVF_METHODS:
+            nprobe_vals = []
+            for ptype in results["predicate_types"]:
+                for regime in results["regimes"]:
+                    for sel in results["selectivities"]:
+                        cell = results["cells"][ptype][regime][str(sel)][method]
+                        nprobe_vals.append(float(cell.get("mean_nprobe_eff", 0.0)))
+            nprobe = _mean(nprobe_vals)
         rows.append(
             {
                 "method": method,
@@ -191,6 +245,10 @@ def _pareto_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
                 "budget_cutover": cut_budget,
                 "ram_ratio": ram_info["ratio"],
                 "ram_bytes": ram_info["bytes"],
+                "ram_ratio_graph_vectors": ram_info.get(
+                    "ratio_graph_vectors", ram_info["ratio"]
+                ),
+                "mean_nprobe_eff": nprobe,
             }
         )
     return rows
@@ -260,10 +318,41 @@ def _takeaways(results: dict[str, Any]) -> list[str]:
         f"and {ram.get('quant_ratio_graph_vectors', 1.0):.3f}× graph+FP32 vectors "
         f"(sidecar kind `{ram.get('sidecar_kind', 'binary')}`)."
     )
+    atlas_ratio = ram.get("atlas_ratio", 1.0)
+    items.append(
+        f"AtlasAdaptiveHNSW+QuantCutover RAM is {atlas_ratio:.3f}× plain HNSW graph "
+        f"and {ram.get('atlas_ratio_graph_vectors', 1.0):.3f}× graph+FP32 vectors "
+        f"(atlas {ram.get('atlas_bytes', 0)} bytes)."
+    )
+    for method in IVF_METHODS:
+        info = ram.get("by_method", {}).get(method, {})
+        items.append(
+            f"{method}: {info.get('bytes', 0)} bytes total "
+            f"({info.get('ratio', 0.0):.3f}× plain HNSW graph, "
+            f"{info.get('ratio_graph_vectors', 0.0):.3f}× graph+FP32 vectors). "
+            f"IVF stores no HNSW edges; FP32 vectors stay resident for exact rerank."
+        )
+        rec = _avg_metric(results, method, "recall")
+        nprobe_vals = []
+        for ptype in results["predicate_types"]:
+            for regime in results["regimes"]:
+                for sel in results["selectivities"]:
+                    nprobe_vals.append(
+                        float(
+                            results["cells"][ptype][regime][str(sel)][method].get(
+                                "mean_nprobe_eff", 0.0
+                            )
+                        )
+                    )
+        items.append(
+            f"{method}: grid-mean Recall@10={rec:.3f}; "
+            f"mean non-empty clusters probed nprobe_eff={_mean(nprobe_vals):.2f}."
+        )
     for method in (
         "CostBoundedAdaptiveHNSW",
         "CostBoundedAdaptiveHNSW+Teleport",
         "CostBoundedAdaptiveHNSW+Teleport+QuantCutover",
+        "AtlasAdaptiveHNSW+QuantCutover",
     ):
         viol = _latency_violations(results, method)
         rec = _avg_metric(results, method, "recall")
@@ -297,6 +386,7 @@ def measure_unfiltered_recall(
 def _ram_block(index, methods: dict[str, Any], last_workload) -> dict[str, Any]:
     graph_bytes = index.graph_nbytes()
     vector_bytes = int(index.vectors.nbytes)
+    both = graph_bytes + vector_bytes
     by_method: dict[str, dict[str, float | int]] = {}
     for name, method in methods.items():
         if _is_cost_bounded(name):
@@ -304,25 +394,54 @@ def _ram_block(index, methods: dict[str, Any], last_workload) -> dict[str, Any]:
                 method.install_predicate_index(last_workload.index)
             nbytes = int(method.index_nbytes())
             ratio = nbytes / max(graph_bytes, 1)
+            extra = nbytes - graph_bytes
+            ratio_gv = (both + extra) / max(both, 1)
+        elif _is_ivf(name):
+            if last_workload is not None:
+                method.install_predicate_index(last_workload.index)
+            nbytes = int(method.index_nbytes())
+            ratio = nbytes / max(graph_bytes, 1)
+            ratio_gv = nbytes / max(both, 1)
         else:
             nbytes = graph_bytes
             ratio = 1.0
-        by_method[name] = {"bytes": nbytes, "ratio": ratio}
+            ratio_gv = graph_bytes / max(both, 1)
+        by_method[name] = {
+            "bytes": nbytes,
+            "ratio": ratio,
+            "ratio_graph_vectors": ratio_gv,
+        }
     quant = methods["CostBoundedAdaptiveHNSW+Teleport+QuantCutover"]
+    atlas = methods["AtlasAdaptiveHNSW+QuantCutover"]
     sidecar_bytes = int(quant.sidecar.nbytes()) if quant.sidecar is not None else 0
+    atlas_bytes = int(atlas.atlas.nbytes())
     return {
         "plain_hnsw_bytes": graph_bytes,
         "fp32_vector_bytes": vector_bytes,
-        "graph_plus_vectors_bytes": graph_bytes + vector_bytes,
+        "graph_plus_vectors_bytes": both,
         "adaptive_bytes": by_method["CostBoundedAdaptiveHNSW"]["bytes"],
         "teleport_bytes": by_method["CostBoundedAdaptiveHNSW+Teleport"]["bytes"],
         "quant_bytes": by_method["CostBoundedAdaptiveHNSW+Teleport+QuantCutover"]["bytes"],
+        "atlas_method_bytes": by_method["AtlasAdaptiveHNSW+QuantCutover"]["bytes"],
+        "atlas_bytes": atlas_bytes,
+        "ivf_bytes": by_method["BitmapPrunedIVF-RaBitQ"]["bytes"],
+        "soar_bytes": by_method["SOAR-BitmapIVF-RaBitQ"]["bytes"],
         "sidecar_bytes": sidecar_bytes,
         "adaptive_ratio": by_method["CostBoundedAdaptiveHNSW"]["ratio"],
         "teleport_ratio": by_method["CostBoundedAdaptiveHNSW+Teleport"]["ratio"],
         "quant_ratio": by_method["CostBoundedAdaptiveHNSW+Teleport+QuantCutover"]["ratio"],
         "quant_ratio_graph_vectors": quant.ram_ratio_vs_graph_and_vectors(),
+        "atlas_ratio": by_method["AtlasAdaptiveHNSW+QuantCutover"]["ratio"],
+        "atlas_ratio_graph_vectors": by_method["AtlasAdaptiveHNSW+QuantCutover"][
+            "ratio_graph_vectors"
+        ],
+        "ivf_ratio": by_method["BitmapPrunedIVF-RaBitQ"]["ratio"],
+        "ivf_ratio_graph_vectors": by_method["BitmapPrunedIVF-RaBitQ"]["ratio_graph_vectors"],
+        "soar_ratio": by_method["SOAR-BitmapIVF-RaBitQ"]["ratio"],
+        "soar_ratio_graph_vectors": by_method["SOAR-BitmapIVF-RaBitQ"]["ratio_graph_vectors"],
         "sidecar_kind": quant.sidecar.kind if quant.sidecar is not None else "none",
+        "atlas_k": int(atlas.atlas.k),
+        "ivf_k": int(methods["BitmapPrunedIVF-RaBitQ"].k_clusters),
         "by_method": by_method,
         "ema_ratio": by_method["CostBoundedAdaptiveHNSW"]["ratio"],
     }
@@ -382,6 +501,29 @@ def run_dataset_benchmark(
         sidecar_kind=sidecar_kind,
         rerank_k=rerank_k,
     )
+    atlas = make_atlas_method(
+        index,
+        ef_search=ef_search,
+        exact_scan_threshold=exact_scan_threshold,
+        sidecar_kind=sidecar_kind,
+        rerank_k=rerank_k,
+        atlas_seed=seed,
+    )
+    ivf = make_ivf_method(
+        dataset.vectors,
+        seed=seed,
+        rerank_k=rerank_k,
+        exact_scan_threshold=exact_scan_threshold,
+    )
+    soar = make_soar_ivf_method(
+        dataset.vectors,
+        seed=seed,
+        rerank_k=rerank_k,
+        exact_scan_threshold=exact_scan_threshold,
+        k_clusters=ivf.k_clusters,
+        centroids=ivf.centroids,
+        primary=ivf.primary,
+    )
     method_objs = {
         "ExactSIMD": exact,
         "PostFilterHNSW": post,
@@ -391,6 +533,9 @@ def run_dataset_benchmark(
         "CostBoundedAdaptiveHNSW": adaptive,
         "CostBoundedAdaptiveHNSW+Teleport": teleport,
         "CostBoundedAdaptiveHNSW+Teleport+QuantCutover": quant,
+        "AtlasAdaptiveHNSW+QuantCutover": atlas,
+        "BitmapPrunedIVF-RaBitQ": ivf,
+        "SOAR-BitmapIVF-RaBitQ": soar,
     }
     workspace = PredicateEvalWorkspace(dataset.n)
 
@@ -418,7 +563,7 @@ def run_dataset_benchmark(
                     pindex=pindex,
                 )
                 last_workload = wl
-                for method in (adaptive, teleport, quant):
+                for method in (adaptive, teleport, quant, atlas, ivf, soar):
                     method.install_predicate_index(wl.index)
                 cells[ptype][regime][str(sel)] = {}
                 for name in METHODS:
@@ -452,6 +597,8 @@ def run_dataset_benchmark(
             "calibration_seconds": teleport.calibration_seconds,
             "sidecar_kind": sidecar_kind,
             "rerank_k": rerank_k,
+            "atlas_k": int(atlas.atlas.k),
+            "ivf_k": int(ivf.k_clusters),
             "wall_seconds": 0.0,
         },
         "methods": list(METHODS),
@@ -463,7 +610,7 @@ def run_dataset_benchmark(
     }
     results["pareto"] = _pareto_rows(results)
     results["win_loss"] = {
-        method: _latency_violations(results, method) for method in COST_BOUNDED_METHODS
+        method: _latency_violations(results, method) for method in ADAPTIVE_METHODS
     }
     results["takeaways"] = _takeaways(results)
     return results
@@ -543,7 +690,7 @@ def run_benchmark(
             "sidecar_kind": sidecar_kind,
             "rerank_k": rerank_k,
             "wall_seconds": 0.0,
-            "version": "v3",
+            "version": "v4",
         },
         "methods": list(METHODS),
         "datasets": dataset_results,

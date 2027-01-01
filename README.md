@@ -2,7 +2,7 @@
 
 Reproducible **general predicate-filtered ANN** benchmark lab. Every graph method shares the **same HNSW graph and L2 kernel**, so Recall@10, latency, distance evaluations, and RAM are comparable.
 
-The constructive hybrid is **CostBoundedAdaptiveHNSW**. v3 adds fair end-to-end predicate timing, a harder `hard_intrinsic` dataset, stratified Roaring teleportation, a hardware-calibrated residual-budget cutover with `A \ visited` deduplication, and an ultra-compact quantized exact-cutover sidecar.
+The constructive hybrid is **CostBoundedAdaptiveHNSW**. v4 adds lazy Anchor-Atlas teleportation and a head-to-head against two non-HNSW families: `BitmapPrunedIVF-RaBitQ` and `SOAR-BitmapIVF-RaBitQ`.
 
 ## Architecture
 
@@ -14,20 +14,21 @@ The constructive hybrid is **CostBoundedAdaptiveHNSW**. v3 adds fair end-to-end 
 | `ACORN1` | Predicate-subgraph walk on the same plain HNSW graph; 2-hop expansion when a 1-hop neighbor fails the filter. |
 | `RACORN1` | ACORN-1 plus Adaptive Search Fallback (arXiv:2607.00768): stride-sampled failing neighbors enter the candidate queue as transient bridges. |
 | `CostBoundedAdaptiveHNSW` | v2 hybrid: Roaring cardinality floor, zero-tax path at `s >= 0.20`, RACORN-1 traversal, Wald-SPRT, hard work-budget cutover. |
-| `CostBoundedAdaptiveHNSW+Teleport` | v3 Mechanisms 1+2: stratified multi-entry teleportation, hardware-calibrated `alpha_lat`, residual `A \ visited` SIMD cutover. |
-| `CostBoundedAdaptiveHNSW+Teleport+QuantCutover` | Full v3: Mechanisms 1+2 plus a 1-bit quantized sidecar and FP32 rerank of the top `4k` candidates. |
+| `CostBoundedAdaptiveHNSW+Teleport+QuantCutover` | Full v3: eager stratified teleportation, calibrated residual cutover, 1-bit sidecar, FP32 top-`4k` rerank. |
+| `AtlasAdaptiveHNSW+QuantCutover` | v4 lazy Anchor Atlas: start on the v2 HNSW path; teleport only after Wald-SPRT collapse. |
+| `BitmapPrunedIVF-RaBitQ` | Non-HNSW family 1: coarse k-means, per-cluster Roaring skip, 1-bit residual RaBitQ, density-adaptive scan, exact cutover. |
+| `SOAR-BitmapIVF-RaBitQ` | Non-HNSW family 2: SOAR orthogonality-amplified dual assignment on top of BitmapPrunedIVF-RaBitQ. |
 
-v3 mechanisms:
+v4 mechanisms:
 
-1. **Fair timing.** Every method, including `ExactSIMD`, evaluates the runtime Roaring predicate, materializes match IDs, and fills the membership mask inside the timed call.
-2. **Stratified teleportation (0 extra RAM).** When `s < 0.20` and `|A|` is above the exact floor, stride-sample `B ∈ [32, 64]` passing IDs from `A`, score them in one SIMD batch, and seed layer-0 `C`/`W` with the top-`m` closest passing nodes.
-3. **Hardware-calibrated residual budget (0 extra RAM).** At init, measure `r_hw = t_graph_eval / t_simd_eval` and set `alpha_lat = beta / r_hw` (`beta = 0.25`, clamped). On Wald-SPRT collapse or budget exhaustion, scan only `A \ visited` and merge with already-scored hits in `W`.
-4. **1-bit quantized sidecar (`<= 1.15×` graph RAM).** Packed sign bits (`N * D / 8 = 2.4 MB` at 50K×384) accelerate exact-floor and cutover scans; the top `4k` candidates are exact-reranked in FP32.
+1. **Lazy Anchor Atlas (`~0.027×` graph RAM).** Coarse k-means with `K=514` at `N=50,000` plus per-cluster Roaring bitmaps `B_i`. Every mid/high-selectivity query starts on v2's zero-tax HNSW path. Atlas work runs only when Wald-SPRT fires: one vectorized centroid matmul, `O(1)` empty-cluster skip via `B_i.intersection_cardinality(A) == 0`, then layer-0 seeds from the nearest non-empty clusters. The 1-bit QuantCutover sidecar remains the hard-budget backstop over `A \ visited`.
+2. **Bitmap-pruned IVF-RaBitQ.** `K=896` Voronoi lists, per-cluster Roaring bitmaps, centered residual 1-bit RaBitQ with a random orthogonal rotation, density-adaptive sparse/dense cluster scan, FP32 rerank, and a hard work-budget exact-SIMD cutover. IVF stores no HNSW edges; RAM is reported as total bytes and as ratios against both the plain HNSW graph and graph+FP32 vectors.
+3. **SOAR dual assignment.** Each vector is stored in its primary centroid and in the secondary centroid that minimizes `||x-c2||^2 + λ (r1ᵀ(c2-c1))^2 / ||r1||^2`. Query-time IDs are deduplicated across probed lists.
 
 Workloads (`src/filtered_ann_lab/workloads/`):
 
 - `clustered`: v2 unit-normalized Gaussian clusters (default **50,000 × 384d**).
-- `hard_intrinsic`: looser mixture calibrated so unfiltered HNSW `M=16, efConstruction=200, efSearch=100` lands near **0.96–0.985 Recall@10**, not a trivial 1.000.
+- `hard_intrinsic`: looser mixture calibrated so unfiltered HNSW `M=16, efConstruction=200, efSearch=100` lands near **0.96–0.985 Recall@10**.
 - Selectivity sweep `s ∈ {0.05%, 0.1%, 0.5%, 1%, 5%, 10%, 25%, 50%}`.
 - Correlation regimes: uncorrelated, positively correlated, adversarial anti-correlated.
 - Predicate types: equality, numeric range, compound AND/OR.
@@ -43,49 +44,53 @@ pytest
 filtered-ann-bench --n-vectors 50000 --dim 384 --queries 50 --output benchmarks/latest_report.md
 ```
 
-Each CLI run also writes an immutable archive under `benchmarks/runs/v3_<YYYYMMDD>/` containing `results.json`, `results.csv`, `metadata.json`, and `report.md`.
+Each CLI run also writes an immutable archive under `benchmarks/runs/v4_<YYYYMMDD>/` containing `results.json`, `results.csv`, `metadata.json`, and `report.md`.
 
 ## Measured results
 
-Live run: **N=50,000**, **D=384**, **Q=50**, both `clustered` and `hard_intrinsic`. Timing includes runtime Roaring predicate evaluation for every method. Full tables: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v3_20270101/`](benchmarks/runs/v3_20270101/).
+Live run: **N=50,000**, **D=384**, **Q=50**, both `clustered` and `hard_intrinsic`. Timing includes runtime Roaring predicate evaluation for every method. Full tables: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v4_20270101/`](benchmarks/runs/v4_20270101/).
 
 ### `clustered` (unfiltered Recall@10 = 0.994)
 
-| Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | Cutover % (SPRT / budget) | RAM ratio |
-|---|---:|---:|---:|---:|---:|---:|
-| ExactSIMD | 1.000 | 4.722 | 6.402 | 5954.3 | — | 1.000 |
-| PostFilterHNSW | 0.419 | 1.683 | 2.020 | 1745.5 | — | 1.000 |
-| BitsetHNSW | 0.954 | 10.474 | 13.126 | 27012.9 | — | 1.000 |
-| ACORN1 | 0.568 | 1.855 | 2.111 | 1601.6 | — | 1.000 |
-| RACORN1 | 0.950 | 10.435 | 12.580 | 26978.4 | — | 1.000 |
-| CostBoundedAdaptiveHNSW | 0.998 | 2.011 | 4.270 | 2343.4 | 1.19% / 0.00% | 1.059 |
-| CostBoundedAdaptiveHNSW+Teleport | 1.000 | 5.197 | 6.638 | 6490.6 | 1.19% / 2.58% | 1.059 |
-| CostBoundedAdaptiveHNSW+Teleport+QuantCutover | 1.000 | 2.643 | 3.181 | 7803.8 | 1.19% / 2.58% | 1.130 |
+| Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | Cutover % (SPRT / budget) | RAM vs graph | RAM vs graph+FP32 | nprobe_eff |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ExactSIMD | 1.000 | 4.882 | 6.777 | 5954.3 | — | 1.000 | 0.307 | — |
+| PostFilterHNSW | 0.419 | 1.746 | 2.173 | 1745.5 | — | 1.000 | 0.307 | — |
+| BitsetHNSW | 0.954 | 10.176 | 13.320 | 27012.9 | — | 1.000 | 0.307 | — |
+| ACORN1 | 0.568 | 1.844 | 2.209 | 1601.6 | — | 1.000 | 0.307 | — |
+| RACORN1 | 0.950 | 9.998 | 12.215 | 26978.4 | — | 1.000 | 0.307 | — |
+| CostBoundedAdaptiveHNSW | 0.998 | 1.989 | 4.000 | 2343.4 | 1.19% / 0.00% | 1.059 | 1.018 | — |
+| CostBoundedAdaptiveHNSW+Teleport+QuantCutover | 1.000 | 2.679 | 3.225 | 7803.8 | 1.19% / 2.58% | 1.130 | 1.040 | — |
+| AtlasAdaptiveHNSW+QuantCutover | 0.999 | 1.929 | 2.964 | 3219.4 | 1.19% / 2.58% | 1.157 | 1.048 | — |
+| BitmapPrunedIVF-RaBitQ | 1.000 | 5.666 | 7.146 | 3247.3 | — / 0.00% | 2.514 | 0.772 | 35.20 |
+| SOAR-BitmapIVF-RaBitQ | 1.000 | 7.200 | 9.034 | 3253.7 | — / 0.00% | 2.612 | 0.802 | 26.76 |
 
 ### `hard_intrinsic` (unfiltered Recall@10 = 0.968)
 
-| Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | Cutover % (SPRT / budget) | RAM ratio |
-|---|---:|---:|---:|---:|---:|---:|
-| ExactSIMD | 1.000 | 4.901 | 6.620 | 5984.5 | — | 1.000 |
-| PostFilterHNSW | 0.413 | 1.710 | 2.158 | 1939.0 | — | 1.000 |
-| BitsetHNSW | 0.938 | 10.413 | 12.798 | 26992.7 | — | 1.000 |
-| ACORN1 | 0.547 | 1.888 | 2.275 | 1686.7 | — | 1.000 |
-| RACORN1 | 0.936 | 10.347 | 12.449 | 26944.5 | — | 1.000 |
-| CostBoundedAdaptiveHNSW | 0.992 | 1.971 | 3.741 | 2377.8 | 0.64% / 0.08% | 1.059 |
-| CostBoundedAdaptiveHNSW+Teleport | 1.000 | 5.358 | 6.849 | 6589.6 | 0.61% / 4.64% | 1.059 |
-| CostBoundedAdaptiveHNSW+Teleport+QuantCutover | 1.000 | 2.584 | 2.993 | 7908.0 | 0.61% / 4.64% | 1.130 |
+| Method | Recall@10 | p50 ms | p99 ms | Mean dist evals | Cutover % (SPRT / budget) | RAM vs graph | RAM vs graph+FP32 | nprobe_eff |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ExactSIMD | 1.000 | 4.646 | 6.582 | 5984.5 | — | 1.000 | 0.307 | — |
+| PostFilterHNSW | 0.413 | 1.647 | 2.077 | 1939.0 | — | 1.000 | 0.307 | — |
+| BitsetHNSW | 0.938 | 9.596 | 12.390 | 26992.7 | — | 1.000 | 0.307 | — |
+| ACORN1 | 0.547 | 1.729 | 2.027 | 1686.7 | — | 1.000 | 0.307 | — |
+| RACORN1 | 0.936 | 9.698 | 12.412 | 26944.5 | — | 1.000 | 0.307 | — |
+| CostBoundedAdaptiveHNSW | 0.992 | 1.890 | 3.275 | 2377.8 | 0.64% / 0.08% | 1.059 | 1.018 | — |
+| CostBoundedAdaptiveHNSW+Teleport+QuantCutover | 1.000 | 2.758 | 3.366 | 7908.0 | 0.61% / 4.64% | 1.130 | 1.040 | — |
+| AtlasAdaptiveHNSW+QuantCutover | 0.995 | 2.073 | 3.026 | 3486.6 | 0.64% / 4.61% | 1.157 | 1.048 | — |
+| BitmapPrunedIVF-RaBitQ | 0.998 | 5.515 | 7.133 | 3261.0 | — / 0.00% | 2.514 | 0.771 | 34.65 |
+| SOAR-BitmapIVF-RaBitQ | 0.998 | 6.907 | 9.018 | 3266.3 | — / 0.00% | 2.612 | 0.802 | 25.52 |
 
-`CostBoundedAdaptiveHNSW+Teleport+QuantCutover` holds Recall@10 = 1.000 on both datasets, stays at **1.130×** graph RAM / **1.040×** graph+FP32 RAM, and beats ExactSIMD p50 on every adversarial 10%–25% cell. `+Teleport` without the quantized sidecar restores exact recall but loses those adversarial cells because the residual scan is still FP32.
+`AtlasAdaptiveHNSW+QuantCutover` removes v3's eager-teleport p50 tax (clustered **1.929 ms** vs v3 **2.679 ms** and v2 **1.989 ms**) while holding Recall@10 **0.999 / 0.995** and adversarial-band p99 **2.964 / 3.026 ms**. Atlas RAM is **1.157×** graph / **1.048×** graph+FP32. IVF holds near-exact recall but loses the 25% cells to both ExactSIMD and the lazy HNSW hybrid; SOAR cuts mean `nprobe_eff` from **35.2 → 26.8** (about **1.3×**, not 2–3×) and adds RAM.
 
 ## Layout
 
 ```
 src/filtered_ann_lab/
-  index/          # shared HNSW kernel, baselines, RACORN-1, CostBounded v2/v3, quantized sidecar
+  index/          # shared HNSW kernel, baselines, RACORN-1, CostBounded v2/v3, atlas v4, IVF-RaBitQ
   workloads/      # clustered + hard_intrinsic vectors, predicate index, workloads
   bench/          # runner, metrics, Markdown report, immutable run archives, CLI
 docs/             # literature review archive and research log
-tests/            # pytest coverage for predicates, kernels, SPRT, v3 mechanisms, archives
+tests/            # pytest coverage for predicates, kernels, SPRT, v3/v4 mechanisms, archives
 benchmarks/       # latest_report.md and per-run archives
 ```
 

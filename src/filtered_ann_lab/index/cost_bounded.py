@@ -192,7 +192,7 @@ class CostBoundedAdaptiveHNSW:
     def install_predicate_index(self, predicate_index: PredicateIndex) -> None:
         self.predicate_index = predicate_index
 
-    def bind_matches(self, matching_ids: np.ndarray) -> None:
+    def bind_matches(self, matching_ids: np.ndarray, matching_bitmap=None) -> None:
         ids = np.asarray(matching_ids, dtype=np.int32)
         mask = self._mask_workspace
         mask.fill(0)
@@ -200,7 +200,7 @@ class CostBoundedAdaptiveHNSW:
             mask[ids] = 1
         self._match_ids = ids
         self._match_mask = mask
-        self._match_bitmap = None
+        self._match_bitmap = matching_bitmap
 
     def evaluate_predicate(self, predicate: Predicate) -> np.ndarray:
         if self.predicate_index is None:
