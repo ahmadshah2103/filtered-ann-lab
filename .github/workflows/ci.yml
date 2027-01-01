@@ -22,7 +22,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+      - name: Compile C99 kernels
+        run: |
+          gcc --version
+          gcc -O3 -march=native -shared -fPIC -std=c99 -o /tmp/libfiltered_ann_c99.so src/filtered_ann_lab/c_kernels/filtered_ann_c99.c -lm
       - name: Ruff
-        run: ruff check src tests
+        run: ruff check src tests scripts
       - name: Pytest
         run: pytest
