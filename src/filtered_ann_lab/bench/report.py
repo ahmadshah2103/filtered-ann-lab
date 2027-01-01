@@ -1372,8 +1372,140 @@ def render_v11_report(results: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def render_v12_report(results: dict[str, Any]) -> str:
+    meta = results["meta"]
+    isa = meta.get("isa") or {}
+    lines: list[str] = []
+    lines.append("# Filtered ANN Lab — v12 Benchmark Report")
+    lines.append("")
+    lines.append(
+        f"v12 real-world VectorDB filtered-retrieval scenarios: methods "
+        f"`{', '.join(meta.get('methods', []))}`. "
+        f"Scenarios `{', '.join(meta.get('scenarios', []))}`. "
+        f"D=`{', '.join(str(d) for d in meta.get('dims', []))}`, "
+        f"N={meta.get('n_vectors')}, k={meta.get('k')}. "
+        f"Wall time **{meta.get('wall_seconds', 0.0):.2f}s**."
+    )
+    lines.append("")
+    simd = meta.get("cpu_simd") or {}
+    lines.append(
+        f"CPU `{meta.get('cpu_model', 'unknown')}`. Host SIMD flags: "
+        f"AVX2=**{simd.get('avx2', False)}**, AVX-512=**{simd.get('avx512', simd.get('avx512f', False))}**, "
+        f"FMA=**{simd.get('fma', False)}**, POPCNT=**{simd.get('popcnt', False)}**."
+    )
+    lines.append("")
+    lines.append(
+        f"ISA runtime: flags `{isa.get('isa_flags', '')}` "
+        f"({', '.join(isa.get('isa_flag_names') or []) or 'none'}); "
+        f"FastScan AVX2 vpshufb path **{isa.get('fastscan_uses_avx2', False)}**. "
+        f"C99 flags `{meta.get('c99_compile_flags', '')}`."
+    )
+    lines.append("")
+    lines.append(meta.get("timing_boundary", "Filter evaluation and ANN search are timed separately."))
+    lines.append("")
+    lines.append("## Real-World Scenario Winner Table")
+    lines.append("")
+    lines.append(
+        "| Scale | Scenario | Variant | R tier | `|S|` | sel | Filter p50 ms | Winner | Winner p50 / minR | Router p50 / minR / route |"
+    )
+    lines.append("|---|---|---|---|---:|---:|---:|---|---|---|")
+    for row in results.get("winner_table") or []:
+        lines.append(
+            f"| {row['scale']} | `{row['scenario']}` | {row['variant']} | {row['recall_tier']} | "
+            f"{row['mean_n_match']:.0f} | {row['mean_selectivity']:.4f} | {row['filter_p50_ms']:.3f} | "
+            f"{row['winner']} | {row['winner_p50_ms']:.3f} / {row['winner_min_recall']:.3f} | "
+            f"{row['router_p50_ms']:.3f} / {row['router_min_recall']:.3f} / {row.get('router_route', '')} |"
+        )
+    lines.append("")
+    for scale_key, scale in (results.get("scales") or {}).items():
+        sm = scale.get("meta") or {}
+        lines.append(
+            f"## Scale `{scale_key}` (N={sm.get('n_vectors')}, D={sm.get('dim')}, Q={sm.get('n_queries')})"
+        )
+        lines.append("")
+        lines.append(
+            f"HNSW build sum **{sm.get('hnsw_build_wall_s', 0.0):.2f}s**, "
+            f"IVF build sum **{sm.get('ivf_build_wall_s', 0.0):.2f}s**."
+        )
+        lines.append("")
+        agg = scale.get("aggregate") or {}
+        for tier, by_method in agg.items():
+            lines.append(f"### Aggregate R≥{tier}")
+            lines.append("")
+            lines.append(
+                "| Method | mean Recall@10 | min Recall@10 | ANN p50 ms | ANN p95 ms | ANN p99 ms | CPU p50 ms | Filter p50 ms | E2E p50 ms | Holds target |"
+            )
+            lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+            for method, row in by_method.items():
+                lines.append(
+                    f"| {method} | {row['mean_recall']:.3f} | {row['min_recall']:.3f} | "
+                    f"{row['mean_p50_ms']:.3f} | {row['mean_p95_ms']:.3f} | {row['mean_p99_ms']:.3f} | "
+                    f"{row['mean_cpu_p50_ms']:.3f} | {row['mean_filter_p50_ms']:.3f} | "
+                    f"{row['mean_e2e_p50_ms']:.3f} | {row['holds_target']} |"
+                )
+            lines.append("")
+            vs = (scale.get("router_vs_static") or {}).get(tier) or {}
+            lines.append(
+                f"Router holds target: **{vs.get('router_holds_target')}**. "
+                f"Matches or beats every static method on aggregate p50: "
+                f"**{vs.get('beats_or_matches_every_static')}**."
+            )
+            lines.append("")
+        for scenario, block in (scale.get("scenarios") or {}).items():
+            bm = block.get("meta") or {}
+            lines.append(
+                f"### `{scenario}` HNSW {bm.get('build_wall_s', 0.0):.2f}s / "
+                f"IVF {bm.get('ivf_build_wall_s', 0.0):.2f}s / "
+                f"unfiltered R={bm.get('unfiltered_recall', 0.0):.3f}"
+            )
+            lines.append("")
+            ram = (block.get("ram") or {}).get("by_method") or {}
+            storage = (block.get("storage") or {}).get("by_method") or {}
+            lines.append("| Method | RAM bytes | Disk raw / compressed | Disk vs FP32 |")
+            lines.append("|---|---:|---:|---:|")
+            for method in meta.get("methods") or []:
+                disk = storage.get(method) or {}
+                lines.append(
+                    f"| {method} | {(ram.get(method) or {}).get('bytes', 0)} | "
+                    f"{disk.get('raw_bytes', 0)} / {disk.get('compressed_bytes', 0)} | "
+                    f"{disk.get('ratio_vs_fp32_raw', 0.0):.3f}× |"
+                )
+            lines.append("")
+            for variant, vblock in (block.get("variants") or {}).items():
+                filt = vblock.get("filter") or {}
+                lines.append(
+                    f"#### {variant}: filter p50/p95/p99 "
+                    f"**{filt.get('p50_ms', 0.0):.3f} / {filt.get('p95_ms', 0.0):.3f} / "
+                    f"{filt.get('p99_ms', 0.0):.3f} ms**, "
+                    f"mean `|S|` **{filt.get('mean_n_match', 0.0):.0f}**, "
+                    f"selectivity **{filt.get('mean_selectivity', 0.0):.4f}**"
+                )
+                lines.append("")
+                lines.append(
+                    "| Tier | Method | Recall@10 | min R | p50 ms | p95 ms | p99 ms | CPU p50 ms |"
+                )
+                lines.append("|---|---|---:|---:|---:|---:|---:|---:|")
+                for tier, tblock in (vblock.get("tiers") or {}).items():
+                    for method, cell in (tblock.get("methods") or {}).items():
+                        lines.append(
+                            f"| {tier} | {method} | {cell['recall']:.3f} | {cell['min_recall']:.3f} | "
+                            f"{cell['p50_ms']:.3f} | {cell['p95_ms']:.3f} | {cell['p99_ms']:.3f} | "
+                            f"{cell.get('cpu_p50_ms', 0.0):.3f} |"
+                        )
+                lines.append("")
+    if results.get("verdict"):
+        lines.append("## Honest verdict")
+        lines.append("")
+        for item in results["verdict"]:
+            lines.append(f"- {item}")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def render_report(results: dict[str, Any]) -> str:
     version = results.get("meta", {}).get("version")
+    if version == "v12":
+        return render_v12_report(results)
     if version == "v11":
         return render_v11_report(results)
     if version == "v10":
