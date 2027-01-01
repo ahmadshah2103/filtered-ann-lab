@@ -90,6 +90,29 @@ V8_CSV_COLUMNS = V7_CSV_COLUMNS
 V9_CSV_COLUMNS = V7_CSV_COLUMNS
 V10_CSV_COLUMNS = V7_CSV_COLUMNS
 
+V11_CSV_COLUMNS = (
+    "experiment",
+    "n_vectors",
+    "dim",
+    "k",
+    "recall_tier",
+    "method",
+    "achieved",
+    "min_recall",
+    "mean_recall",
+    "p50_ms",
+    "cpu_p50_ms",
+    "speedup_vs_exact",
+    "build_wall_s",
+    "ivf_build_wall_s",
+    "ram_bytes",
+    "disk_raw_bytes",
+    "disk_compressed_bytes",
+    "disk_ratio_vs_fp32_raw",
+    "config",
+    "winner",
+)
+
 V6_CSV_COLUMNS = (
     "experiment",
     "n_vectors",
@@ -591,7 +614,51 @@ def collect_v10_metadata(results: dict[str, Any], version: str) -> dict[str, Any
     return payload
 
 
+def collect_v11_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    meta = results.get("meta", {})
+    isa = meta.get("isa") or {}
+    cpu = cpu_simd_flags()
+    return {
+        "git_sha": git_sha(),
+        "version": version,
+        "timestamp_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "random_seed": meta.get("seed"),
+        "n_vectors": meta.get("n_vectors"),
+        "n_vectors_2048": meta.get("n_vectors_2048"),
+        "dims": meta.get("dims"),
+        "ks": meta.get("ks"),
+        "k_default": meta.get("k_default"),
+        "k_sweep_dim": meta.get("k_sweep_dim"),
+        "n_queries": meta.get("n_queries"),
+        "hnsw_params": {
+            "M": meta.get("m"),
+            "efConstruction": meta.get("ef_construction"),
+            "efSearch": meta.get("ef_search"),
+        },
+        "cpu_model": cpu.get("cpu_model") or cpu_model(),
+        "cpu_simd": cpu.get("simd"),
+        "ram_total_bytes": ram_total_bytes(),
+        "python_version": sys.version.split()[0],
+        "numpy_version": _pkg_version("numpy"),
+        "pyroaring_version": _pkg_version("pyroaring"),
+        "compiled": True,
+        "c99_compile_flags": meta.get("c99_compile_flags"),
+        "isa": isa,
+        "fastscan_uses_avx2": isa.get("fastscan_uses_avx2"),
+        "isa_flag_names": isa.get("isa_flag_names"),
+        "total_wall_time_s": float(meta.get("wall_seconds") or 0.0),
+        "disk_check": results.get("disk_check") or {},
+        "recall_tiers": meta.get("recall_tiers"),
+        "selectivities": meta.get("selectivities"),
+        "regimes": meta.get("regimes"),
+        "dataset": meta.get("dataset"),
+        "predicate_type": meta.get("predicate_type"),
+    }
+
+
 def collect_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    if version == "v11" or results.get("meta", {}).get("version") == "v11":
+        return collect_v11_metadata(results, version=version)
     if version == "v10" or results.get("meta", {}).get("version") == "v10":
         return collect_v10_metadata(results, version=version)
     if version == "v9" or results.get("meta", {}).get("version") == "v9":
@@ -976,7 +1043,53 @@ def iter_v8_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def iter_v11_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    matrices = results.get("matrices") or {}
+    for experiment, matrix in (
+        ("d_recall", matrices.get("d_recall") or {}),
+        ("k_recall", matrices.get("k_recall") or {}),
+    ):
+        cells = matrix.get("cells") or {}
+        winners = matrix.get("winners") or {}
+        for row_id, row in cells.items():
+            ram = row.get("ram") or {}
+            storage = row.get("storage") or {}
+            for tier, by_method in (row.get("tiers") or {}).items():
+                win = (winners.get(row_id) or {}).get(tier) or {}
+                for method, point in by_method.items():
+                    disk = storage.get(method) or {}
+                    rows.append(
+                        {
+                            "experiment": experiment,
+                            "n_vectors": row.get("n_vectors"),
+                            "dim": row.get("dim"),
+                            "k": row.get("k"),
+                            "recall_tier": tier,
+                            "method": method,
+                            "achieved": point.get("achieved"),
+                            "min_recall": point.get("min_recall"),
+                            "mean_recall": point.get("mean_recall"),
+                            "p50_ms": point.get("p50_ms"),
+                            "cpu_p50_ms": point.get("cpu_p50_ms"),
+                            "speedup_vs_exact": point.get("speedup_vs_exact"),
+                            "build_wall_s": row.get("build_wall_s"),
+                            "ivf_build_wall_s": row.get("ivf_build_wall_s"),
+                            "ram_bytes": (ram.get(method) or {}).get("bytes", 0),
+                            "disk_raw_bytes": disk.get("raw_bytes", 0),
+                            "disk_compressed_bytes": disk.get("compressed_bytes", 0),
+                            "disk_ratio_vs_fp32_raw": disk.get("ratio_vs_fp32_raw", 0.0),
+                            "config": json.dumps(point.get("config") or {}, sort_keys=True),
+                            "winner": win.get("method", ""),
+                        }
+                    )
+            _ = row_id
+    return rows
+
+
 def iter_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
+    if results.get("meta", {}).get("version") == "v11":
+        return iter_v11_csv_rows(results)
     if results.get("meta", {}).get("version") in ("v8", "v9", "v10") or "million_crossover" in results:
         return iter_v8_csv_rows(results)
     if results.get("meta", {}).get("version") == "v7" or "million_probe" in results:
@@ -1052,7 +1165,9 @@ def write_run_archive(
     metadata = collect_metadata(results, version=version)
     (run_dir / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     rows = iter_csv_rows(results)
-    if version in ("v7", "v8", "v9", "v10") or results.get("meta", {}).get("version") in (
+    if version == "v11" or results.get("meta", {}).get("version") == "v11":
+        columns = V11_CSV_COLUMNS
+    elif version in ("v7", "v8", "v9", "v10") or results.get("meta", {}).get("version") in (
         "v7",
         "v8",
         "v9",
@@ -1072,4 +1187,12 @@ def write_run_archive(
             writer.writerow(row)
     (run_dir / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     (run_dir / "report.md").write_text(report_md, encoding="utf-8")
+    if version == "v11" or results.get("meta", {}).get("version") == "v11":
+        matrices = results.get("matrices") or {}
+        (run_dir / "d_recall_matrix.json").write_text(
+            json.dumps(matrices.get("d_recall") or {}, indent=2), encoding="utf-8"
+        )
+        (run_dir / "k_recall_matrix.json").write_text(
+            json.dumps(matrices.get("k_recall") or {}, indent=2), encoding="utf-8"
+        )
     return run_dir

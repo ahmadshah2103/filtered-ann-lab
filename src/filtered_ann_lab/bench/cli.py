@@ -16,6 +16,7 @@ from filtered_ann_lab.bench.v7 import run_v7_benchmark
 from filtered_ann_lab.bench.v8 import run_v8_benchmark
 from filtered_ann_lab.bench.v9 import run_v9_benchmark
 from filtered_ann_lab.bench.v10 import run_v10_benchmark
+from filtered_ann_lab.bench.v11 import run_v11_benchmark
 from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES
 from filtered_ann_lab.workloads.vectors import DATASET_KINDS
 
@@ -44,7 +45,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json-output", type=str, default=None)
     p.add_argument("--run-root", type=str, default="benchmarks/runs")
     p.add_argument("--version-tag", type=str, default="v4")
-    p.add_argument("--suite", type=str, default="v4", choices=("v4", "v5", "v6", "v7", "v8", "v9", "v10"))
+    p.add_argument(
+        "--suite",
+        type=str,
+        default="v4",
+        choices=("v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11"),
+    )
+    p.add_argument("--dims", type=str, default="128,384,768,1536,2048")
+    p.add_argument("--ks", type=str, default="1,10,50,100")
+    p.add_argument("--n-vectors-2048", type=int, default=100_000)
+    p.add_argument("--k-sweep-dim", type=int, default=384)
+    p.add_argument("--run-200k-768", action="store_true")
     p.add_argument("--yield-budget", type=int, default=8000)
     p.add_argument("--theta", type=float, default=0.125)
     p.add_argument("--million-n", type=int, default=1_000_000)
@@ -397,8 +408,50 @@ def _run_v10(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_v11(args: argparse.Namespace) -> int:
+    dims = tuple(int(x.strip()) for x in args.dims.split(",") if x.strip())
+    ks = tuple(int(x.strip()) for x in args.ks.split(",") if x.strip())
+    n_vectors = 100_000 if args.n_vectors == 50_000 else args.n_vectors
+    results = run_v11_benchmark(
+        n_vectors=n_vectors,
+        n_vectors_2048=args.n_vectors_2048,
+        dims=dims,
+        ks=ks,
+        n_queries=args.queries,
+        m=args.m,
+        ef_construction=args.scale_ef_construction,
+        ef_search=args.ef_search,
+        seed=args.seed,
+        k_sweep_dim=args.k_sweep_dim,
+        run_200k_768=bool(args.run_200k_768),
+    )
+    report_md = render_report(results)
+    out = write_report(results, args.output)
+    print(f"Wrote {out}")
+    if not args.no_archive:
+        run_dir = write_run_archive(
+            results,
+            report_md,
+            root=args.run_root,
+            version="v11",
+            day="20270102",
+        )
+        print(f"Archived immutable run to {run_dir}")
+    print(
+        f"v11 dims={','.join(str(d) for d in dims)} ks={','.join(str(k) for k in ks)} "
+        f"N={n_vectors} wall={results['meta']['wall_seconds']:.2f}s"
+    )
+    for item in results.get("verdict", []):
+        print(f"  {item}")
+    if args.json_output:
+        Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.suite == "v11":
+        return _run_v11(args)
     if args.suite == "v10":
         return _run_v10(args)
     if args.suite == "v9":
@@ -501,6 +554,13 @@ def main_v10(argv: list[str] | None = None) -> int:
     args = list(argv) if argv is not None else sys.argv[1:]
     if "--suite" not in args:
         args = ["--suite", "v10", *args]
+    return main(args)
+
+
+def main_v11(argv: list[str] | None = None) -> int:
+    args = list(argv) if argv is not None else sys.argv[1:]
+    if "--suite" not in args:
+        args = ["--suite", "v11", *args]
     return main(args)
 
 

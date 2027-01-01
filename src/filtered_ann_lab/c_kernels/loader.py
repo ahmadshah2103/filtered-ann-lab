@@ -334,7 +334,7 @@ def load_c99_library():
     lib.fa_ivf_index_nbytes.restype = ctypes.c_int
     lib.fa_ivf_index_nbytes.argtypes = [ctypes.c_void_p]
     abi = int(lib.fa_c99_abi_version())
-    if abi != 10:
+    if abi != 11:
         raise RuntimeError(f"unexpected C99 ABI version {abi}")
     _LIB = lib
     _LIB_PATH = path

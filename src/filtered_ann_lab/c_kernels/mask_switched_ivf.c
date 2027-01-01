@@ -1,6 +1,7 @@
-/* v10 MaskSwitched-IVF: cluster-reordered SQ4 FastScan with yield-budgeted
+/* v10/v11 MaskSwitched-IVF: cluster-reordered SQ4 FastScan with yield-budgeted
  * probing and a per-cluster density switch between 32-wide FastScan and
- * tzcnt sparse scoring.
+ * tzcnt sparse scoring. v11 stores only packed FastScan blocks; sparse lanes
+ * unpack from those blocks so the row-major SQ4 copy is gone.
  *
  * Linked into libfiltered_ann_c99.so together with filtered_ann_c99.c.
  */
@@ -41,7 +42,6 @@ typedef struct {
     int32_t *offsets;
     int32_t *reorder_ids;
     int32_t *orig_to_reord;
-    uint8_t *sq4;
     uint8_t *sq4_fs;
     int32_t *cluster_fs_off;
     int n_fs_blocks;
@@ -259,7 +259,6 @@ FAIvfEngine *fa_ivf_create(int n, int dim, int k_clusters) {
     eng->offsets = (int32_t *)malloc((size_t)(k_clusters + 1) * sizeof(int32_t));
     eng->reorder_ids = (int32_t *)malloc((size_t)n * sizeof(int32_t));
     eng->orig_to_reord = (int32_t *)malloc((size_t)n * sizeof(int32_t));
-    eng->sq4 = (uint8_t *)calloc((size_t)n * (size_t)eng->sq4_stride, sizeof(uint8_t));
     eng->sq4_fs = (uint8_t *)calloc((size_t)fs_blocks * (size_t)eng->sq4_stride * FA_IVF_BLOCK,
                                     sizeof(uint8_t));
     eng->cluster_fs_off = (int32_t *)malloc((size_t)(k_clusters + 1) * sizeof(int32_t));
@@ -275,7 +274,7 @@ FAIvfEngine *fa_ivf_create(int n, int dim, int k_clusters) {
     eng->rerank_ids = (int32_t *)malloc((size_t)FA_IVF_MAX_HEAP * sizeof(int32_t));
     eng->fs_scratch = (uint8_t *)malloc((size_t)eng->sq4_stride * FA_IVF_BLOCK);
     if (eng->centroids == NULL || eng->assign == NULL || eng->offsets == NULL ||
-        eng->reorder_ids == NULL || eng->orig_to_reord == NULL || eng->sq4 == NULL ||
+        eng->reorder_ids == NULL || eng->orig_to_reord == NULL ||
         eng->sq4_fs == NULL || eng->cluster_fs_off == NULL || eng->vmin == NULL ||
         eng->scale == NULL || eng->lut == NULL || eng->lut_u8 == NULL || eng->reord_bits == NULL ||
         eng->cent_dist == NULL || eng->cent_order == NULL || eng->cand_ids == NULL ||
@@ -294,7 +293,6 @@ void fa_ivf_free(FAIvfEngine *eng) {
     free(eng->offsets);
     free(eng->reorder_ids);
     free(eng->orig_to_reord);
-    free(eng->sq4);
     free(eng->sq4_fs);
     free(eng->cluster_fs_off);
     free(eng->vmin);
@@ -546,38 +544,43 @@ static void ivf_reorder_and_pack(FAIvfEngine *eng) {
         eng->orig_to_reord[i] = pos;
     }
     ivf_compute_sq4_params(eng);
-    for (i = 0; i < n; ++i) {
-        int orig = eng->reorder_ids[i];
-        ivf_pack_sq4_row(eng, eng->vectors + (size_t)orig * (size_t)eng->dim,
-                         eng->sq4 + (size_t)i * (size_t)eng->sq4_stride);
-    }
     memset(eng->sq4_fs, 0,
            (size_t)eng->n_fs_blocks * (size_t)eng->sq4_stride * FA_IVF_BLOCK);
     eng->cluster_fs_off[0] = 0;
-    for (c = 0; c < k; ++c) {
-        int begin = eng->offsets[c];
-        int end = eng->offsets[c + 1];
-        int m = end - begin;
-        int n_blocks = (m + FA_IVF_BLOCK - 1) / FA_IVF_BLOCK;
-        int b;
-        eng->cluster_fs_off[c] = fs_cursor;
-        for (b = 0; b < n_blocks; ++b) {
-            int lane;
-            uint8_t *dst =
-                eng->sq4_fs + ((size_t)fs_cursor * (size_t)eng->sq4_stride) * FA_IVF_BLOCK;
-            for (lane = 0; lane < FA_IVF_BLOCK; ++lane) {
-                int pos = begin + b * FA_IVF_BLOCK + lane;
-                int p;
-                if (pos >= end) {
-                    break;
-                }
-                for (p = 0; p < eng->sq4_stride; ++p) {
-                    dst[(size_t)p * FA_IVF_BLOCK + (size_t)lane] =
-                        eng->sq4[(size_t)pos * (size_t)eng->sq4_stride + (size_t)p];
-                }
-            }
-            fs_cursor += 1;
+    {
+        uint8_t *row = (uint8_t *)malloc((size_t)eng->sq4_stride);
+        if (row == NULL) {
+            free(counts);
+            return;
         }
+        for (c = 0; c < k; ++c) {
+            int begin = eng->offsets[c];
+            int end = eng->offsets[c + 1];
+            int m = end - begin;
+            int n_blocks = (m + FA_IVF_BLOCK - 1) / FA_IVF_BLOCK;
+            int b;
+            eng->cluster_fs_off[c] = fs_cursor;
+            for (b = 0; b < n_blocks; ++b) {
+                int lane;
+                uint8_t *dst =
+                    eng->sq4_fs + ((size_t)fs_cursor * (size_t)eng->sq4_stride) * FA_IVF_BLOCK;
+                for (lane = 0; lane < FA_IVF_BLOCK; ++lane) {
+                    int pos = begin + b * FA_IVF_BLOCK + lane;
+                    int orig;
+                    int p;
+                    if (pos >= end) {
+                        break;
+                    }
+                    orig = eng->reorder_ids[pos];
+                    ivf_pack_sq4_row(eng, eng->vectors + (size_t)orig * (size_t)eng->dim, row);
+                    for (p = 0; p < eng->sq4_stride; ++p) {
+                        dst[(size_t)p * FA_IVF_BLOCK + (size_t)lane] = row[p];
+                    }
+                }
+                fs_cursor += 1;
+            }
+        }
+        free(row);
     }
     eng->cluster_fs_off[k] = fs_cursor;
     (void)cursor;
@@ -620,13 +623,46 @@ int fa_ivf_copy_centroids(const FAIvfEngine *eng, float *out) {
     return eng->k_clusters;
 }
 
+static const uint8_t *ivf_fs_lane(const FAIvfEngine *eng, int reord_pos, int *lane_out) {
+    int orig = eng->reorder_ids[reord_pos];
+    int cluster = eng->assign[orig];
+    int begin;
+    int local;
+    int block;
+    int lane;
+    if (cluster < 0 || cluster >= eng->k_clusters) {
+        cluster = 0;
+    }
+    begin = eng->offsets[cluster];
+    local = reord_pos - begin;
+    if (local < 0) {
+        local = 0;
+    }
+    block = local / FA_IVF_BLOCK;
+    lane = local % FA_IVF_BLOCK;
+    if (lane_out != NULL) {
+        *lane_out = lane;
+    }
+    return eng->sq4_fs +
+           ((size_t)(eng->cluster_fs_off[cluster] + block) * (size_t)eng->sq4_stride) * FA_IVF_BLOCK;
+}
+
 int fa_ivf_copy_sq4(const FAIvfEngine *eng, uint8_t *out) {
+    int i;
     int nbytes;
-    if (eng == NULL || out == NULL) {
+    if (eng == NULL || out == NULL || eng->sq4_fs == NULL) {
         return -1;
     }
     nbytes = eng->n * eng->sq4_stride;
-    memcpy(out, eng->sq4, (size_t)nbytes);
+    for (i = 0; i < eng->n; ++i) {
+        int lane = 0;
+        int p;
+        const uint8_t *codes = ivf_fs_lane(eng, i, &lane);
+        uint8_t *row = out + (size_t)i * (size_t)eng->sq4_stride;
+        for (p = 0; p < eng->sq4_stride; ++p) {
+            row[p] = codes[(size_t)p * FA_IVF_BLOCK + (size_t)lane];
+        }
+    }
     return nbytes;
 }
 
@@ -736,12 +772,13 @@ static void ivf_build_luts(FAIvfEngine *eng, const float *query) {
 }
 
 static float ivf_sq4_one(const FAIvfEngine *eng, int reord_pos) {
-    /* Same uint8 LUT scale as FastScan so sparse and dense kernels share a heap. */
+    /* Unpack one FastScan lane so sparse tzcnt scoring shares the packed SQ4 store. */
     uint32_t acc = 0;
     int b;
-    const uint8_t *row = eng->sq4 + (size_t)reord_pos * (size_t)eng->sq4_stride;
+    int lane = 0;
+    const uint8_t *codes = ivf_fs_lane(eng, reord_pos, &lane);
     for (b = 0; b < eng->sq4_stride; ++b) {
-        uint8_t byte = row[b];
+        uint8_t byte = codes[(size_t)b * FA_IVF_BLOCK + (size_t)lane];
         int d0 = 2 * b;
         int d1 = d0 + 1;
         acc += (uint32_t)eng->lut_u8[d0 * 16 + (byte & 15)];
@@ -1178,7 +1215,6 @@ int fa_ivf_index_nbytes(const FAIvfEngine *eng) {
     return (int)(eng->centroids ? (size_t)eng->k_clusters * (size_t)eng->dim * sizeof(float) : 0) +
            (int)((size_t)eng->n * sizeof(int32_t) * 3) +
            (int)((size_t)(eng->k_clusters + 1) * sizeof(int32_t) * 2) +
-           (int)((size_t)eng->n * (size_t)eng->sq4_stride) +
            (int)((size_t)eng->n_fs_blocks * (size_t)eng->sq4_stride * FA_IVF_BLOCK) +
            (int)((size_t)eng->dim * sizeof(float) * 2);
 }

@@ -151,13 +151,14 @@ def _eval_method(method_name, method, exact, workload, k: int, workspace) -> dic
 
 class _IvfSidecarView:
     def __init__(self, engine: C99IvfEngine) -> None:
+        # Persist one compact cluster-order SQ4 copy. FastScan 32-wide padding is a
+        # RAM layout reconstructed at load; sparse tzcnt unpacks from those blocks.
         self.packed = np.concatenate(
             [
                 np.ascontiguousarray(engine.centroids).reshape(-1).view(np.uint8),
                 np.ascontiguousarray(engine.offsets).view(np.uint8),
                 np.ascontiguousarray(engine.reorder_ids).view(np.uint8),
                 np.ascontiguousarray(engine.sq4).reshape(-1),
-                np.ascontiguousarray(engine.sq4_fs).reshape(-1),
             ]
         )
         self.vmin = None
@@ -169,6 +170,7 @@ class _IvfSidecarView:
 
 def _storage_block(engine: C99Engine, ivf: C99IvfEngine, methods, predicate_index) -> dict[str, Any]:
     sq4_fs = _SidecarView(_fastscan_packed(engine), engine.vmin, engine.scale)
+    binary = _SidecarView(engine.binary)
     ivf_side = _IvfSidecarView(ivf)
     components = {
         "hnsw_graph": {
@@ -191,6 +193,10 @@ def _storage_block(engine: C99Engine, ivf: C99IvfEngine, methods, predicate_inde
             "raw_bytes": serialize_sidecar(sq4_fs, compressed=False),
             "compressed_bytes": serialize_sidecar(sq4_fs, compressed=True),
         },
+        "quant_1bit_sidecar": {
+            "raw_bytes": serialize_sidecar(binary, compressed=False),
+            "compressed_bytes": serialize_sidecar(binary, compressed=True),
+        },
         "mask_switched_ivf_index": {
             "raw_bytes": serialize_sidecar(ivf_side, compressed=False),
             "compressed_bytes": serialize_sidecar(ivf_side, compressed=True),
@@ -198,6 +204,11 @@ def _storage_block(engine: C99Engine, ivf: C99IvfEngine, methods, predicate_inde
     }
     names_for = {
         "ExactSIMD": ("fp32_vectors", "roaring_predicate_index"),
+        "UpfrontQuantExactSIMD": (
+            "fp32_vectors",
+            "roaring_predicate_index",
+            "quant_1bit_sidecar",
+        ),
         "UpfrontSQ4FastScan": (
             "fp32_vectors",
             "roaring_predicate_index",
@@ -207,6 +218,7 @@ def _storage_block(engine: C99Engine, ivf: C99IvfEngine, methods, predicate_inde
             "hnsw_graph",
             "fp32_vectors",
             "roaring_predicate_index",
+            "quant_1bit_sidecar",
         ),
         "MaskSwitchedIVF": (
             "fp32_vectors",
@@ -232,7 +244,7 @@ def _storage_block(engine: C99Engine, ivf: C99IvfEngine, methods, predicate_inde
     vec_comp = int(components["fp32_vectors"]["compressed_bytes"])
     by_method = {}
     for method in methods:
-        names = names_for[method]
+        names = names_for.get(method, ("fp32_vectors", "roaring_predicate_index"))
         raw = int(sum(components[n]["raw_bytes"] for n in names))
         comp = int(sum(components[n]["compressed_bytes"] for n in names))
         by_method[method] = {
@@ -264,6 +276,7 @@ def _ram_block(engine: C99Engine, ivf: C99IvfEngine, methods: dict[str, Any], la
     pred_bytes = int(last_workload.index.nbytes()) if last_workload is not None else 0
     extras = {
         "ExactSIMD": 0,
+        "UpfrontQuantExactSIMD": binary_bytes,
         "UpfrontSQ4FastScan": fs_bytes,
         "BudgetQuantHNSW": graph + binary_bytes,
         "MaskSwitchedIVF": ivf_bytes,
@@ -272,7 +285,7 @@ def _ram_block(engine: C99Engine, ivf: C99IvfEngine, methods: dict[str, Any], la
     }
     by_method = {}
     for name in methods:
-        extra = extras[name]
+        extra = extras.get(name, 0)
         nbytes = vectors + extra + pred_bytes
         by_method[name] = {
             "bytes": nbytes,
