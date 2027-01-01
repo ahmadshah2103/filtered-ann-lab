@@ -87,6 +87,7 @@ V7_CSV_COLUMNS = (
 )
 
 V8_CSV_COLUMNS = V7_CSV_COLUMNS
+V9_CSV_COLUMNS = V7_CSV_COLUMNS
 
 V6_CSV_COLUMNS = (
     "experiment",
@@ -130,6 +131,37 @@ def cpu_model() -> str:
             if line.lower().startswith("model name"):
                 return line.split(":", 1)[1].strip()
     return platform.processor() or platform.machine() or "unknown"
+
+
+def cpu_simd_flags() -> dict[str, Any]:
+    flags: set[str] = set()
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.exists():
+        for line in cpuinfo.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.lower().startswith("flags"):
+                flags = set(line.split(":", 1)[1].split())
+                break
+    wanted = {
+        "avx2": "avx2" in flags,
+        "avx512f": "avx512f" in flags,
+        "avx512": any(item.startswith("avx512") for item in flags),
+        "fma": "fma" in flags,
+        "popcnt": "popcnt" in flags,
+    }
+    lscpu_model = cpu_model()
+    try:
+        out = subprocess.check_output(["lscpu"], stderr=subprocess.DEVNULL, text=True)
+        for line in out.splitlines():
+            if line.lower().startswith("model name"):
+                lscpu_model = line.split(":", 1)[1].strip()
+                break
+    except (OSError, subprocess.CalledProcessError):
+        out = ""
+    return {
+        "cpu_model": lscpu_model,
+        "simd": wanted,
+        "lscpu_flags_present": sorted(flags),
+    }
 
 
 def ram_total_bytes() -> int:
@@ -516,7 +548,31 @@ def collect_v8_metadata(results: dict[str, Any], version: str) -> dict[str, Any]
     }
 
 
+def collect_v9_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    payload = collect_v8_metadata(results, version=version)
+    meta = results.get("meta", {})
+    isa = meta.get("isa") or {}
+    cpu = cpu_simd_flags()
+    payload["cpu_model"] = cpu.get("cpu_model") or payload.get("cpu_model")
+    payload["cpu_simd"] = cpu.get("simd")
+    payload["isa"] = isa
+    payload["c99_compile_flags"] = meta.get("c99_compile_flags") or payload.get("c99_compile_flags")
+    payload["fastscan_uses_avx2"] = isa.get("fastscan_uses_avx2")
+    payload["isa_flag_names"] = isa.get("isa_flag_names")
+    scaling = results.get("scaling_curve", {})
+    payload["sidecar_build"] = {
+        n_key: {
+            "sidecar_build_seconds": block.get("meta", {}).get("sidecar_build_seconds"),
+            "sidecar_build_cpu_s": block.get("meta", {}).get("sidecar_build_cpu_s"),
+        }
+        for n_key, block in scaling.get("by_n", {}).items()
+    }
+    return payload
+
+
 def collect_metadata(results: dict[str, Any], version: str) -> dict[str, Any]:
+    if version == "v9" or results.get("meta", {}).get("version") == "v9":
+        return collect_v9_metadata(results, version=version)
     if version == "v8" or results.get("meta", {}).get("version") == "v8":
         return collect_v8_metadata(results, version=version)
     if version == "v7" or results.get("meta", {}).get("version") == "v7":
@@ -898,7 +954,7 @@ def iter_v8_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def iter_csv_rows(results: dict[str, Any]) -> list[dict[str, Any]]:
-    if results.get("meta", {}).get("version") == "v8" or "million_crossover" in results:
+    if results.get("meta", {}).get("version") in ("v8", "v9") or "million_crossover" in results:
         return iter_v8_csv_rows(results)
     if results.get("meta", {}).get("version") == "v7" or "million_probe" in results:
         return iter_v7_csv_rows(results)
@@ -973,7 +1029,11 @@ def write_run_archive(
     metadata = collect_metadata(results, version=version)
     (run_dir / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     rows = iter_csv_rows(results)
-    if version in ("v7", "v8") or results.get("meta", {}).get("version") in ("v7", "v8"):
+    if version in ("v7", "v8", "v9") or results.get("meta", {}).get("version") in (
+        "v7",
+        "v8",
+        "v9",
+    ):
         columns = V7_CSV_COLUMNS
     elif version == "v6" or results.get("meta", {}).get("version") == "v6":
         columns = V6_CSV_COLUMNS

@@ -80,6 +80,40 @@ def compile_flags() -> str:
     return str(_COMPILE_FLAGS)
 
 
+ISA_FLAG_NAMES = (
+    (1, "AVX2"),
+    (2, "AVX512"),
+    (4, "FMA"),
+    (8, "POPCNT"),
+    (16, "FASTSCAN_AVX2"),
+)
+
+
+def isa_flags() -> int:
+    lib = load_c99_library()
+    return int(lib.fa_get_isa_flags())
+
+
+def isa_flag_names(flags: int | None = None) -> list[str]:
+    value = isa_flags() if flags is None else int(flags)
+    return [name for bit, name in ISA_FLAG_NAMES if value & bit]
+
+
+def fastscan_uses_avx2() -> bool:
+    lib = load_c99_library()
+    return bool(lib.fa_fastscan_uses_avx2())
+
+
+def isa_report() -> dict[str, object]:
+    flags = isa_flags()
+    return {
+        "isa_flags": flags,
+        "isa_flag_names": isa_flag_names(flags),
+        "fastscan_uses_avx2": fastscan_uses_avx2(),
+        "c99_compile_flags": compile_flags(),
+    }
+
+
 def load_c99_library():
     global _LIB, _LIB_PATH
     if _LIB is not None:
@@ -146,6 +180,29 @@ def load_c99_library():
     lib.fa_upfront_binary.argtypes = common_scan[:5] + [ctypes.c_int] + common_scan[5:]
     lib.fa_upfront_sq4.restype = ctypes.c_int
     lib.fa_upfront_sq4.argtypes = common_scan[:5] + [ctypes.c_int] + common_scan[5:]
+    lib.fa_upfront_sq4_fastscan.restype = ctypes.c_int
+    lib.fa_upfront_sq4_fastscan.argtypes = common_scan[:5] + [ctypes.c_int] + common_scan[5:]
+    lib.fa_get_isa_flags.restype = ctypes.c_int
+    lib.fa_fastscan_uses_avx2.restype = ctypes.c_int
+    lib.fa_sq4_scalar_scores.restype = ctypes.c_int
+    lib.fa_sq4_scalar_scores.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_void_p,
+    ]
+    lib.fa_sq4_fastscan_scores.restype = ctypes.c_int
+    lib.fa_sq4_fastscan_scores.argtypes = lib.fa_sq4_scalar_scores.argtypes
+    lib.fa_fastscan_block_parity.restype = ctypes.c_int
+    lib.fa_fastscan_block_parity.argtypes = [
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+    ]
+    lib.fa_pack_sq4_fastscan.argtypes = [ctypes.c_void_p]
     lib.fa_unfiltered_search.restype = ctypes.c_int
     lib.fa_unfiltered_search.argtypes = [
         ctypes.c_void_p,
@@ -190,7 +247,7 @@ def load_c99_library():
         ctypes.c_void_p,
     ]
     abi = int(lib.fa_c99_abi_version())
-    if abi != 8:
+    if abi != 9:
         raise RuntimeError(f"unexpected C99 ABI version {abi}")
     _LIB = lib
     _LIB_PATH = path
@@ -230,8 +287,12 @@ class C99Engine:
         self.levels = np.zeros(self.n, dtype=np.int32)
         self.binary = np.zeros((self.n, self.n_words), dtype=np.uint64)
         self.sq4 = np.zeros((self.n, self.sq4_stride), dtype=np.uint8)
+        self.n_fs_blocks = (self.n + 31) // 32
+        self.sq4_fs_nbytes = int(self.n_fs_blocks * self.sq4_stride * 32)
         self.vmin = np.zeros(self.dim, dtype=np.float32)
         self.scale = np.ones(self.dim, dtype=np.float32)
+        self.sidecar_build_wall_s = 0.0
+        self.sidecar_build_cpu_s = 0.0
         self.entry_point = -1
         self.max_level = -1
         self._handle = self.lib.fa_engine_create(self.n, self.dim, self.m, self.max_level_cap)
@@ -248,6 +309,8 @@ class C99Engine:
             -1,
             -1,
         )
+        sidecar_t0 = time.perf_counter()
+        sidecar_c0 = time.process_time()
         self.lib.fa_pack_binary(_ptr(self.vectors), self.n, self.dim, _ptr(self.binary))
         self.lib.fa_compute_sq4_params(
             _ptr(self.vectors), self.n, self.dim, _ptr(self.vmin), _ptr(self.scale)
@@ -264,6 +327,8 @@ class C99Engine:
         self.lib.fa_engine_set_sq4(
             self._handle, _ptr(self.sq4), _ptr(self.vmin), _ptr(self.scale)
         )
+        self.sidecar_build_cpu_s = time.process_time() - sidecar_c0
+        self.sidecar_build_wall_s = time.perf_counter() - sidecar_t0
         self._out_ids = np.empty(1024, dtype=np.int32)
         self._out_dists = np.empty(1024, dtype=np.float64)
         self._evals = np.zeros(1, dtype=np.int64)
@@ -301,6 +366,9 @@ class C99Engine:
 
     def sq4_nbytes(self) -> int:
         return int(self.sq4.nbytes + self.vmin.nbytes + self.scale.nbytes)
+
+    def sq4_fastscan_nbytes(self) -> int:
+        return int(self.sq4_fs_nbytes + self.vmin.nbytes + self.scale.nbytes)
 
     def build(self, ef_construction: int = 200, seed: int = 0) -> None:
         rng = np.random.default_rng(seed)
@@ -394,6 +462,57 @@ class C99Engine:
             self._out_dists[:n_found].copy(),
             int(self._evals[0]),
         )
+
+    def upfront_sq4_fastscan(
+        self, query: np.ndarray, ids: np.ndarray, k: int = 10, rerank_k: int = 4000
+    ):
+        q = self._query(query)
+        id_arr = np.ascontiguousarray(ids, dtype=np.int32)
+        n_found = self.lib.fa_upfront_sq4_fastscan(
+            self._handle,
+            _ptr(q),
+            _ptr(id_arr),
+            int(id_arr.size),
+            int(k),
+            int(rerank_k),
+            _ptr(self._out_ids),
+            _ptr(self._out_dists),
+            _ptr(self._evals),
+        )
+        return (
+            self._out_ids[:n_found].copy(),
+            self._out_dists[:n_found].copy(),
+            int(self._evals[0]),
+        )
+
+    def sq4_scalar_scores(self, query: np.ndarray, ids: np.ndarray) -> np.ndarray:
+        q = self._query(query)
+        id_arr = np.ascontiguousarray(ids, dtype=np.int32)
+        out = np.empty(id_arr.size, dtype=np.float32)
+        self.lib.fa_sq4_scalar_scores(
+            self._handle, _ptr(q), _ptr(id_arr), int(id_arr.size), _ptr(out)
+        )
+        return out
+
+    def sq4_fastscan_scores(self, query: np.ndarray, ids: np.ndarray) -> np.ndarray:
+        q = self._query(query)
+        id_arr = np.ascontiguousarray(ids, dtype=np.int32)
+        out = np.empty(id_arr.size, dtype=np.float32)
+        self.lib.fa_sq4_fastscan_scores(
+            self._handle, _ptr(q), _ptr(id_arr), int(id_arr.size), _ptr(out)
+        )
+        return out
+
+    def fastscan_block_parity(self, query: np.ndarray, block: int) -> tuple[np.ndarray, np.ndarray]:
+        q = self._query(query)
+        active = np.zeros(32, dtype=np.uint32)
+        scalar = np.zeros(32, dtype=np.uint32)
+        rc = self.lib.fa_fastscan_block_parity(
+            self._handle, _ptr(q), int(block), _ptr(active), _ptr(scalar)
+        )
+        if rc != 32:
+            raise RuntimeError(f"fa_fastscan_block_parity failed rc={rc}")
+        return active, scalar
 
     def unfiltered_search(self, query: np.ndarray, ef: int, k: int = 10):
         q = self._query(query)
