@@ -156,7 +156,38 @@ def _range_tail(values: np.ndarray, target: int, high: bool) -> tuple[float, flo
     return lo, hi
 
 
+_GEOM_CACHE: dict[tuple, dict[str, np.ndarray]] = {}
+
+
+def _query_distance_table(dataset: ClusteredDataset) -> np.ndarray:
+    """Squared distances from every query to every corpus vector, cached per dataset."""
+    key = (dataset.seed, dataset.n, dataset.dim, dataset.kind, int(dataset.queries.shape[0]))
+    cached = _GEOM_CACHE.get(key)
+    if cached is not None and "d2" in cached:
+        return cached["d2"]
+    q = dataset.queries.astype(np.float32, copy=False)
+    v = dataset.vectors.astype(np.float32, copy=False)
+    # ||v||^2 + ||q||^2 - 2 q·v, computed as a GEMM for the 50K×384 grid.
+    v_norm = np.einsum("ij,ij->i", v, v)
+    q_norm = np.einsum("ij,ij->i", q, q)
+    d2 = q_norm[:, None] + v_norm[None, :] - 2.0 * (q @ v.T)
+    payload = _GEOM_CACHE.setdefault(key, {})
+    payload["d2"] = d2.astype(np.float32, copy=False)
+    return payload["d2"]
+
+
+def _query_index(dataset: ClusteredDataset, query: np.ndarray) -> int:
+    # Workload queries are dataset.queries rows; fall back to a linear scan.
+    for i in range(dataset.queries.shape[0]):
+        if dataset.queries[i] is query or np.array_equal(dataset.queries[i], query):
+            return i
+    return -1
+
+
 def _query_anchor_row(dataset: ClusteredDataset, query: np.ndarray) -> int:
+    qi = _query_index(dataset, query)
+    if qi >= 0:
+        return int(np.argmin(_query_distance_table(dataset)[qi]))
     d2 = np.einsum("ij,ij->i", dataset.vectors - query, dataset.vectors - query)
     return int(np.argmin(d2))
 
@@ -176,9 +207,12 @@ def _candidate_rows_for_regime(
         else:
             chosen = order[-(max(1, dataset.n_clusters // 2)) :]
         return np.flatnonzero(np.isin(dataset.labels, chosen)).astype(np.int32)
-    # Rank rows by distance to this query so correlation is geometric.
-    diff = dataset.vectors - query
-    d2 = np.einsum("ij,ij->i", diff, diff)
+    qi = _query_index(dataset, query)
+    if qi >= 0:
+        d2 = _query_distance_table(dataset)[qi]
+    else:
+        diff = dataset.vectors - query
+        d2 = np.einsum("ij,ij->i", diff, diff)
     n = dataset.n
     if regime == "positive":
         take = max(1, n // 4)

@@ -226,8 +226,8 @@ class HNSWIndex:
         else:
             seed_arr = np.ascontiguousarray(seeds, dtype=np.int32)
             n_seeds = int(seed_arr.shape[0])
-            if n_seeds > self._entries.shape[0]:
-                self._entries = np.empty(n_seeds, dtype=np.int32)
+            if n_seeds + 1 > self._entries.shape[0]:
+                self._entries = np.empty(n_seeds + 1, dtype=np.int32)
         if bridge_neigh is None or bridge_deg is None:
             b_neigh, b_deg = kernels.empty_bridge_tables(self.n, 1)
             use_bridges = False
@@ -288,3 +288,7 @@ class HNSWIndex:
             sprt_obs=int(self._pass_obs[1]),
         )
         return ids, dists, stats
+
+    def visit_state(self) -> tuple[np.ndarray, int]:
+        """Visited generation array from the most recent search."""
+        return self._visited, int(self._visit_gen[0])

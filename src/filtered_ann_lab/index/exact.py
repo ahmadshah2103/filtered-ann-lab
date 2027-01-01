@@ -41,3 +41,12 @@ class ExactSIMD:
         order = part[np.argsort(dists[part], kind="mergesort")]
         stats = SearchStats(dist_evals=n_auth, hops=0)
         return ids[order].astype(np.int32), dists[order].astype(np.float64), stats
+
+    def score(self, query: np.ndarray, matching_ids: np.ndarray) -> np.ndarray:
+        ids = np.asarray(matching_ids, dtype=np.int32)
+        if ids.size == 0:
+            return np.empty(0, dtype=np.float64)
+        q = np.asarray(query, dtype=np.float32)
+        subset = self.vectors[ids]
+        diff = subset - q
+        return np.einsum("ij,ij->i", diff, diff)

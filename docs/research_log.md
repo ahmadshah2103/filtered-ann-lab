@@ -1,0 +1,45 @@
+# filtered-ann-lab research log
+
+Chronological record of hypotheses, measured outcomes, and falsified ideas. Live numbers come from the committed benchmark reports and PRs.
+
+## v1 — `48cf0726` (PR #1)
+
+**Hypothesis.** AdaptiveBridgeHNSW can beat graph baselines on general predicates by combining a Roaring predicate index, an exact SIMD cardinality floor, Wald-SPRT local-selectivity cutover, and geometry-only cluster bridges, evaluated on 50K×128d equality/range/compound workloads.
+
+**Measured outcomes.** On the adversarial 0.5%–10% band, AdaptiveBridgeHNSW reached Recall@10 **0.914–0.952**, versus ACORN1 **0.527–0.558**, BitsetHNSW **0.653–0.697**, and PostFilterHNSW **0.162–0.223**. RAM stayed at **1.059×** without the overlay and **1.101×** with `+Bridges`.
+
+**Falsified / diagnosed.**
+- Geometry-only `+Bridges` was recall-neutral (`+0.001` Recall@10).
+- Base HNSW was under-built (`efConstruction=64`, `efSearch=64`).
+- There was no hard work-budget invariant; one 5% cell burned **10,471** distance evaluations.
+
+## v2 — `c13b7abc` (PR #2)
+
+**Hypothesis.** A properly built shared graph (`M=16`, `efConstruction=200`, `efSearch=100`), a hard `dist_evals <= alpha * |A|` invariant, RACORN-1 bridges, and CostBoundedAdaptiveHNSW with optional EMA pruned-edge recovery can hold high recall on 50K×384d while staying near ExactSIMD / BitsetHNSW latency.
+
+**Measured outcomes.** Unfiltered Recall@10 = **1.000**. CostBoundedAdaptiveHNSW reached Recall@10 **1.000** in all 72 cells, with macro p50 **2.101 ms** versus ExactSIMD **3.636 ms** and BitsetHNSW **8.331 ms**, mean dist evals **2,931.9**, and RAM **1.059×**.
+
+**Falsified / diagnosed.**
+- `+EMA` pruned-edge recovery was recall-neutral at **1.089×** RAM.
+- Timing was unfair: ExactSIMD used a pre-materialized match array, while CostBounded paid runtime Roaring evaluation.
+- `alpha=1.0` still allowed a long desert walk; several adversarial 25% cells cut over on the work budget only after graph work approached `|A|`.
+- The clustered dataset was too easy: unfiltered HNSW Recall@10 saturated at **1.000**.
+
+## v3 — this PR
+
+**Hypothesis.** Fair end-to-end predicate timing, Q=50, a `hard_intrinsic` stress dataset, stratified multi-entry teleportation, hardware-calibrated residual-budget cutover with `A \ visited` deduplication, and a 1-bit quantized cutover sidecar (`<= 1.15×` RAM) can keep Recall@10 `>= 0.98` while beating FP32 ExactSIMD on adversarial 10%–25% latency.
+
+**Measured outcomes.** Live suite: N=50,000, D=384, Q=50, wall **376.80s**. Fair timing charges every method for runtime Roaring evaluation.
+
+- `clustered` unfiltered Recall@10 = **0.994**; `hard_intrinsic` unfiltered Recall@10 = **0.968**.
+- QuantCutover grid-mean Recall@10 = **1.000** on both datasets; RAM **1.130×** graph / **1.040×** graph+FP32; sidecar **2.4 MB** 1-bit codes. 1-bit + top-`4k` FP32 rerank was sufficient, so SQ4/SQ8 was not required.
+- Clustered QuantCutover macro p50/p99 = **2.643 / 3.181 ms** vs ExactSIMD **4.722 / 6.402 ms**.
+- Hard QuantCutover macro p50/p99 = **2.584 / 2.993 ms** vs ExactSIMD **4.901 / 6.620 ms**.
+- Adversarial 10%–25%: QuantCutover slower than ExactSIMD p50 in **0/6** cells on both datasets. Example clustered equality adversarial 10% / 25%: QuantCutover **3.573 / 9.251 ms** vs ExactSIMD **4.377 / 9.954 ms**.
+- Hardware calibration: `r_hw ≈ 0.40–0.43`, `alpha_lat = 0.50` after clamping, ~10 ms.
+
+**Falsified / diagnosed.**
+- `+Teleport` without the quantized sidecar restores Recall@10 = 1.000 via `A \ visited` residual fill, but loses all 6 adversarial 10%–25% cells to ExactSIMD because the residual scan is still FP32.
+- The literature prior that graph evals are 3–8× slower than SIMD did not hold on this CPU: measured `r_hw < 1` because the batched numba graph kernel beat gathered FP32 SIMD. `alpha_lat` therefore clamped to 0.50 rather than dropping to ~0.05.
+- Graph completion alone is not exact on `hard_intrinsic` 25%–50% cells (v2 recall fell to 0.968–0.978). Residual fill is required for the 0.98 recall floor.
+- Live wall time **376.80s** missed the `< 5 minute` target. Two ~86s HNSW builds, even in parallel, plus the Q=50 dual-dataset grid dominate the remainder.

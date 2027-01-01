@@ -7,7 +7,12 @@ from filtered_ann_lab.workloads.filters import (
     generate_predicate_workload,
 )
 from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES, PredicateIndex
-from filtered_ann_lab.workloads.vectors import ClusteredDataset, generate_clustered_dataset
+from filtered_ann_lab.workloads.vectors import (
+    ClusteredDataset,
+    generate_clustered_dataset,
+    generate_dataset,
+    generate_hard_intrinsic_dataset,
+)
 
 __all__ = [
     "CORRELATION_REGIMES",
@@ -16,6 +21,8 @@ __all__ = [
     "ClusteredDataset",
     "PredicateIndex",
     "generate_clustered_dataset",
+    "generate_dataset",
+    "generate_hard_intrinsic_dataset",
     "generate_filter_workload",
     "generate_predicate_workload",
 ]
