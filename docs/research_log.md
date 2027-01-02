@@ -269,3 +269,18 @@ Mean filter p50: **0.826 / 0.854 / 1.805 ms**. Cell winners over 96 cells: Exact
 - The claim that frozen v11 Pareto configs hold `R≥0.98` on correlated tenant filters is false: whale-tenant 1-bit min recall fell to **0.900** at 200K before the rerank lift, and IVF yield `1024` fell to **0.300–0.700** on the same shape.
 - The claim that a `(D, k, |S|, target_recall)` router beats every static method on the aggregate real-world workload is false on this suite.
 - The claim that BudgetQuantHNSW is a safe high-recall default at 200K is false: min Recall@10 **0.600** on the whale tenant and **0.900** on geo `bloc_regions`.
+
+## v14 — Public filtered-ANN datasets and real external engines
+
+**Hypothesis.** The compiled lab winners should be re-measured on genuine public embeddings and real attributes, head-to-head against real FAISS, hnswlib, native Qdrant, and compiled ACORN, with exact FP32 ground truth.
+
+**Measured outcomes.** Live suite wall **519.50s**. Archive: [`benchmarks/runs/v14_public_external_20270102/`](../benchmarks/runs/v14_public_external_20270102/). Dataset A: Qdrant DBpedia OpenAI-3-large 1536-d, N=100K. Dataset B: BigANN YFCC first 100K of the 1M CLIP slice, D=192, real year/month/camera/country. Q=16, k=10. Qdrant native musl **1.21.0**. ACORN compiled from the Stanford FAISS fork after a CMake 3.28 include-dir patch.
+
+Lab methods held min Recall@10 **1.000** on DBpedia. ExactSIMD won 5/6 DBpedia regimes among recall-holding methods; 1-bit won the 30% text-length whale (**3.418 vs 10.775 ms**). On YFCC, ExactSIMD held **1.000** and won tight cells; unrotated 1-bit collapsed on medium/whale D=192 filters. RaBitQ-style rotation lifted YFCC 1-bit min recall from **0.400** to **1.000** at R=4000, and did not reduce the DBpedia rerank floor (R=400 either way).
+
+**Honest verdict.** Public data plus real external engines do not overturn the N=100K exact-scan result on tight/medium filters. FAISS IDSelector and ACORN often miss 0.98 at the measured search widths. hnswlib Python filters hold recall and pay a large callback tax. Qdrant native holds several tight cells and drops on some whales.
+
+**Falsified / diagnosed.**
+- The claim that a modest FAISS HNSW/IVF IDSelector setting is a recall-safe public baseline is false on these tight filters, including after `efSearch=512` / `nprobe=128`.
+- The claim that unrotated 1-bit is a safe YFCC D=192 default is false.
+- ACORN built and ran; it did not win the recall-constrained public suite.

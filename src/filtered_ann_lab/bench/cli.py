@@ -18,6 +18,7 @@ from filtered_ann_lab.bench.v9 import run_v9_benchmark
 from filtered_ann_lab.bench.v10 import run_v10_benchmark
 from filtered_ann_lab.bench.v11 import run_v11_benchmark
 from filtered_ann_lab.bench.v12 import run_v12_benchmark
+from filtered_ann_lab.bench.v14 import render_v14_report, run_v14_benchmark, write_v14_archive
 from filtered_ann_lab.workloads.predicates import PREDICATE_TYPES
 from filtered_ann_lab.workloads.vectors import DATASET_KINDS
 
@@ -50,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--suite",
         type=str,
         default="v4",
-        choices=("v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12"),
+        choices=("v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v14"),
     )
     p.add_argument("--dims", type=str, default="128,384,768,1536,2048")
     p.add_argument("--ks", type=str, default="1,10,50,100")
@@ -454,6 +455,30 @@ def _run_v11(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_v14(args: argparse.Namespace) -> int:
+    n_queries = 16 if args.queries == 50 else args.queries
+    results = run_v14_benchmark(
+        n_queries=n_queries,
+        k=args.k,
+        seed=args.seed,
+        data_dir=args.real_cache_dir,
+    )
+    report_md = render_v14_report(results)
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(report_md, encoding="utf-8")
+    print(f"Wrote {out}")
+    if not args.no_archive:
+        run_dir = write_v14_archive(results, report_md, Path(args.run_root))
+        print(f"Archived immutable run to {run_dir}")
+    print(f"v14 Q={n_queries} k={args.k} wall={results['meta']['wall_seconds']:.2f}s")
+    for item in results.get("verdict", []):
+        print(f"  {item}")
+    if args.json_output:
+        Path(args.json_output).write_text(json.dumps(results, indent=2), encoding="utf-8")
+    return 0
+
+
 def _run_v12(args: argparse.Namespace) -> int:
     dims = tuple(int(x.strip()) for x in args.dims.split(",") if x.strip())
     # v12 default dims are the LLM embedding widths, not the v11 sweep list.
@@ -499,6 +524,8 @@ def _run_v12(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.suite == "v14":
+        return _run_v14(args)
     if args.suite == "v12":
         return _run_v12(args)
     if args.suite == "v11":
@@ -619,6 +646,13 @@ def main_v12(argv: list[str] | None = None) -> int:
     args = list(argv) if argv is not None else sys.argv[1:]
     if "--suite" not in args:
         args = ["--suite", "v12", *args]
+    return main(args)
+
+
+def main_v14(argv: list[str] | None = None) -> int:
+    args = list(argv) if argv is not None else sys.argv[1:]
+    if "--suite" not in args:
+        args = ["--suite", "v14", *args]
     return main(args)
 
 

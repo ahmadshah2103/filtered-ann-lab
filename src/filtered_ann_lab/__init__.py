@@ -31,4 +31,4 @@ __all__ = [
     "UpfrontQuantExactSIMD",
 ]
 
-__version__ = "0.12.0"
+__version__ = "0.14.0"

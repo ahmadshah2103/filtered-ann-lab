@@ -1,6 +1,6 @@
 # filtered-ann-lab
 
-Reproducible **general predicate-filtered ANN** benchmark lab. v12 takes the v11 compiled winners into five production VectorDB filtered-retrieval scenarios and adds a zero-tuning `AdaptiveFilteredRouter` that chooses a primitive from `(D, k, |S|, target_recall)`. v13 adds a native Blood-lang VectorDB prototype in `blood_vdb/` and benchmarks it on those same v12 scenarios.
+Reproducible **general predicate-filtered ANN** benchmark lab. v12 takes the v11 compiled winners into five production VectorDB filtered-retrieval scenarios and adds a zero-tuning `AdaptiveFilteredRouter` that chooses a primitive from `(D, k, |S|, target_recall)`. v13 adds a native Blood-lang VectorDB prototype in `blood_vdb/` and benchmarks it on those same v12 scenarios. v14 remeasures the compiled winners on two real public filtered-ANN datasets and real external engines (FAISS, hnswlib, native Qdrant, compiled ACORN).
 
 v12 methods, all inside the C99 shared library (`filtered_ann_c99.c` + `mask_switched_ivf.c`):
 
@@ -65,7 +65,25 @@ python scripts/run_v13_blood_bench.py --binary /tmp/blood_vdb --dim 768
 
 The v13 archive lives under `benchmarks/runs/v13_blood_vdb_20270102/`.
 
+v14 public datasets and external engines (optional downloads / binaries; Python CI stays offline):
+
+```bash
+python -m pip install -e ".[dev,v14]"
+python scripts/fetch_v14_datasets.py
+# optional: bash scripts/build_acorn_v14.sh
+# optional: export QDRANT_BIN=/path/to/qdrant   # native binary, not qdrant-client :memory:
+filtered-ann-v14 --queries 16 --output benchmarks/latest_report.md
+```
+
+The v14 archive lives under `benchmarks/runs/v14_public_external_20270102/`. Paper: [`docs/paper_v14.md`](docs/paper_v14.md). Lay terminology: [`docs/terminology_guide.md`](docs/terminology_guide.md).
+
 v11 remains `filtered-ann-v11`.
+
+## Measured v14 results
+
+Live v14 run: [`benchmarks/latest_report.md`](benchmarks/latest_report.md). Immutable archive: [`benchmarks/runs/v14_public_external_20270102/`](benchmarks/runs/v14_public_external_20270102/). Wall **519.50s**. Dataset A: public DBpedia OpenAI `text-embedding-3-large` 1536-d, N=100K. Dataset B: BigANN YFCC-100K, D=192, real year/camera/country metadata. Q=16, k=10. External engines: FAISS 1.16.1, hnswlib 0.8.0, native Qdrant 1.21.0 musl binary, compiled ACORN-1 / ACORN-γ, usearch 2.26.6 over-fetch.
+
+On DBpedia, lab methods held min Recall@10 **1.000**. ExactSIMD won 5/6 recall-holding regimes; 1-bit won the 30% text-length whale (**3.418 vs 10.775 ms**). On YFCC, ExactSIMD held **1.000**; unrotated 1-bit collapsed on medium/whale D=192 filters. A RaBitQ-style rotation lifted that YFCC 1-bit min recall to **1.000** at rerank 4000. FAISS IDSelector and ACORN often missed 0.98 on tight public filters. Full tables: [`docs/paper_v14.md`](docs/paper_v14.md).
 
 ## Measured v12 results
 

@@ -1,0 +1,62 @@
+{
+  "dbpedia-openai3-large-1536-100k": {
+    "name": "dbpedia-openai3-large-1536-100k",
+    "source": "https://huggingface.co/datasets/Qdrant/dbpedia-entities-openai3-text-embedding-3-large-1536-100K",
+    "license": "HuggingFace card does not declare a license field; DBpedia text is CC-BY-SA 3.0; OpenAI embeddings follow OpenAI terms.",
+    "n": 100000,
+    "dim": 1536,
+    "embedding": "OpenAI text-embedding-3-large, 1536-d, real public vectors",
+    "metadata_note": "Categorical/numeric/multi-label attributes are deterministic extracts of the real public _id/title/text fields (text length, title length, title first letter, URI disambiguation, keyword tags). They are not randomly generated.",
+    "files": [
+      {
+        "path": "/agent/repos/filtered-ann-lab/data/v14_public/dbpedia100k/train-00000-of-00003.parquet",
+        "bytes": 318404753,
+        "sha256": "793fa64beb2d89added80b2a4640719e6a26216f31122d222f7b37ee2dbc24cb"
+      },
+      {
+        "path": "/agent/repos/filtered-ann-lab/data/v14_public/dbpedia100k/train-00001-of-00003.parquet",
+        "bytes": 318410817,
+        "sha256": "d9831c504ad11a88c9ebe1b5e1b5379cee6b025eccf76f0f3594e6511993fc21"
+      },
+      {
+        "path": "/agent/repos/filtered-ann-lab/data/v14_public/dbpedia100k/train-00002-of-00003.parquet",
+        "bytes": 318473454,
+        "sha256": "af9407b804c593e4f988a6463ea66409b9f3ec91fa110e7b3e2e9c175baa6efb"
+      }
+    ],
+    "query_protocol": "Queries are a deterministic sample of corpus vectors; the query id is excluded from its own match set so self-hits cannot inflate recall."
+  },
+  "yfcc-100k-filtered": {
+    "name": "yfcc-100k-filtered",
+    "source": "https://comp21storage.z5.web.core.windows.net/yfcc/",
+    "license": "CC BY 4.0",
+    "n": 100000,
+    "dim": 192,
+    "embedding": "BigANN YFCC CLIP uint8 descriptors promoted to FP32, first 100K of the 1M slice",
+    "metadata_note": "Real year/month/camera/country fields from the public YFCC filtered JSONL.",
+    "files": [
+      {
+        "path": "/agent/repos/filtered-ann-lab/data/v14_public/yfcc100k/base.1M.u8bin",
+        "bytes": 192000008,
+        "sha256": "3ea51347cb66416abf75c670b69997e41c01713e10fc54fabba36795c746f90f"
+      },
+      {
+        "path": "/agent/repos/filtered-ann-lab/data/v14_public/yfcc100k/base.1M.jsonl",
+        "bytes": 72457562,
+        "sha256": "9a7444346ea5572245edc1fe96c9fbf7a64d0882fc251dc4f7321c3fe1151ab0"
+      },
+      {
+        "path": "/agent/repos/filtered-ann-lab/data/v14_public/yfcc100k/query.public.100K.u8bin",
+        "bytes": 19200008,
+        "sha256": "77a937d67baf7523a7d9089a6e49c0ac8c6a3e7eb5499d759afeacf0a843df82"
+      },
+      {
+        "path": "/agent/repos/filtered-ann-lab/data/v14_public/yfcc100k/query.public.100K.jsonl",
+        "bytes": 9246030,
+        "sha256": "9b5764a73d98db88c292f015bff3d0331119314c3c6a7b79a6aa9e432bc06b5c"
+      }
+    ],
+    "query_protocol": "Official BigANN public query CLIP vectors, first Q queries.",
+    "n_official_queries": 100000
+  }
+}
