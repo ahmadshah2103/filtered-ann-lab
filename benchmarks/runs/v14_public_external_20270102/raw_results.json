@@ -1,0 +1,4250 @@
+{
+  "meta": {
+    "version": "v14",
+    "git_sha": "ba77a4d8ddf4ff3b216e329ce80e2da92def686c",
+    "seed": 0,
+    "k": 10,
+    "n_queries": 16,
+    "wall_seconds": 519.502449276,
+    "timing_boundary": "Lab methods, FAISS IDSelector, hnswlib, usearch, and ACORN receive the same precomputed matching-id set; filter mask rebuild is timed separately. Qdrant native uses payload filters equivalent to the same predicate and therefore includes Qdrant's own filter evaluation plus HTTP localhost overhead."
+  },
+  "hardware": {
+    "cpu_model": "Intel(R) Xeon(R) Processor",
+    "simd": {
+      "cpu_model": "Intel(R) Xeon(R) Processor",
+      "simd": {
+        "avx2": true,
+        "avx512f": true,
+        "avx512": true,
+        "fma": true,
+        "popcnt": true
+      },
+      "lscpu_flags_present": [
+        "3dnowprefetch",
+        "abm",
+        "adx",
+        "aes",
+        "amx_bf16",
+        "amx_int8",
+        "amx_tile",
+        "apic",
+        "arat",
+        "arch_capabilities",
+        "avx",
+        "avx2",
+        "avx512_bf16",
+        "avx512_bitalg",
+        "avx512_fp16",
+        "avx512_vbmi2",
+        "avx512_vnni",
+        "avx512_vpopcntdq",
+        "avx512bw",
+        "avx512cd",
+        "avx512dq",
+        "avx512f",
+        "avx512ifma",
+        "avx512vbmi",
+        "avx512vl",
+        "avx_vnni",
+        "bmi1",
+        "bmi2",
+        "bts",
+        "bus_lock_detect",
+        "cldemote",
+        "clflush",
+        "clflushopt",
+        "clwb",
+        "cmov",
+        "constant_tsc",
+        "cpuid",
+        "cpuid_fault",
+        "cx16",
+        "cx8",
+        "de",
+        "dtes64",
+        "dts",
+        "erms",
+        "f16c",
+        "flush_l1d",
+        "fma",
+        "fpu",
+        "fsgsbase",
+        "fsrm",
+        "fxsr",
+        "gfni",
+        "ht",
+        "hypervisor",
+        "ibpb",
+        "ibrs",
+        "ibrs_enhanced",
+        "invpcid",
+        "lahf_lm",
+        "lm",
+        "mca",
+        "mce",
+        "md_clear",
+        "mmx",
+        "movbe",
+        "movdir64b",
+        "movdiri",
+        "msr",
+        "mtrr",
+        "nonstop_tsc",
+        "nopl",
+        "nx",
+        "ospke",
+        "pae",
+        "pat",
+        "pcid",
+        "pclmulqdq",
+        "pdpe1gb",
+        "pebs",
+        "pge",
+        "pku",
+        "pni",
+        "popcnt",
+        "pse",
+        "pse36",
+        "rdpid",
+        "rdrand",
+        "rdseed",
+        "rdtscp",
+        "rep_good",
+        "sep",
+        "serialize",
+        "sha_ni",
+        "smap",
+        "smep",
+        "ss",
+        "ssbd",
+        "sse",
+        "sse2",
+        "sse4_1",
+        "sse4_2",
+        "ssse3",
+        "stibp",
+        "syscall",
+        "tsc",
+        "tsc_adjust",
+        "tsc_deadline_timer",
+        "tsc_known_freq",
+        "tsxldtrk",
+        "umip",
+        "vaes",
+        "vme",
+        "vpclmulqdq",
+        "wbnoinvd",
+        "x2apic",
+        "xgetbv1",
+        "xsave",
+        "xsavec",
+        "xsaveopt",
+        "xsaves",
+        "xtopology"
+      ]
+    },
+    "platform": "Linux-6.12.120+-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "c99_flags": "-O3 -march=native -shared -fPIC -std=c99",
+    "isa": {
+      "isa_flags": 31,
+      "isa_flag_names": [
+        "AVX2",
+        "AVX512",
+        "FMA",
+        "POPCNT",
+        "FASTSCAN_AVX2"
+      ],
+      "fastscan_uses_avx2": true,
+      "c99_compile_flags": "-O3 -march=native -shared -fPIC -std=c99"
+    },
+    "versions": {
+      "faiss": "1.16.1",
+      "hnswlib": "present",
+      "usearch": "2.26.6",
+      "numpy": "2.5.5",
+      "pyarrow": "27.0.0",
+      "qdrant_binary": "/tmp/v14_ext/qdrant-musl/qdrant",
+      "qdrant_version": "qdrant 1.21.0",
+      "acorn_binary": "/tmp/v14_ext/acorn_v14_cli"
+    }
+  },
+  "datasets": {
+    "dbpedia-openai3-large-1536-100k": {
+      "manifest": {
+        "name": "dbpedia-openai3-large-1536-100k",
+        "source": "https://huggingface.co/datasets/Qdrant/dbpedia-entities-openai3-text-embedding-3-large-1536-100K",
+        "license": "HuggingFace card does not declare a license field; DBpedia text is CC-BY-SA 3.0; OpenAI embeddings follow OpenAI terms.",
+        "n": 100000,
+        "dim": 1536,
+        "embedding": "OpenAI text-embedding-3-large, 1536-d, real public vectors",
+        "metadata_note": "Categorical/numeric/multi-label attributes are deterministic extracts of the real public _id/title/text fields (text length, title length, title first letter, URI disambiguation, keyword tags). They are not randomly generated.",
+        "files": [
+          {
+            "path": "/agent/repos/filtered-ann-lab/data/v14_public/dbpedia100k/train-00000-of-00003.parquet",
+            "bytes": 318404753,
+            "sha256": "793fa64beb2d89added80b2a4640719e6a26216f31122d222f7b37ee2dbc24cb"
+          },
+          {
+            "path": "/agent/repos/filtered-ann-lab/data/v14_public/dbpedia100k/train-00001-of-00003.parquet",
+            "bytes": 318410817,
+            "sha256": "d9831c504ad11a88c9ebe1b5e1b5379cee6b025eccf76f0f3594e6511993fc21"
+          },
+          {
+            "path": "/agent/repos/filtered-ann-lab/data/v14_public/dbpedia100k/train-00002-of-00003.parquet",
+            "bytes": 318473454,
+            "sha256": "af9407b804c593e4f988a6463ea66409b9f3ec91fa110e7b3e2e9c175baa6efb"
+          }
+        ],
+        "query_protocol": "Queries are a deterministic sample of corpus vectors; the query id is excluded from its own match set so self-hits cannot inflate recall."
+      },
+      "n": 100000,
+      "dim": 1536,
+      "n_queries": 16,
+      "k": 10,
+      "regimes": [
+        {
+          "name": "tag_genus_tight",
+          "predicate_type": "equality",
+          "band": "tight",
+          "selectivity": 0.00951,
+          "n_match": 951,
+          "spec": {
+            "kind": "tag",
+            "tag": "genus",
+            "selectivity": 0.00951
+          }
+        },
+        {
+          "name": "tag_band_medium",
+          "predicate_type": "equality",
+          "band": "medium",
+          "selectivity": 0.04331,
+          "n_match": 4331,
+          "spec": {
+            "kind": "tag",
+            "tag": "band",
+            "selectivity": 0.04331
+          }
+        },
+        {
+          "name": "and_tight_american_school",
+          "predicate_type": "multilabel_and",
+          "band": "tight",
+          "selectivity": 0.00541,
+          "n_match": 541,
+          "spec": {
+            "kind": "and_tags",
+            "tags": [
+              "american",
+              "school"
+            ],
+            "selectivity": 0.00541
+          }
+        },
+        {
+          "name": "and_medium_born_american",
+          "predicate_type": "multilabel_and",
+          "band": "medium",
+          "selectivity": 0.03948,
+          "n_match": 3948,
+          "spec": {
+            "kind": "and_tags",
+            "tags": [
+              "born",
+              "american"
+            ],
+            "selectivity": 0.03948
+          }
+        },
+        {
+          "name": "compound_range_category_medium",
+          "predicate_type": "compound_range_category",
+          "band": "tight",
+          "selectivity": 0.00262,
+          "n_match": 262,
+          "spec": {
+            "kind": "compound_range_category",
+            "field": "text_len",
+            "lo": 365.0,
+            "hi": 384.0,
+            "first_letter": "L"
+          }
+        },
+        {
+          "name": "text_len_whale",
+          "predicate_type": "range",
+          "band": "whale",
+          "selectivity": 0.30122,
+          "n_match": 30122,
+          "spec": {
+            "kind": "range",
+            "field": "text_len",
+            "lo": 194.0,
+            "hi": 345.0,
+            "selectivity": 0.30122
+          }
+        }
+      ],
+      "results": [
+        {
+          "name": "tag_genus_tight",
+          "predicate_type": "equality",
+          "band": "tight",
+          "selectivity": 0.00951,
+          "n_match": 951,
+          "spec": {
+            "kind": "tag",
+            "tag": "genus",
+            "selectivity": 0.00951
+          },
+          "filter": {
+            "p50_ms": 0.007715000151620188,
+            "p95_ms": 0.03765199988947643,
+            "p99_ms": 0.07174639989671047,
+            "mean_n_match": 951.0,
+            "mean_selectivity": 0.00951,
+            "min_n_match": 951,
+            "max_n_match": 951
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.27866700008871703,
+                "p95_ms": 0.32022549987686943,
+                "p99_ms": 0.3355818998215909,
+                "cpu_p50_ms": 0.2762430000302629,
+                "cpu_p99_ms": 0.33267530000955503,
+                "cpu_mean_ms": 0.27950862499892537,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.26133850008136505,
+                "p95_ms": 0.27256350006155117,
+                "p99_ms": 0.27470790003008005,
+                "cpu_p50_ms": 0.2593024999555382,
+                "cpu_p99_ms": 0.27274324997677013,
+                "cpu_mean_ms": 0.26133118749172013,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.3003975000410719,
+                "p95_ms": 0.6239780000214523,
+                "p99_ms": 1.2647083999581805,
+                "cpu_p50_ms": 0.2981779999799983,
+                "cpu_p99_ms": 0.3536409499929505,
+                "cpu_mean_ms": 0.3112562499936189,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.2932039999450353,
+                "p95_ms": 0.3251964999435586,
+                "p99_ms": 0.33012970015988685,
+                "cpu_p50_ms": 0.29089299999895957,
+                "cpu_p99_ms": 0.3270915000086916,
+                "cpu_mean_ms": 0.29907274999985134,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.8995804998903623,
+                "p95_ms": 1.3319142501018177,
+                "p99_ms": 1.649744450003254,
+                "cpu_p50_ms": 0.8968109999898388,
+                "cpu_p99_ms": 1.640373849997445,
+                "cpu_mean_ms": 0.9763651250054295,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.8188689999997223,
+                "p95_ms": 0.9072345000049609,
+                "p99_ms": 0.9464685000921236,
+                "cpu_p50_ms": 0.8164114999829053,
+                "cpu_p99_ms": 0.9436440999877505,
+                "cpu_mean_ms": 0.8295902499924068,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6098299999166557,
+                "p95_ms": 0.887810750157314,
+                "p99_ms": 1.2406941501581057,
+                "cpu_p50_ms": 0.6071514999632655,
+                "cpu_p99_ms": 1.2365587000147114,
+                "cpu_mean_ms": 0.660407874995883,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6050264998975763,
+                "p95_ms": 0.7408137499851364,
+                "p99_ms": 0.9211083499621963,
+                "cpu_p50_ms": 0.6027669999753016,
+                "cpu_p99_ms": 0.917387250015622,
+                "cpu_mean_ms": 0.6273153750022686,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.2757800000381394,
+                "p95_ms": 0.3348575000359233,
+                "p99_ms": 0.34569709986271846,
+                "cpu_p50_ms": 0.2735274999849935,
+                "cpu_p99_ms": 0.3425874500038617,
+                "cpu_mean_ms": 0.28443831250513085,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.2765254998848832,
+                "p95_ms": 0.2996674999167226,
+                "p99_ms": 0.30154789994867315,
+                "cpu_p50_ms": 0.2741530000207604,
+                "cpu_p99_ms": 0.29907394999213466,
+                "cpu_mean_ms": 0.27783893748889454,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6039439999767637,
+                "p95_ms": 0.8931444999120686,
+                "p99_ms": 1.2389449000579587,
+                "cpu_p50_ms": 0.6017004999989695,
+                "cpu_p99_ms": 1.2354381999841733,
+                "cpu_mean_ms": 0.6571762499980593,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.23125,
+                "min_recall": 0.0,
+                "p50_ms": 0.19730650001292815,
+                "p95_ms": 0.2839647499399689,
+                "p99_ms": 0.3463569500013363,
+                "cpu_p50_ms": 0.19572600001538376,
+                "cpu_p99_ms": 0.3439566499963575,
+                "cpu_mean_ms": 0.20525856250230845,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.33125,
+                "min_recall": 0.0,
+                "p50_ms": 0.2090675000090414,
+                "p95_ms": 0.5278302501210419,
+                "p99_ms": 0.6312084501587377,
+                "cpu_p50_ms": 0.20757300003992896,
+                "cpu_p99_ms": 0.6289565999907153,
+                "cpu_mean_ms": 0.25931574999660256,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.16875,
+                "min_recall": 0.0,
+                "p50_ms": 1.7505824999943798,
+                "p95_ms": 2.107137750044785,
+                "p99_ms": 2.154935550152004,
+                "cpu_p50_ms": 1.7481694999901265,
+                "cpu_p99_ms": 2.152659349980013,
+                "cpu_mean_ms": 1.7430270624991806,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 97.57675449986891,
+                "p95_ms": 126.0541112499709,
+                "p99_ms": 128.16379104993985,
+                "cpu_p50_ms": 97.53339600001709,
+                "cpu_p99_ms": 128.1248620000099,
+                "cpu_mean_ms": 88.98473750000235,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.90625,
+                "min_recall": 0.7,
+                "p50_ms": 107.26878000002671,
+                "p95_ms": 179.95680100005984,
+                "p99_ms": 185.39461060007625,
+                "cpu_p50_ms": 107.23002849996988,
+                "cpu_p99_ms": 185.3760833000166,
+                "cpu_mean_ms": 89.63586268749779,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.166264999914347,
+                "p95_ms": 4.701240500139647,
+                "p99_ms": 6.88728170005106,
+                "cpu_p50_ms": 1.0850760000096216,
+                "cpu_p99_ms": 1.3451193500031877,
+                "cpu_mean_ms": 1.1241199375007227,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.95625,
+                "min_recall": 0.8,
+                "p50_ms": 3.3882234999964567,
+                "p95_ms": 7.040921999930561,
+                "p99_ms": 7.854553199865676,
+                "cpu_p50_ms": 0.10042399998155815,
+                "cpu_p99_ms": 0.17827400001237947,
+                "cpu_mean_ms": 0.10726468750377194,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.8875,
+                "min_recall": 0.6,
+                "p50_ms": 15.555210000002262,
+                "p95_ms": 16.239684249967468,
+                "p99_ms": 16.845552849963497,
+                "cpu_p50_ms": 0.08800450001444915,
+                "cpu_p99_ms": 0.13243080002780516,
+                "cpu_mean_ms": 0.09204831250642087,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "tag_band_medium",
+          "predicate_type": "equality",
+          "band": "medium",
+          "selectivity": 0.04331,
+          "n_match": 4331,
+          "spec": {
+            "kind": "tag",
+            "tag": "band",
+            "selectivity": 0.04331
+          },
+          "filter": {
+            "p50_ms": 0.019037500010199437,
+            "p95_ms": 0.027121250013806275,
+            "p99_ms": 0.044476250104708,
+            "mean_n_match": 4330.9375,
+            "mean_selectivity": 0.043309375000000004,
+            "min_n_match": 4330,
+            "max_n_match": 4331
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.0830829999122216,
+                "p95_ms": 1.1491205000879745,
+                "p99_ms": 1.2392801000828513,
+                "cpu_p50_ms": 1.0804199999938646,
+                "cpu_p99_ms": 1.23610024997447,
+                "cpu_mean_ms": 1.095047812498251,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.0786394999513504,
+                "p95_ms": 1.1348009999778697,
+                "p99_ms": 1.2232770000423443,
+                "cpu_p50_ms": 1.0760385000025963,
+                "cpu_p99_ms": 1.2207012500027759,
+                "cpu_mean_ms": 1.0868756874913288,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.2659684999789533,
+                "p95_ms": 1.4374415000020235,
+                "p99_ms": 1.4470355000412383,
+                "cpu_p50_ms": 1.2634279999872433,
+                "cpu_p99_ms": 1.4431002500003842,
+                "cpu_mean_ms": 1.298658374992101,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.2337695000042004,
+                "p95_ms": 1.2445182500755436,
+                "p99_ms": 1.2460812500535212,
+                "cpu_p50_ms": 1.2302215000090655,
+                "cpu_p99_ms": 1.2435644000305501,
+                "cpu_mean_ms": 1.230806562503517,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.9164595000565896,
+                "p95_ms": 3.11601700002484,
+                "p99_ms": 3.3264225999801056,
+                "cpu_p50_ms": 2.914310499960493,
+                "cpu_p99_ms": 3.3226695499905645,
+                "cpu_mean_ms": 2.9562388750008495,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.926534499920308,
+                "p95_ms": 3.128892250060744,
+                "p99_ms": 3.3137000500573777,
+                "cpu_p50_ms": 2.9238415000065743,
+                "cpu_p99_ms": 3.3056403999779604,
+                "cpu_mean_ms": 2.9475157499980753,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.4471474999927523,
+                "p95_ms": 4.065652250062612,
+                "p99_ms": 5.684908849877956,
+                "cpu_p50_ms": 2.444628500001045,
+                "cpu_p99_ms": 5.680669699978579,
+                "cpu_mean_ms": 2.7314439375025756,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.455816499946195,
+                "p95_ms": 4.258357250023437,
+                "p99_ms": 5.709935449999647,
+                "cpu_p50_ms": 2.4532004999855417,
+                "cpu_p99_ms": 5.705893300009278,
+                "cpu_mean_ms": 2.756030750006744,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.2606929999492422,
+                "p95_ms": 1.4831707501343772,
+                "p99_ms": 1.767063750003217,
+                "cpu_p50_ms": 1.258156999995208,
+                "cpu_p99_ms": 1.7625828999911162,
+                "cpu_mean_ms": 1.3013044374936555,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.2844815000789822,
+                "p95_ms": 1.9677602498973101,
+                "p99_ms": 2.2746416498989674,
+                "cpu_p50_ms": 1.2670625000055225,
+                "cpu_p99_ms": 2.257276799991814,
+                "cpu_mean_ms": 1.3756790000059027,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.6685689998894304,
+                "p95_ms": 2.7547587499725523,
+                "p99_ms": 3.897645349991307,
+                "cpu_p50_ms": 1.6661075000001802,
+                "cpu_p99_ms": 3.894077600017453,
+                "cpu_mean_ms": 1.8602373750020718,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.63125,
+                "min_recall": 0.2,
+                "p50_ms": 0.41600750000725384,
+                "p95_ms": 2.201676000026964,
+                "p99_ms": 2.423279999970873,
+                "cpu_p50_ms": 0.41393249998122883,
+                "cpu_p99_ms": 2.4207970500270903,
+                "cpu_mean_ms": 0.6803140625066817,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.7625,
+                "min_recall": 0.2,
+                "p50_ms": 0.5185230000961383,
+                "p95_ms": 1.4954592500657782,
+                "p99_ms": 1.6425102500420508,
+                "cpu_p50_ms": 0.5163744999947539,
+                "cpu_p99_ms": 1.6399959499665329,
+                "cpu_mean_ms": 0.6269743124924787,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.5625,
+                "min_recall": 0.2,
+                "p50_ms": 1.6647254999497818,
+                "p95_ms": 2.006165250008962,
+                "p99_ms": 2.0598250500597715,
+                "cpu_p50_ms": 1.6624089999766056,
+                "cpu_p99_ms": 2.0574790999916104,
+                "cpu_mean_ms": 1.6509716874963942,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 0.9875,
+                "min_recall": 0.8,
+                "p50_ms": 38.57833350002693,
+                "p95_ms": 60.21556574995657,
+                "p99_ms": 62.18350755010533,
+                "cpu_p50_ms": 38.56455200002529,
+                "cpu_p99_ms": 62.07816835001836,
+                "cpu_mean_ms": 36.67685437500623,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.9625,
+                "min_recall": 0.8,
+                "p50_ms": 16.37066000012055,
+                "p95_ms": 33.240567999939685,
+                "p99_ms": 34.549525600016295,
+                "cpu_p50_ms": 16.350086499983263,
+                "cpu_p99_ms": 34.54376564996551,
+                "cpu_mean_ms": 16.867871937503054,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 0.725,
+                "min_recall": 0.2,
+                "p50_ms": 2.6252380000642006,
+                "p95_ms": 4.618337750059709,
+                "p99_ms": 6.806940350031708,
+                "cpu_p50_ms": 1.0843840000234195,
+                "cpu_p99_ms": 1.241942399991558,
+                "cpu_mean_ms": 1.095214124998023,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.74375,
+                "min_recall": 0.5,
+                "p50_ms": 11.90315749988713,
+                "p95_ms": 11.962875250105753,
+                "p99_ms": 11.977079049961503,
+                "cpu_p50_ms": 0.08960150000802969,
+                "cpu_p99_ms": 0.15884319997496732,
+                "cpu_mean_ms": 0.09887193750302004,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.75625,
+                "min_recall": 0.1,
+                "p50_ms": 3.151624500105754,
+                "p95_ms": 14.992844000005334,
+                "p99_ms": 15.743626399932964,
+                "cpu_p50_ms": 0.10763800000290757,
+                "cpu_p99_ms": 0.2319605000195679,
+                "cpu_mean_ms": 0.11834106250674381,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "and_tight_american_school",
+          "predicate_type": "multilabel_and",
+          "band": "tight",
+          "selectivity": 0.00541,
+          "n_match": 541,
+          "spec": {
+            "kind": "and_tags",
+            "tags": [
+              "american",
+              "school"
+            ],
+            "selectivity": 0.00541
+          },
+          "filter": {
+            "p50_ms": 0.006270000085351057,
+            "p95_ms": 0.015650750071927177,
+            "p99_ms": 0.028571749987804644,
+            "mean_n_match": 541.0,
+            "mean_selectivity": 0.00541,
+            "min_n_match": 541,
+            "max_n_match": 541
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.1595284999211799,
+                "p95_ms": 0.17334724992679185,
+                "p99_ms": 0.1769670499811582,
+                "cpu_p50_ms": 0.15699000002200592,
+                "cpu_p99_ms": 0.17406415001914866,
+                "cpu_mean_ms": 0.15850849999665684,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.1555454999788708,
+                "p95_ms": 0.16573474999859172,
+                "p99_ms": 0.17634454993640247,
+                "cpu_p50_ms": 0.15321249998123676,
+                "cpu_p99_ms": 0.1736982500318618,
+                "cpu_mean_ms": 0.15487618749432386,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.18982949995915988,
+                "p95_ms": 0.2179232499202044,
+                "p99_ms": 0.21924144989498018,
+                "cpu_p50_ms": 0.186134000017546,
+                "cpu_p99_ms": 0.2118207000307848,
+                "cpu_mean_ms": 0.18959887500002992,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.1817419999952108,
+                "p95_ms": 0.18812550001712225,
+                "p99_ms": 0.1955090999672393,
+                "cpu_p50_ms": 0.17942249996849569,
+                "cpu_p99_ms": 0.1918911499984688,
+                "cpu_mean_ms": 0.17947743749502365,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.5350559998760218,
+                "p95_ms": 0.6188317499891127,
+                "p99_ms": 0.6335119499908615,
+                "cpu_p50_ms": 0.5328739999868048,
+                "cpu_p99_ms": 0.6295278999687071,
+                "cpu_mean_ms": 0.5475424375021021,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.52948200004721,
+                "p95_ms": 0.5822479999437746,
+                "p99_ms": 0.6297055999652912,
+                "cpu_p50_ms": 0.5272544999854745,
+                "cpu_p99_ms": 0.6271291999780715,
+                "cpu_mean_ms": 0.5396132499981832,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.0495340000034048,
+                "p95_ms": 1.6278265001119507,
+                "p99_ms": 2.292258100146682,
+                "cpu_p50_ms": 1.0468364999951518,
+                "cpu_p99_ms": 2.2872464499869234,
+                "cpu_mean_ms": 1.1595952499945383,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.0457950000954952,
+                "p95_ms": 1.1135617500031003,
+                "p99_ms": 1.1366155501264075,
+                "cpu_p50_ms": 1.043349499980195,
+                "cpu_p99_ms": 1.132986550004489,
+                "cpu_mean_ms": 1.0532656875028579,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.16744100003052154,
+                "p95_ms": 0.19260525004938245,
+                "p99_ms": 0.1935682499606628,
+                "cpu_p50_ms": 0.1651879999826633,
+                "cpu_p99_ms": 0.19120584999825496,
+                "cpu_mean_ms": 0.16876737499416095,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.1666910000039934,
+                "p95_ms": 0.18907750006746937,
+                "p99_ms": 0.1941619000490391,
+                "cpu_p50_ms": 0.16427549999775692,
+                "cpu_p99_ms": 0.19119085002898828,
+                "cpu_mean_ms": 0.16725418750240806,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.4653340000686512,
+                "p95_ms": 0.5818185000521225,
+                "p99_ms": 0.7477797000433383,
+                "cpu_p50_ms": 0.46289249999631465,
+                "cpu_p99_ms": 0.7444797499573496,
+                "cpu_mean_ms": 0.48542018749486715,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.5125,
+                "min_recall": 0.0,
+                "p50_ms": 0.24974299992663873,
+                "p95_ms": 0.44328674994176254,
+                "p99_ms": 0.48852134987100726,
+                "cpu_p50_ms": 0.2473684999984016,
+                "cpu_p99_ms": 0.4861053999889009,
+                "cpu_mean_ms": 0.29035224999418574,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.66875,
+                "min_recall": 0.1,
+                "p50_ms": 0.3866240000434118,
+                "p95_ms": 0.5517270000154895,
+                "p99_ms": 0.6684245999849735,
+                "cpu_p50_ms": 0.38359000001264576,
+                "cpu_p99_ms": 0.6649660000363155,
+                "cpu_mean_ms": 0.400122062497843,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.33125,
+                "min_recall": 0.0,
+                "p50_ms": 2.0418154999788385,
+                "p95_ms": 2.442241250037114,
+                "p99_ms": 2.4974250500690687,
+                "cpu_p50_ms": 2.037420999982942,
+                "cpu_p99_ms": 2.4937618500047165,
+                "cpu_mean_ms": 2.0106521249907416,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 112.76924399999189,
+                "p95_ms": 186.84781575007037,
+                "p99_ms": 189.09391035008412,
+                "cpu_p50_ms": 112.74914350002518,
+                "cpu_p99_ms": 189.03707500000166,
+                "cpu_mean_ms": 107.72841775000686,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.96875,
+                "min_recall": 0.9,
+                "p50_ms": 74.05383749994598,
+                "p95_ms": 155.90767025008745,
+                "p99_ms": 156.6070260500851,
+                "cpu_p50_ms": 73.99925149999831,
+                "cpu_p99_ms": 156.58409919999485,
+                "cpu_mean_ms": 69.5614973125025,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.2373500000867352,
+                "p95_ms": 3.2572390001064377,
+                "p99_ms": 4.473832600172044,
+                "cpu_p50_ms": 1.075155999984645,
+                "cpu_p99_ms": 1.4630234999714276,
+                "cpu_mean_ms": 1.1437988124924914,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.925,
+                "min_recall": 0.8,
+                "p50_ms": 4.874087000075633,
+                "p95_ms": 19.316863750134416,
+                "p99_ms": 20.739297550142055,
+                "cpu_p50_ms": 0.13317150001057598,
+                "cpu_p99_ms": 0.24041854998699816,
+                "cpu_mean_ms": 0.13912243749913955,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.85625,
+                "min_recall": 0.7,
+                "p50_ms": 0.9090289998994194,
+                "p95_ms": 4.250766250152083,
+                "p99_ms": 4.473659650102491,
+                "cpu_p50_ms": 0.07096549998664159,
+                "cpu_p99_ms": 0.12613074998739648,
+                "cpu_mean_ms": 0.07673374999939142,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "and_medium_born_american",
+          "predicate_type": "multilabel_and",
+          "band": "medium",
+          "selectivity": 0.03948,
+          "n_match": 3948,
+          "spec": {
+            "kind": "and_tags",
+            "tags": [
+              "born",
+              "american"
+            ],
+            "selectivity": 0.03948
+          },
+          "filter": {
+            "p50_ms": 0.019096000073659525,
+            "p95_ms": 0.03063750000364962,
+            "p99_ms": 0.04823789995498372,
+            "mean_n_match": 3948.0,
+            "mean_selectivity": 0.03948,
+            "min_n_match": 3948,
+            "max_n_match": 3948
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.0739924999825234,
+                "p95_ms": 1.158757500036245,
+                "p99_ms": 1.2185739000528883,
+                "cpu_p50_ms": 1.0712455000430054,
+                "cpu_p99_ms": 1.2159893499870122,
+                "cpu_mean_ms": 1.0673137499956908,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.0657555001216679,
+                "p95_ms": 1.1814502500442359,
+                "p99_ms": 1.315855650057074,
+                "cpu_p50_ms": 1.062950000005003,
+                "cpu_p99_ms": 1.3130563500084236,
+                "cpu_mean_ms": 1.0787388124988695,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.2282935001621809,
+                "p95_ms": 1.3862934999337995,
+                "p99_ms": 1.4004210999132738,
+                "cpu_p50_ms": 1.2256179999781125,
+                "cpu_p99_ms": 1.3959567999819456,
+                "cpu_mean_ms": 1.2238999999887312,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.1220635000199763,
+                "p95_ms": 1.204739499939933,
+                "p99_ms": 1.2172903000873703,
+                "cpu_p50_ms": 1.1181465000049684,
+                "cpu_p99_ms": 1.2145914499996024,
+                "cpu_mean_ms": 1.1298354375028907,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.7689715000178694,
+                "p95_ms": 2.9104989999950703,
+                "p99_ms": 2.980499799946301,
+                "cpu_p50_ms": 2.7662545000168848,
+                "cpu_p99_ms": 2.9758299000178567,
+                "cpu_mean_ms": 2.789530437503629,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.7252840000073775,
+                "p95_ms": 2.8242665001130263,
+                "p99_ms": 2.9593804999990425,
+                "cpu_p50_ms": 2.722786499987251,
+                "cpu_p99_ms": 2.9540599499654263,
+                "cpu_mean_ms": 2.73734112498758,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.230439499953718,
+                "p95_ms": 3.619488750018718,
+                "p99_ms": 4.892191350018037,
+                "cpu_p50_ms": 2.220118499991486,
+                "cpu_p99_ms": 4.887373650018389,
+                "cpu_mean_ms": 2.4474614375087356,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.2152894999862838,
+                "p95_ms": 3.668793999963782,
+                "p99_ms": 4.820395599904258,
+                "cpu_p50_ms": 2.21251349998397,
+                "cpu_p99_ms": 4.814428050002561,
+                "cpu_mean_ms": 2.4353908124901125,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.1635110000725035,
+                "p95_ms": 1.3467564999700699,
+                "p99_ms": 1.6433017000053949,
+                "cpu_p50_ms": 1.1610980000114068,
+                "cpu_p99_ms": 1.6389038999818692,
+                "cpu_mean_ms": 1.1955653750028716,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.1586890000216954,
+                "p95_ms": 1.3350377498682064,
+                "p99_ms": 1.5386195499559105,
+                "cpu_p50_ms": 1.1561004999975921,
+                "cpu_p99_ms": 1.5344969499892611,
+                "cpu_mean_ms": 1.1831628124987503,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.6138414999886663,
+                "p95_ms": 2.4500732500882805,
+                "p99_ms": 3.412219450069642,
+                "cpu_p50_ms": 1.605609999984381,
+                "cpu_p99_ms": 3.4085143999874385,
+                "cpu_mean_ms": 1.759537499999908,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.5125,
+                "min_recall": 0.0,
+                "p50_ms": 0.46376200009490276,
+                "p95_ms": 1.6372389999332881,
+                "p99_ms": 1.656978999903913,
+                "cpu_p50_ms": 0.4614419999882102,
+                "cpu_p99_ms": 1.6531022499606252,
+                "cpu_mean_ms": 0.6653734375028364,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.63125,
+                "min_recall": 0.0,
+                "p50_ms": 0.47849850000147853,
+                "p95_ms": 1.4359967499331106,
+                "p99_ms": 1.4953097499528667,
+                "cpu_p50_ms": 0.47614999999723295,
+                "cpu_p99_ms": 1.4928954500078362,
+                "cpu_mean_ms": 0.6944887499997776,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.6,
+                "min_recall": 0.0,
+                "p50_ms": 1.856144500152368,
+                "p95_ms": 2.3184477500990397,
+                "p99_ms": 2.4067455500016877,
+                "cpu_p50_ms": 1.8535755000073095,
+                "cpu_p99_ms": 2.4042927500261158,
+                "cpu_mean_ms": 1.8781849375031356,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 25.823204500056818,
+                "p95_ms": 95.94858274999751,
+                "p99_ms": 99.70518454997546,
+                "cpu_p50_ms": 25.805931999997256,
+                "cpu_p99_ms": 99.63726654999334,
+                "cpu_mean_ms": 37.733983374995006,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.94375,
+                "min_recall": 0.8,
+                "p50_ms": 6.5740405000269675,
+                "p95_ms": 108.70334524992131,
+                "p99_ms": 115.73103785002559,
+                "cpu_p50_ms": 6.54402250000885,
+                "cpu_p99_ms": 115.51850705000675,
+                "cpu_mean_ms": 27.215110250001118,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 0.86875,
+                "min_recall": 0.5,
+                "p50_ms": 3.017829500095104,
+                "p95_ms": 5.006928749878625,
+                "p99_ms": 7.506684149836927,
+                "cpu_p50_ms": 1.0941509999895516,
+                "cpu_p99_ms": 1.2495217499889577,
+                "cpu_mean_ms": 1.1093548124918584,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.80625,
+                "min_recall": 0.7,
+                "p50_ms": 14.051474499979122,
+                "p95_ms": 25.745868000001337,
+                "p99_ms": 27.500323200035837,
+                "cpu_p50_ms": 0.1480560000004516,
+                "cpu_p99_ms": 0.2853578000184598,
+                "cpu_mean_ms": 0.16666531250564276,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.9125,
+                "min_recall": 0.5,
+                "p50_ms": 11.932885500073098,
+                "p95_ms": 24.230075999923884,
+                "p99_ms": 24.915290399951573,
+                "cpu_p50_ms": 0.1350795000121252,
+                "cpu_p99_ms": 0.1997498500088568,
+                "cpu_mean_ms": 0.1413855625038707,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "compound_range_category_medium",
+          "predicate_type": "compound_range_category",
+          "band": "tight",
+          "selectivity": 0.00262,
+          "n_match": 262,
+          "spec": {
+            "kind": "compound_range_category",
+            "field": "text_len",
+            "lo": 365.0,
+            "hi": 384.0,
+            "first_letter": "L"
+          },
+          "filter": {
+            "p50_ms": 0.005264499918666843,
+            "p95_ms": 0.021926000044913962,
+            "p99_ms": 0.042510800085437936,
+            "mean_n_match": 262.0,
+            "mean_selectivity": 0.00262,
+            "min_n_match": 262,
+            "max_n_match": 262
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.06158299993330729,
+                "p95_ms": 0.06795999991027202,
+                "p99_ms": 0.07303839995529415,
+                "cpu_p50_ms": 0.060586999978795575,
+                "cpu_p99_ms": 0.0712467999932187,
+                "cpu_mean_ms": 0.06164481249371079,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.06146149996766326,
+                "p95_ms": 0.09076875005575857,
+                "p99_ms": 0.1311721500542262,
+                "cpu_p50_ms": 0.060507499966888645,
+                "cpu_p99_ms": 0.12897085000815875,
+                "cpu_mean_ms": 0.06593706250157538,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.07083800005602825,
+                "p95_ms": 0.0920137500202145,
+                "p99_ms": 0.09349395005529004,
+                "cpu_p50_ms": 0.06969749998120278,
+                "cpu_p99_ms": 0.09190494998279064,
+                "cpu_mean_ms": 0.07351568750380011,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.06940750006378948,
+                "p95_ms": 0.08020600000691047,
+                "p99_ms": 0.0838587998487128,
+                "cpu_p50_ms": 0.06825199997706477,
+                "cpu_p99_ms": 0.08170090000021446,
+                "cpu_mean_ms": 0.0699033749924638,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.2858589998595562,
+                "p95_ms": 0.31131849999610495,
+                "p99_ms": 0.31800850005083703,
+                "cpu_p50_ms": 0.2845844999797009,
+                "cpu_p99_ms": 0.31562354999721265,
+                "cpu_mean_ms": 0.2890693124939503,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.28588199984369567,
+                "p95_ms": 0.31196475003980595,
+                "p99_ms": 0.3203209500725279,
+                "cpu_p50_ms": 0.2845424999691204,
+                "cpu_p99_ms": 0.3180818500197802,
+                "cpu_mean_ms": 0.2880789374977155,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6733435000114696,
+                "p95_ms": 1.0820882500865991,
+                "p99_ms": 1.4742800500698647,
+                "cpu_p50_ms": 0.6706719999556299,
+                "cpu_p99_ms": 1.4705348000319416,
+                "cpu_mean_ms": 0.7498774374958828,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6695564998153714,
+                "p95_ms": 0.7552202499709892,
+                "p99_ms": 0.7966616499061274,
+                "cpu_p50_ms": 0.6668919999697209,
+                "cpu_p99_ms": 0.7937235499866802,
+                "cpu_mean_ms": 0.6798257500051363,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.06914350001352432,
+                "p95_ms": 0.12193624996825747,
+                "p99_ms": 0.141607249986464,
+                "cpu_p50_ms": 0.06806999999753316,
+                "cpu_p99_ms": 0.14006260003327498,
+                "cpu_mean_ms": 0.07680393748543679,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.06776399993668747,
+                "p95_ms": 0.0827244999186405,
+                "p99_ms": 0.08516889985230591,
+                "cpu_p50_ms": 0.0668234999636752,
+                "cpu_p99_ms": 0.08375875001718214,
+                "cpu_mean_ms": 0.0691803750072495,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.3356309999844598,
+                "p95_ms": 0.43727450008645974,
+                "p99_ms": 0.4682165000076566,
+                "cpu_p50_ms": 0.33382350000010774,
+                "cpu_p99_ms": 0.46531809999805773,
+                "cpu_mean_ms": 0.3474989374936399,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.6125,
+                "min_recall": 0.3,
+                "p50_ms": 0.2765500000805332,
+                "p95_ms": 0.32360975001211045,
+                "p99_ms": 0.33497795011498965,
+                "cpu_p50_ms": 0.27404399997976725,
+                "cpu_p99_ms": 0.3322906500102363,
+                "cpu_mean_ms": 0.2705048125051235,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.78125,
+                "min_recall": 0.5,
+                "p50_ms": 0.2354819999936808,
+                "p95_ms": 0.45411199988620865,
+                "p99_ms": 0.4736527999170903,
+                "cpu_p50_ms": 0.2336574999901586,
+                "cpu_p99_ms": 0.47091029998398426,
+                "cpu_mean_ms": 0.26584500000126354,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.2875,
+                "min_recall": 0.1,
+                "p50_ms": 1.8770854999274889,
+                "p95_ms": 2.2531157499088295,
+                "p99_ms": 2.312632749953991,
+                "cpu_p50_ms": 1.8746329999999034,
+                "cpu_p99_ms": 2.3103111000040144,
+                "cpu_mean_ms": 1.8244637499975624,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 154.03812500005643,
+                "p95_ms": 173.35327374996723,
+                "p99_ms": 174.97744915001476,
+                "cpu_p50_ms": 153.97791250001092,
+                "cpu_p99_ms": 174.83852725000588,
+                "cpu_mean_ms": 156.33882737501636,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.9875,
+                "min_recall": 0.9,
+                "p50_ms": 116.37802849998025,
+                "p95_ms": 187.05352175010148,
+                "p99_ms": 208.68465875004176,
+                "cpu_p50_ms": 116.21295600002668,
+                "cpu_p99_ms": 208.58409390004908,
+                "cpu_mean_ms": 113.84350043751823,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.8206214999736403,
+                "p95_ms": 2.840184750084518,
+                "p99_ms": 3.916236150098484,
+                "cpu_p50_ms": 1.0386060000655561,
+                "cpu_p99_ms": 1.1654371000076935,
+                "cpu_mean_ms": 1.059776687526437,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.875,
+                "min_recall": 0.7,
+                "p50_ms": 7.965481500036731,
+                "p95_ms": 15.959716499992282,
+                "p99_ms": 15.967296900043948,
+                "cpu_p50_ms": 0.09457350000730003,
+                "cpu_p99_ms": 0.20200305004323127,
+                "cpu_mean_ms": 0.11311781250356034,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.43125,
+                "min_recall": 0.0,
+                "p50_ms": 0.60996599995633,
+                "p95_ms": 2.8293999999391417,
+                "p99_ms": 6.413898399944172,
+                "cpu_p50_ms": 0.05925949994889379,
+                "cpu_p99_ms": 0.16812099997309812,
+                "cpu_mean_ms": 0.06930674999949815,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "text_len_whale",
+          "predicate_type": "range",
+          "band": "whale",
+          "selectivity": 0.30122,
+          "n_match": 30122,
+          "spec": {
+            "kind": "range",
+            "field": "text_len",
+            "lo": 194.0,
+            "hi": 345.0,
+            "selectivity": 0.30122
+          },
+          "filter": {
+            "p50_ms": 0.08565999996790197,
+            "p95_ms": 0.11490550008375067,
+            "p99_ms": 0.1394563000644666,
+            "mean_n_match": 30121.6875,
+            "mean_selectivity": 0.301216875,
+            "min_n_match": 30121,
+            "max_n_match": 30122
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 15.531019000036395,
+                "p95_ms": 15.966481250075049,
+                "p99_ms": 16.06333865004217,
+                "cpu_p50_ms": 15.509305000023232,
+                "cpu_p99_ms": 16.056291199976158,
+                "cpu_mean_ms": 15.376048937497444,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 10.774581000077887,
+                "p95_ms": 11.705172000006314,
+                "p99_ms": 11.810260799961725,
+                "cpu_p50_ms": 10.770524999998088,
+                "cpu_p99_ms": 11.806152750028787,
+                "cpu_mean_ms": 10.888302437514596,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 3.618239500042364,
+                "p95_ms": 3.9558590000297045,
+                "p99_ms": 3.9842150000140464,
+                "cpu_p50_ms": 3.6154374999455285,
+                "cpu_p99_ms": 3.9794240000333048,
+                "cpu_mean_ms": 3.641406812477044,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 3.4179300000687363,
+                "p95_ms": 3.8776432500640112,
+                "p99_ms": 3.9192766500150356,
+                "cpu_p50_ms": 3.4143665000101464,
+                "cpu_p99_ms": 3.913515800047662,
+                "cpu_mean_ms": 3.4254136250027045,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 17.902040999956625,
+                "p95_ms": 19.93356150001091,
+                "p99_ms": 20.91769949988702,
+                "cpu_p50_ms": 17.899252500058083,
+                "cpu_p99_ms": 20.91320310000242,
+                "cpu_mean_ms": 18.249517187506115,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 18.62356300000556,
+                "p95_ms": 20.404738249908405,
+                "p99_ms": 20.83814045008694,
+                "cpu_p50_ms": 18.607941500022207,
+                "cpu_p99_ms": 20.833514500003503,
+                "cpu_mean_ms": 18.827097125004855,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 6.415511000113838,
+                "p95_ms": 14.060279750026439,
+                "p99_ms": 15.185250349884427,
+                "cpu_p50_ms": 6.412904999990587,
+                "cpu_p99_ms": 15.181245500025398,
+                "cpu_mean_ms": 7.7757370624880195,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 6.372340999973858,
+                "p95_ms": 12.064190999922175,
+                "p99_ms": 14.861441399830253,
+                "cpu_p50_ms": 6.369446000007883,
+                "cpu_p99_ms": 14.832242049965314,
+                "cpu_mean_ms": 7.292078937503277,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 3.5263854999811883,
+                "p95_ms": 4.607873999930234,
+                "p99_ms": 4.959526799984815,
+                "cpu_p50_ms": 3.5233114999755344,
+                "cpu_p99_ms": 4.954759449952917,
+                "cpu_mean_ms": 3.6430603749906254,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 3.6844920000476122,
+                "p95_ms": 4.679919750003592,
+                "p99_ms": 5.0174479500469715,
+                "cpu_p50_ms": 3.6815650000221467,
+                "cpu_p99_ms": 5.013041200032831,
+                "cpu_mean_ms": 3.7974787500019147,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 21.46654350008248,
+                "p95_ms": 21.968583749924164,
+                "p99_ms": 22.30055835003668,
+                "cpu_p50_ms": 21.451805500021237,
+                "cpu_p99_ms": 22.29654585007097,
+                "cpu_mean_ms": 21.449027625003225,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.98125,
+                "min_recall": 0.9,
+                "p50_ms": 2.7894295000123748,
+                "p95_ms": 3.6641662499619088,
+                "p99_ms": 3.704172449931775,
+                "cpu_p50_ms": 2.7817955000273287,
+                "cpu_p99_ms": 3.7020209999525377,
+                "cpu_mean_ms": 2.829113500006031,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 4.020521499910501,
+                "p95_ms": 5.50421274999735,
+                "p99_ms": 5.7512249499950485,
+                "cpu_p50_ms": 4.017738500010637,
+                "cpu_p99_ms": 5.747295050031198,
+                "cpu_mean_ms": 4.1152088750138205,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 1.73491850011942,
+                "p95_ms": 2.0958305000817745,
+                "p99_ms": 2.1139325000490317,
+                "cpu_p50_ms": 1.7327495000358795,
+                "cpu_p99_ms": 2.111422149999953,
+                "cpu_mean_ms": 1.72108493750045,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 5.165039499956947,
+                "p95_ms": 6.096926500049449,
+                "p99_ms": 6.317252500139148,
+                "cpu_p50_ms": 5.162304500061055,
+                "cpu_p99_ms": 6.314547099992751,
+                "cpu_mean_ms": 5.158572249996496,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 3.878328500150019,
+                "p95_ms": 5.318674500074394,
+                "p99_ms": 5.439875700028551,
+                "cpu_p50_ms": 3.875929000002998,
+                "cpu_p99_ms": 5.436981100046978,
+                "cpu_mean_ms": 3.928727874999538,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 0.94375,
+                "min_recall": 0.8,
+                "p50_ms": 3.1925895000313176,
+                "p95_ms": 6.560260750006819,
+                "p99_ms": 6.748283350111706,
+                "cpu_p50_ms": 1.0756739999919773,
+                "cpu_p99_ms": 1.3547009999740567,
+                "cpu_mean_ms": 1.1171539374927875,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.325,
+                "min_recall": 0.0,
+                "p50_ms": 11.869457999978295,
+                "p95_ms": 20.840880500031744,
+                "p99_ms": 23.21380250011771,
+                "cpu_p50_ms": 0.11374100000693943,
+                "cpu_p99_ms": 0.17459020003229853,
+                "cpu_mean_ms": 0.11857037501528112,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.9875,
+                "min_recall": 0.9,
+                "p50_ms": 11.910449499850984,
+                "p95_ms": 15.888919500184784,
+                "p99_ms": 15.899653500173372,
+                "cpu_p50_ms": 0.10076500001332533,
+                "cpu_p99_ms": 0.1252502000113509,
+                "cpu_mean_ms": 0.10133818749835655,
+                "n": 16
+              }
+            }
+          }
+        }
+      ],
+      "builds": {
+        "lab_sidecar_s": 1.3973948310000424,
+        "lab_ivf_s": 10.046319265999955,
+        "FAISS-Flat-IDSelector": 0.38569007399996735,
+        "FAISS-IVF-IDSelector-nprobe32": 9.999001980999992,
+        "FAISS-IVF-IDSelector-nprobe64": 0.0,
+        "FAISS-HNSW-IDSelector": 32.44486053700007,
+        "hnswlib-filter": 32.41220123100004,
+        "usearch-overfetch-filter": 26.741642716000115,
+        "Qdrant-native": 97.08192567700007,
+        "ACORN-1": 15.55672309800002,
+        "ACORN-gamma": 190.90756811400001
+      },
+      "disk": {
+        "fp32_bytes": 614400000,
+        "lab_1bit_sidecar_bytes": 19200000,
+        "lab_ivf_bytes": 87722344,
+        "qdrant_bytes": 13364387875,
+        "ACORN-1_bytes": 660820878,
+        "ACORN-gamma_bytes": 652647566
+      },
+      "peak_rss_mb": 5753.7734375,
+      "cpu_percent": 76.2,
+      "notes": [
+        "usearch 2.26.6 Python search() has no native predicate; v14 uses over-fetch then keep matches."
+      ],
+      "rabitq_rotation_ablation": {
+        "n_queries": 16,
+        "sweep": [
+          {
+            "rerank_k": 40,
+            "plain_mean_recall": 0.8875,
+            "plain_min_recall": 0.7,
+            "rotated_mean_recall": 0.93125,
+            "rotated_min_recall": 0.7
+          },
+          {
+            "rerank_k": 100,
+            "plain_mean_recall": 0.975,
+            "plain_min_recall": 0.9,
+            "rotated_mean_recall": 0.96875,
+            "rotated_min_recall": 0.8
+          },
+          {
+            "rerank_k": 400,
+            "plain_mean_recall": 1.0,
+            "plain_min_recall": 1.0,
+            "rotated_mean_recall": 1.0,
+            "rotated_min_recall": 1.0
+          },
+          {
+            "rerank_k": 1000,
+            "plain_mean_recall": 1.0,
+            "plain_min_recall": 1.0,
+            "rotated_mean_recall": 1.0,
+            "rotated_min_recall": 1.0
+          },
+          {
+            "rerank_k": 4000,
+            "plain_mean_recall": 1.0,
+            "plain_min_recall": 1.0,
+            "rotated_mean_recall": 1.0,
+            "rotated_min_recall": 1.0
+          }
+        ],
+        "plain_min_rerank_r98": 400,
+        "rotated_min_rerank_r98": 400,
+        "plain_min_rerank_r100": 400,
+        "rotated_min_rerank_r100": 400
+      }
+    },
+    "yfcc-100k-filtered": {
+      "manifest": {
+        "name": "yfcc-100k-filtered",
+        "source": "https://comp21storage.z5.web.core.windows.net/yfcc/",
+        "license": "CC BY 4.0",
+        "n": 100000,
+        "dim": 192,
+        "embedding": "BigANN YFCC CLIP uint8 descriptors promoted to FP32, first 100K of the 1M slice",
+        "metadata_note": "Real year/month/camera/country fields from the public YFCC filtered JSONL.",
+        "files": [
+          {
+            "path": "/agent/repos/filtered-ann-lab/data/v14_public/yfcc100k/base.1M.u8bin",
+            "bytes": 192000008,
+            "sha256": "3ea51347cb66416abf75c670b69997e41c01713e10fc54fabba36795c746f90f"
+          },
+          {
+            "path": "/agent/repos/filtered-ann-lab/data/v14_public/yfcc100k/base.1M.jsonl",
+            "bytes": 72457562,
+            "sha256": "9a7444346ea5572245edc1fe96c9fbf7a64d0882fc251dc4f7321c3fe1151ab0"
+          },
+          {
+            "path": "/agent/repos/filtered-ann-lab/data/v14_public/yfcc100k/query.public.100K.u8bin",
+            "bytes": 19200008,
+            "sha256": "77a937d67baf7523a7d9089a6e49c0ac8c6a3e7eb5499d759afeacf0a843df82"
+          },
+          {
+            "path": "/agent/repos/filtered-ann-lab/data/v14_public/yfcc100k/query.public.100K.jsonl",
+            "bytes": 9246030,
+            "sha256": "9b5764a73d98db88c292f015bff3d0331119314c3c6a7b79a6aa9e432bc06b5c"
+          }
+        ],
+        "query_protocol": "Official BigANN public query CLIP vectors, first Q queries.",
+        "n_official_queries": 100000
+      },
+      "n": 100000,
+      "dim": 192,
+      "n_queries": 16,
+      "k": 10,
+      "regimes": [
+        {
+          "name": "country_DE_tight",
+          "predicate_type": "equality",
+          "band": "tight",
+          "selectivity": 0.00586,
+          "n_match": 586,
+          "spec": {
+            "kind": "country",
+            "value": "DE",
+            "selectivity": 0.00586
+          }
+        },
+        {
+          "name": "camera_SONY_medium",
+          "predicate_type": "equality",
+          "band": "medium",
+          "selectivity": 0.06654,
+          "n_match": 6654,
+          "spec": {
+            "kind": "camera",
+            "value": "SONY",
+            "selectivity": 0.06654
+          }
+        },
+        {
+          "name": "camera_Canon_whale",
+          "predicate_type": "equality",
+          "band": "whale",
+          "selectivity": 0.33924,
+          "n_match": 33924,
+          "spec": {
+            "kind": "camera",
+            "value": "Canon",
+            "selectivity": 0.33924
+          }
+        },
+        {
+          "name": "month_February_medium",
+          "predicate_type": "equality",
+          "band": "medium",
+          "selectivity": 0.06612,
+          "n_match": 6612,
+          "spec": {
+            "kind": "month",
+            "value": "February",
+            "selectivity": 0.06612
+          }
+        },
+        {
+          "name": "and_US_Canon_medium",
+          "predicate_type": "multilabel_and",
+          "band": "medium",
+          "selectivity": 0.02024,
+          "n_match": 2024,
+          "spec": {
+            "kind": "and_country_camera",
+            "country": "US",
+            "camera": "Canon",
+            "selectivity": 0.02024
+          }
+        },
+        {
+          "name": "and_US_SONY_tight",
+          "predicate_type": "multilabel_and",
+          "band": "tight",
+          "selectivity": 0.00348,
+          "n_match": 348,
+          "spec": {
+            "kind": "and_country_camera",
+            "country": "US",
+            "camera": "SONY",
+            "selectivity": 0.00348
+          }
+        },
+        {
+          "name": "year_2007_2007_camera_SONY_medium",
+          "predicate_type": "compound_range_category",
+          "band": "tight",
+          "selectivity": 0.00664,
+          "n_match": 664,
+          "spec": {
+            "kind": "year_range_camera",
+            "year_lo": 2007,
+            "year_hi": 2007,
+            "camera": "SONY",
+            "selectivity": 0.00664
+          }
+        },
+        {
+          "name": "year_2004_2008_whale",
+          "predicate_type": "range",
+          "band": "whale",
+          "selectivity": 0.30098,
+          "n_match": 30098,
+          "spec": {
+            "kind": "year_range",
+            "year_lo": 2004,
+            "year_hi": 2008,
+            "selectivity": 0.30098
+          }
+        }
+      ],
+      "results": [
+        {
+          "name": "country_DE_tight",
+          "predicate_type": "equality",
+          "band": "tight",
+          "selectivity": 0.00586,
+          "n_match": 586,
+          "spec": {
+            "kind": "country",
+            "value": "DE",
+            "selectivity": 0.00586
+          },
+          "filter": {
+            "p50_ms": 0.006465999945248768,
+            "p95_ms": 0.03433100016536628,
+            "p99_ms": 0.06109340008606522,
+            "mean_n_match": 586.0,
+            "mean_selectivity": 0.00586,
+            "min_n_match": 586,
+            "max_n_match": 586
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.03144499999052641,
+                "p95_ms": 0.694313500048338,
+                "p99_ms": 1.806491499996809,
+                "cpu_p50_ms": 0.030766999941533868,
+                "cpu_p99_ms": 0.19893829996249218,
+                "cpu_mean_ms": 0.04386024998126459,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.02613449998989381,
+                "p95_ms": 0.03107374993760459,
+                "p99_ms": 0.038124350135149136,
+                "cpu_p50_ms": 0.025482500007001363,
+                "cpu_p99_ms": 0.03727169997205237,
+                "cpu_mean_ms": 0.02645043748827902,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.033368000003974885,
+                "p95_ms": 0.039361500057566445,
+                "p99_ms": 0.040958700083137956,
+                "cpu_p50_ms": 0.03262100000256396,
+                "cpu_p99_ms": 0.03957814997193054,
+                "cpu_mean_ms": 0.033111562494525515,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.03082950013322261,
+                "p95_ms": 0.03234875003954585,
+                "p99_ms": 0.03311374999839245,
+                "cpu_p50_ms": 0.03009049993352164,
+                "cpu_p99_ms": 0.032243499993001024,
+                "cpu_mean_ms": 0.030029874992010264,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.09751400011737132,
+                "p95_ms": 0.10042974997759302,
+                "p99_ms": 0.10264195004765497,
+                "cpu_p50_ms": 0.09677849999434329,
+                "cpu_p99_ms": 0.10182100003248706,
+                "cpu_mean_ms": 0.09722399999390063,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.09772149996933877,
+                "p95_ms": 0.12569025000175316,
+                "p99_ms": 0.18029804984962536,
+                "cpu_p50_ms": 0.09686850000889535,
+                "cpu_p99_ms": 0.17930300004991293,
+                "cpu_mean_ms": 0.10264162500561724,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.29525249999551306,
+                "p95_ms": 0.5203914999469816,
+                "p99_ms": 0.5293014999892875,
+                "cpu_p50_ms": 0.29338000001644104,
+                "cpu_p99_ms": 0.5267755499744453,
+                "cpu_mean_ms": 0.3241941250138325,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.2877155001215215,
+                "p95_ms": 0.321433999886267,
+                "p99_ms": 0.3418940000187831,
+                "cpu_p50_ms": 0.2858694999758882,
+                "cpu_p99_ms": 0.33966595007086653,
+                "cpu_mean_ms": 0.2928376250181941,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.03051200008030719,
+                "p95_ms": 0.03637399987610479,
+                "p99_ms": 0.03917239988595611,
+                "cpu_p50_ms": 0.029880499937462446,
+                "cpu_p99_ms": 0.03803744995707348,
+                "cpu_mean_ms": 0.030647499983160742,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.030486999889944855,
+                "p95_ms": 0.03482099987195397,
+                "p99_ms": 0.037141799884921056,
+                "cpu_p50_ms": 0.029789999985041504,
+                "cpu_p99_ms": 0.035914850002427556,
+                "cpu_mean_ms": 0.030396499980156477,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.2725870000404029,
+                "p95_ms": 0.29678450010806046,
+                "p99_ms": 0.31002649990341524,
+                "cpu_p50_ms": 0.2716394999993099,
+                "cpu_p99_ms": 0.3084735499896851,
+                "cpu_mean_ms": 0.2753945000009139,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.875,
+                "min_recall": 0.5,
+                "p50_ms": 0.09027000010064512,
+                "p95_ms": 0.1385522501777814,
+                "p99_ms": 0.15129685018564487,
+                "cpu_p50_ms": 0.08959749999348787,
+                "cpu_p99_ms": 0.15042800008018276,
+                "cpu_mean_ms": 0.09940081253034805,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.94375,
+                "min_recall": 0.5,
+                "p50_ms": 0.11396799993690365,
+                "p95_ms": 0.1332984999180553,
+                "p99_ms": 0.13605969991203892,
+                "cpu_p50_ms": 0.11313900000686772,
+                "cpu_p99_ms": 0.13520240001412276,
+                "cpu_mean_ms": 0.1142597499921294,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.5625,
+                "min_recall": 0.2,
+                "p50_ms": 0.36746800014952896,
+                "p95_ms": 0.4628439999123657,
+                "p99_ms": 0.48036880011750327,
+                "cpu_p50_ms": 0.3654530000289924,
+                "cpu_p99_ms": 0.4782815499766002,
+                "cpu_mean_ms": 0.36382624999475865,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 21.935107499871265,
+                "p95_ms": 33.38582149990543,
+                "p99_ms": 36.09980749988608,
+                "cpu_p50_ms": 21.931501000040043,
+                "cpu_p99_ms": 36.08901915004594,
+                "cpu_mean_ms": 21.814931249998892,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.9875,
+                "min_recall": 0.8,
+                "p50_ms": 5.218769999942197,
+                "p95_ms": 13.626330250076535,
+                "p99_ms": 13.937123650043759,
+                "cpu_p50_ms": 5.215737000014542,
+                "cpu_p99_ms": 13.934282599967673,
+                "cpu_mean_ms": 5.92266487500126,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.8703654999635546,
+                "p95_ms": 5.040652249874711,
+                "p99_ms": 6.891340849927018,
+                "cpu_p50_ms": 0.3668615000265163,
+                "cpu_p99_ms": 0.42853269992519927,
+                "cpu_mean_ms": 0.36690487499413393,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.9125,
+                "min_recall": 0.8,
+                "p50_ms": 1.755408000008174,
+                "p95_ms": 4.722248249947825,
+                "p99_ms": 5.619666450013482,
+                "cpu_p50_ms": 0.070122000010997,
+                "cpu_p99_ms": 0.13831854994919013,
+                "cpu_mean_ms": 0.07755181250246324,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.625,
+                "min_recall": 0.0,
+                "p50_ms": 13.943097999913334,
+                "p95_ms": 17.49383999992915,
+                "p99_ms": 21.155068800067053,
+                "cpu_p50_ms": 0.14985550001256343,
+                "cpu_p99_ms": 0.26755885001534807,
+                "cpu_mean_ms": 0.16099681250381082,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "camera_SONY_medium",
+          "predicate_type": "equality",
+          "band": "medium",
+          "selectivity": 0.06654,
+          "n_match": 6654,
+          "spec": {
+            "kind": "camera",
+            "value": "SONY",
+            "selectivity": 0.06654
+          },
+          "filter": {
+            "p50_ms": 0.019872999928338686,
+            "p95_ms": 0.03660800012994514,
+            "p99_ms": 0.058918400065977025,
+            "mean_n_match": 6654.0,
+            "mean_selectivity": 0.06654,
+            "min_n_match": 6654,
+            "max_n_match": 6654
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.3268164998644352,
+                "p95_ms": 0.3529222500446849,
+                "p99_ms": 0.3548740501400971,
+                "cpu_p50_ms": 0.32436999998708416,
+                "cpu_p99_ms": 0.35065070001110143,
+                "cpu_mean_ms": 0.3286166874971741,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.3231489999961923,
+                "p95_ms": 0.4026970000268193,
+                "p99_ms": 0.4617706001226906,
+                "cpu_p50_ms": 0.32070599996814053,
+                "cpu_p99_ms": 0.45884220002108117,
+                "cpu_mean_ms": 0.336702437493841,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 0.58125,
+                "min_recall": 0.4,
+                "p50_ms": 0.3759520001267447,
+                "p95_ms": 0.5052182499412083,
+                "p99_ms": 0.5161532499869281,
+                "cpu_p50_ms": 0.3735815000140974,
+                "cpu_p99_ms": 0.512096399938855,
+                "cpu_mean_ms": 0.4051687499853074,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 0.58125,
+                "min_recall": 0.4,
+                "p50_ms": 0.3488455000706381,
+                "p95_ms": 0.364826000065932,
+                "p99_ms": 0.3667196000947115,
+                "cpu_p50_ms": 0.3463339999711934,
+                "cpu_p99_ms": 0.3638031999855684,
+                "cpu_mean_ms": 0.3483982499830063,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6696465000004537,
+                "p95_ms": 0.7563444999618696,
+                "p99_ms": 0.782092900101361,
+                "cpu_p50_ms": 0.6680989999381381,
+                "cpu_p99_ms": 0.779323199975579,
+                "cpu_mean_ms": 0.6807461875055765,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6693564999977752,
+                "p95_ms": 0.7204192499443707,
+                "p99_ms": 0.7209550498714634,
+                "cpu_p50_ms": 0.6671685000014804,
+                "cpu_p99_ms": 0.71803959995691,
+                "cpu_mean_ms": 0.6729121875039823,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.3141284998710034,
+                "p95_ms": 1.7588359998512715,
+                "p99_ms": 2.4614024000015884,
+                "cpu_p50_ms": 1.3117400000055568,
+                "cpu_p99_ms": 2.456851100043877,
+                "cpu_mean_ms": 1.4047514374908587,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.3412424998477945,
+                "p95_ms": 1.3988347501481257,
+                "p99_ms": 1.4427445501723923,
+                "cpu_p50_ms": 1.3388804999863169,
+                "cpu_p99_ms": 1.4390481500470287,
+                "cpu_mean_ms": 1.3368200624981341,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 0.58125,
+                "min_recall": 0.4,
+                "p50_ms": 0.3619804999743792,
+                "p95_ms": 0.38445174999424125,
+                "p99_ms": 0.40583994986036487,
+                "cpu_p50_ms": 0.35960899998599416,
+                "cpu_p99_ms": 0.4019941499620927,
+                "cpu_mean_ms": 0.3632936874922166,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6797144999381999,
+                "p95_ms": 0.7110735000424029,
+                "p99_ms": 0.7119459000932693,
+                "cpu_p50_ms": 0.6780255000080615,
+                "cpu_p99_ms": 0.7090193999829353,
+                "cpu_mean_ms": 0.680897875007247,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.7750170000235812,
+                "p95_ms": 1.106019499957256,
+                "p99_ms": 1.7170774999158307,
+                "cpu_p50_ms": 0.7724965000193151,
+                "cpu_p99_ms": 1.7137860499644826,
+                "cpu_mean_ms": 0.8441708750055454,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 0.27808499999082414,
+                "p95_ms": 0.39399100000991893,
+                "p99_ms": 0.40994139994836587,
+                "cpu_p50_ms": 0.2767639999774474,
+                "cpu_p99_ms": 0.40858149993141524,
+                "cpu_mean_ms": 0.2856061874894067,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.32257750001463137,
+                "p95_ms": 0.3667257499273546,
+                "p99_ms": 0.36902194992762816,
+                "cpu_p50_ms": 0.3205589999879521,
+                "cpu_p99_ms": 0.3671368000084385,
+                "cpu_mean_ms": 0.3210674999891694,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.9875,
+                "min_recall": 0.9,
+                "p50_ms": 0.44222049996278656,
+                "p95_ms": 0.543569500052854,
+                "p99_ms": 0.5536530999620481,
+                "cpu_p50_ms": 0.4330095000000256,
+                "cpu_p99_ms": 0.5517392499825746,
+                "cpu_mean_ms": 0.4179340624972383,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 3.0740485000251283,
+                "p95_ms": 4.159890249979981,
+                "p99_ms": 4.390444449950337,
+                "cpu_p50_ms": 3.071060500076328,
+                "cpu_p99_ms": 4.387306849974948,
+                "cpu_mean_ms": 3.0582067500120047,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.7911535000175718,
+                "p95_ms": 1.1714617501183966,
+                "p99_ms": 1.1875891500949365,
+                "cpu_p50_ms": 0.7889240000054087,
+                "cpu_p99_ms": 1.1848416499844916,
+                "cpu_mean_ms": 0.8330778750078593,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.2919255000269914,
+                "p95_ms": 1.79668199984917,
+                "p99_ms": 2.0305763999658666,
+                "cpu_p50_ms": 0.40218550003601194,
+                "cpu_p99_ms": 0.6135395999933735,
+                "cpu_mean_ms": 0.4307981250022408,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.78125,
+                "min_recall": 0.5,
+                "p50_ms": 2.625666500080115,
+                "p95_ms": 9.415025000009791,
+                "p99_ms": 13.048147399842945,
+                "cpu_p50_ms": 0.08450449996644238,
+                "cpu_p99_ms": 0.15829290001647678,
+                "cpu_mean_ms": 0.09171325000068009,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 11.94139450012699,
+                "p95_ms": 15.498723000064274,
+                "p99_ms": 15.865457399968363,
+                "cpu_p50_ms": 0.07877349997897909,
+                "cpu_p99_ms": 0.12271730007000768,
+                "cpu_mean_ms": 0.08332206250827312,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "camera_Canon_whale",
+          "predicate_type": "equality",
+          "band": "whale",
+          "selectivity": 0.33924,
+          "n_match": 33924,
+          "spec": {
+            "kind": "camera",
+            "value": "Canon",
+            "selectivity": 0.33924
+          },
+          "filter": {
+            "p50_ms": 0.10474050009179336,
+            "p95_ms": 0.12526125004796995,
+            "p99_ms": 0.14102264993880453,
+            "mean_n_match": 33924.0,
+            "mean_selectivity": 0.33924,
+            "min_n_match": 33924,
+            "max_n_match": 33924
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.2985000000753644,
+                "p95_ms": 1.332120499910161,
+                "p99_ms": 1.3405217000126868,
+                "cpu_p50_ms": 1.2951689999454175,
+                "cpu_p99_ms": 1.324757399970622,
+                "cpu_mean_ms": 1.3012768124980312,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.3078169999971578,
+                "p95_ms": 1.7666387498707081,
+                "p99_ms": 2.343672549898201,
+                "cpu_p50_ms": 1.3054335000219908,
+                "cpu_p99_ms": 2.339651700009426,
+                "cpu_mean_ms": 1.390107000005969,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 0.14375000000000002,
+                "min_recall": 0.0,
+                "p50_ms": 0.43492849999893224,
+                "p95_ms": 0.5905367499963177,
+                "p99_ms": 0.6820337501721951,
+                "cpu_p50_ms": 0.43226499997217616,
+                "cpu_p99_ms": 0.6781514500289632,
+                "cpu_mean_ms": 0.45782431249108413,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 0.14375000000000002,
+                "min_recall": 0.0,
+                "p50_ms": 0.434854499985704,
+                "p95_ms": 0.5024804999607113,
+                "p99_ms": 0.5356857000947457,
+                "cpu_p50_ms": 0.43233499997086255,
+                "cpu_p99_ms": 0.5315695000263077,
+                "cpu_mean_ms": 0.4453601875056279,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.779634000035003,
+                "p95_ms": 2.9635947499286885,
+                "p99_ms": 3.2083821498531506,
+                "cpu_p50_ms": 2.777181500050574,
+                "cpu_p99_ms": 3.2018845499919735,
+                "cpu_mean_ms": 2.8096178749947853,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.8014110000640358,
+                "p95_ms": 3.0339200000071287,
+                "p99_ms": 3.213387200003126,
+                "cpu_p50_ms": 2.7872095000134323,
+                "cpu_p99_ms": 3.2099684500053627,
+                "cpu_mean_ms": 2.8281686250224425,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.4677254999924116,
+                "p95_ms": 1.80726025007516,
+                "p99_ms": 2.283238449922464,
+                "cpu_p50_ms": 1.465195499974925,
+                "cpu_p99_ms": 2.279770249975854,
+                "cpu_mean_ms": 1.535428687496676,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.479253999946195,
+                "p95_ms": 1.7512037499614053,
+                "p99_ms": 2.26969674998827,
+                "cpu_p50_ms": 1.4768179999578024,
+                "cpu_p99_ms": 2.266002900006469,
+                "cpu_mean_ms": 1.5360858749886575,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 0.14375000000000002,
+                "min_recall": 0.0,
+                "p50_ms": 0.4431434999787598,
+                "p95_ms": 0.549268999918695,
+                "p99_ms": 0.7448185999578526,
+                "cpu_p50_ms": 0.4406150000022535,
+                "cpu_p99_ms": 0.7408349999991514,
+                "cpu_mean_ms": 0.4654742499994313,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.8056210001068393,
+                "p95_ms": 2.9053694998992796,
+                "p99_ms": 2.921121900021717,
+                "cpu_p50_ms": 2.800137999997787,
+                "cpu_p99_ms": 2.9084686999567566,
+                "cpu_mean_ms": 2.8071043125024175,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.8295424999905663,
+                "p95_ms": 3.037315499966553,
+                "p99_ms": 3.9864879000447213,
+                "cpu_p50_ms": 1.8271569999797066,
+                "cpu_p99_ms": 3.982920799961675,
+                "cpu_mean_ms": 2.033598249980173,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 0.6380105000971525,
+                "p95_ms": 0.7689857499144637,
+                "p99_ms": 0.8180867501550892,
+                "cpu_p50_ms": 0.6354334999514322,
+                "cpu_p99_ms": 0.8156377000375414,
+                "cpu_mean_ms": 0.6293443750138294,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 0.7208440000567862,
+                "p95_ms": 0.8500375000153326,
+                "p99_ms": 0.8723034998752155,
+                "cpu_p50_ms": 0.7186854999758907,
+                "cpu_p99_ms": 0.8700971000337177,
+                "cpu_mean_ms": 0.7222526249890393,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 0.4795810000359779,
+                "p95_ms": 0.5729370000153722,
+                "p99_ms": 0.5951321999418724,
+                "cpu_p50_ms": 0.4775754999855053,
+                "cpu_p99_ms": 0.5932865999227488,
+                "cpu_mean_ms": 0.4674779999973566,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 1.0222065001244118,
+                "p95_ms": 1.3767332500265184,
+                "p99_ms": 1.592445850064905,
+                "cpu_p50_ms": 1.0197250000487657,
+                "cpu_p99_ms": 1.5896054500103671,
+                "cpu_mean_ms": 1.0314786874943138,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.98125,
+                "min_recall": 0.9,
+                "p50_ms": 0.8533295000461294,
+                "p95_ms": 1.1330919998613354,
+                "p99_ms": 1.1555655999814007,
+                "cpu_p50_ms": 0.8502585000087493,
+                "cpu_p99_ms": 1.1532212500526384,
+                "cpu_mean_ms": 0.8646353124959205,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 0.9625,
+                "min_recall": 0.8,
+                "p50_ms": 2.130609000005279,
+                "p95_ms": 3.555161999884149,
+                "p99_ms": 5.718819599951528,
+                "cpu_p50_ms": 0.39744200000768615,
+                "cpu_p99_ms": 0.48405845001298076,
+                "cpu_mean_ms": 0.4024041874828299,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.3875,
+                "min_recall": 0.0,
+                "p50_ms": 2.578706500003136,
+                "p95_ms": 15.850546249964736,
+                "p99_ms": 15.875689249958214,
+                "cpu_p50_ms": 0.0790569999935542,
+                "cpu_p99_ms": 0.13142000000812004,
+                "cpu_mean_ms": 0.08435531251649309,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 4.547619500044675,
+                "p95_ms": 15.879888000029041,
+                "p99_ms": 15.883716000064396,
+                "cpu_p50_ms": 0.07003050001230804,
+                "cpu_p99_ms": 0.09736454996414068,
+                "cpu_mean_ms": 0.06951437497804136,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "month_February_medium",
+          "predicate_type": "equality",
+          "band": "medium",
+          "selectivity": 0.06612,
+          "n_match": 6612,
+          "spec": {
+            "kind": "month",
+            "value": "February",
+            "selectivity": 0.06612
+          },
+          "filter": {
+            "p50_ms": 0.02695949990538793,
+            "p95_ms": 0.03643849993295589,
+            "p99_ms": 0.05189089995383255,
+            "mean_n_match": 6612.0,
+            "mean_selectivity": 0.06612,
+            "min_n_match": 6612,
+            "max_n_match": 6612
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.3207085001122323,
+                "p95_ms": 0.33478749992355006,
+                "p99_ms": 0.3487158999632811,
+                "cpu_p50_ms": 0.3182314999889968,
+                "cpu_p99_ms": 0.346026299996538,
+                "cpu_mean_ms": 0.32088593748369476,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.3204154999139064,
+                "p95_ms": 0.37178224999934173,
+                "p99_ms": 0.4286916500632287,
+                "cpu_p50_ms": 0.3182604999665273,
+                "cpu_p99_ms": 0.42616109997197776,
+                "cpu_mean_ms": 0.3288469999986887,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 0.575,
+                "min_recall": 0.3,
+                "p50_ms": 0.35108949998630123,
+                "p95_ms": 0.48812624993388454,
+                "p99_ms": 0.507170849891736,
+                "cpu_p50_ms": 0.3484774999833462,
+                "cpu_p99_ms": 0.504448650070799,
+                "cpu_mean_ms": 0.375315874997284,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 0.575,
+                "min_recall": 0.3,
+                "p50_ms": 0.3486569999040512,
+                "p95_ms": 0.35594849998688005,
+                "p99_ms": 0.3647937000323509,
+                "cpu_p50_ms": 0.3461439999909999,
+                "cpu_p99_ms": 0.361900050040731,
+                "cpu_mean_ms": 0.3472790624954314,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6593680000150925,
+                "p95_ms": 0.7274065000615337,
+                "p99_ms": 0.7651693000184423,
+                "cpu_p50_ms": 0.657938499955435,
+                "cpu_p99_ms": 0.7621791000133271,
+                "cpu_mean_ms": 0.6694581249959697,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6521335000115869,
+                "p95_ms": 0.685252749974552,
+                "p99_ms": 0.7048913500625531,
+                "cpu_p50_ms": 0.6508600000074694,
+                "cpu_p99_ms": 0.7022577999634905,
+                "cpu_mean_ms": 0.6564401874982195,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.3293739999653553,
+                "p95_ms": 1.683071249999557,
+                "p99_ms": 2.282284649982102,
+                "cpu_p50_ms": 1.3266949999888311,
+                "cpu_p99_ms": 2.2791400000755853,
+                "cpu_mean_ms": 1.3882223750130152,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.3062179999678847,
+                "p95_ms": 1.5223967499764512,
+                "p99_ms": 1.5377897499433857,
+                "cpu_p50_ms": 1.2903360000677822,
+                "cpu_p99_ms": 1.5261974500049291,
+                "cpu_mean_ms": 1.3171357500141312,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 0.575,
+                "min_recall": 0.3,
+                "p50_ms": 0.3620080000246162,
+                "p95_ms": 0.4039510000666269,
+                "p99_ms": 0.4357630000640711,
+                "cpu_p50_ms": 0.3596815000150855,
+                "cpu_p99_ms": 0.4319754499533701,
+                "cpu_mean_ms": 0.36743337501121687,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6641189999072594,
+                "p95_ms": 0.6904652499883923,
+                "p99_ms": 0.6931634499665051,
+                "cpu_p50_ms": 0.6626960000062354,
+                "cpu_p99_ms": 0.690513949967908,
+                "cpu_mean_ms": 0.6663446249888239,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.7606970000324509,
+                "p95_ms": 1.035309000030793,
+                "p99_ms": 1.549021799996808,
+                "cpu_p50_ms": 0.7586455000136993,
+                "cpu_p99_ms": 1.5463256500083842,
+                "cpu_mean_ms": 0.8214171875096099,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 0.23591700005454186,
+                "p95_ms": 0.32179825007006,
+                "p99_ms": 0.3281756500200572,
+                "cpu_p50_ms": 0.23479200001474965,
+                "cpu_p99_ms": 0.32697995001171876,
+                "cpu_mean_ms": 0.24432900002580027,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.28695349999452446,
+                "p95_ms": 0.33526600003597196,
+                "p99_ms": 0.346298800002387,
+                "cpu_p50_ms": 0.285173500003566,
+                "cpu_p99_ms": 0.3442741999322152,
+                "cpu_mean_ms": 0.29008287499721064,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.9875,
+                "min_recall": 0.9,
+                "p50_ms": 0.3828469998552464,
+                "p95_ms": 0.5086194998966675,
+                "p99_ms": 0.5470927001169912,
+                "cpu_p50_ms": 0.3764584999998988,
+                "cpu_p99_ms": 0.4873749999660504,
+                "cpu_mean_ms": 0.36795312499293686,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 3.0383905000235245,
+                "p95_ms": 3.9690485000392073,
+                "p99_ms": 4.203786499965645,
+                "cpu_p50_ms": 3.035933499972998,
+                "cpu_p99_ms": 4.200565199948869,
+                "cpu_mean_ms": 3.015611875007096,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 0.7684944999937215,
+                "p95_ms": 1.0701372498829187,
+                "p99_ms": 1.0738386498928776,
+                "cpu_p50_ms": 0.7664054999736436,
+                "cpu_p99_ms": 1.0715852000032555,
+                "cpu_mean_ms": 0.794626249984276,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.0471814999846174,
+                "p95_ms": 2.0844357499640864,
+                "p99_ms": 4.212195949992291,
+                "cpu_p50_ms": 0.3909534999593234,
+                "cpu_p99_ms": 0.4227606499284775,
+                "cpu_mean_ms": 0.3897426249963587,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.80625,
+                "min_recall": 0.5,
+                "p50_ms": 7.908551500008798,
+                "p95_ms": 15.938611500018851,
+                "p99_ms": 15.939049500025249,
+                "cpu_p50_ms": 0.0824709999847073,
+                "cpu_p99_ms": 0.133052699993641,
+                "cpu_mean_ms": 0.08875849999867569,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 7.930674499903034,
+                "p95_ms": 15.962724500013792,
+                "p99_ms": 15.966073700064953,
+                "cpu_p50_ms": 0.0832449999847995,
+                "cpu_p99_ms": 0.21285750004267354,
+                "cpu_mean_ms": 0.09009618751321113,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "and_US_Canon_medium",
+          "predicate_type": "multilabel_and",
+          "band": "medium",
+          "selectivity": 0.02024,
+          "n_match": 2024,
+          "spec": {
+            "kind": "and_country_camera",
+            "country": "US",
+            "camera": "Canon",
+            "selectivity": 0.02024
+          },
+          "filter": {
+            "p50_ms": 0.011012499953722,
+            "p95_ms": 0.10246174991834778,
+            "p99_ms": 0.3119739499084061,
+            "mean_n_match": 2024.0,
+            "mean_selectivity": 0.02024,
+            "min_n_match": 2024,
+            "max_n_match": 2024
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.10139949995391362,
+                "p95_ms": 0.11551099993312164,
+                "p99_ms": 0.12434060000714453,
+                "cpu_p50_ms": 0.09945800002242322,
+                "cpu_p99_ms": 0.12178034998555631,
+                "cpu_mean_ms": 0.10191749999677313,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.10400300004675955,
+                "p95_ms": 0.11726350004437336,
+                "p99_ms": 0.12465910000400982,
+                "cpu_p50_ms": 0.10236649995931657,
+                "cpu_p99_ms": 0.12317549993667853,
+                "cpu_mean_ms": 0.10412543749538372,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.1356899998654626,
+                "p95_ms": 0.1781634999815651,
+                "p99_ms": 0.18525190005220793,
+                "cpu_p50_ms": 0.1338085000384126,
+                "cpu_p99_ms": 0.18193105000250398,
+                "cpu_mean_ms": 0.14377899998407884,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.13243000000784377,
+                "p95_ms": 0.13780550006003978,
+                "p99_ms": 0.14311310000039157,
+                "cpu_p50_ms": 0.1309255000023768,
+                "cpu_p99_ms": 0.1402171000393082,
+                "cpu_mean_ms": 0.13188049999968143,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.2572399999962727,
+                "p95_ms": 0.27462550013979126,
+                "p99_ms": 0.2762683000923971,
+                "cpu_p50_ms": 0.25621599996838995,
+                "cpu_p99_ms": 0.275272999937215,
+                "cpu_mean_ms": 0.2594864374927397,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.25557450010182947,
+                "p95_ms": 0.27272050010651583,
+                "p99_ms": 0.2800489000946982,
+                "cpu_p50_ms": 0.2547555000091961,
+                "cpu_p99_ms": 0.2784070000302563,
+                "cpu_mean_ms": 0.25821975001605324,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6571684999698846,
+                "p95_ms": 1.0248659999660958,
+                "p99_ms": 1.3540932000751125,
+                "cpu_p50_ms": 0.6546835000449391,
+                "cpu_p99_ms": 1.3508847999901261,
+                "cpu_mean_ms": 0.7168605000060779,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6376359999649139,
+                "p95_ms": 0.6847680000987566,
+                "p99_ms": 0.7442663999313481,
+                "cpu_p50_ms": 0.6348800000068877,
+                "cpu_p99_ms": 0.7417693000320469,
+                "cpu_mean_ms": 0.6426231250244996,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.11108049989161373,
+                "p95_ms": 0.12657750005473645,
+                "p99_ms": 0.13661310006227723,
+                "cpu_p50_ms": 0.10959149994960171,
+                "cpu_p99_ms": 0.1334237999742527,
+                "cpu_mean_ms": 0.11229356248776412,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.11220999999750347,
+                "p95_ms": 0.1316552499588397,
+                "p99_ms": 0.14353824993804665,
+                "cpu_p50_ms": 0.11051199999201344,
+                "cpu_p99_ms": 0.14060210006618945,
+                "cpu_mean_ms": 0.11340787498426153,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.4535804999932225,
+                "p95_ms": 0.5570667499910087,
+                "p99_ms": 0.7430133500861301,
+                "cpu_p50_ms": 0.4517495000300187,
+                "cpu_p99_ms": 0.7402996500843527,
+                "cpu_mean_ms": 0.4738819375020853,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.96875,
+                "min_recall": 0.9,
+                "p50_ms": 0.14898649999395275,
+                "p95_ms": 0.23102725009493952,
+                "p99_ms": 0.2393846499785468,
+                "cpu_p50_ms": 0.14814549996344795,
+                "cpu_p99_ms": 0.23849674992675318,
+                "cpu_mean_ms": 0.15521012498709297,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 0.16607949999070115,
+                "p95_ms": 0.20769049996260947,
+                "p99_ms": 0.20963569999139509,
+                "cpu_p50_ms": 0.1650819999667874,
+                "cpu_p99_ms": 0.20852669998703277,
+                "cpu_mean_ms": 0.16764187498807814,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.80625,
+                "min_recall": 0.5,
+                "p50_ms": 0.42057550001572963,
+                "p95_ms": 0.5539607500963939,
+                "p99_ms": 0.5577665500936746,
+                "cpu_p50_ms": 0.4187804999560285,
+                "cpu_p99_ms": 0.5474356999457086,
+                "cpu_mean_ms": 0.4148392499772058,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 8.732322500009104,
+                "p95_ms": 11.077950750063792,
+                "p99_ms": 12.074408550074622,
+                "cpu_p50_ms": 8.72917750001534,
+                "cpu_p99_ms": 12.071804200013503,
+                "cpu_mean_ms": 8.438719499999081,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.9454624999752923,
+                "p95_ms": 4.191425500039259,
+                "p99_ms": 4.46723469999597,
+                "cpu_p50_ms": 1.9427400000040507,
+                "cpu_p99_ms": 4.464357999995627,
+                "cpu_mean_ms": 2.169721250020018,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.268218499944851,
+                "p95_ms": 1.6769245001455602,
+                "p99_ms": 1.9148257000438205,
+                "cpu_p50_ms": 0.38826549996429094,
+                "cpu_p99_ms": 0.5456369000114591,
+                "cpu_mean_ms": 0.40133262500319233,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.86875,
+                "min_recall": 0.6,
+                "p50_ms": 2.102143000001888,
+                "p95_ms": 6.64257875007479,
+                "p99_ms": 8.056893350135397,
+                "cpu_p50_ms": 0.0695264999990286,
+                "cpu_p99_ms": 0.13215119999472336,
+                "cpu_mean_ms": 0.07592781248888514,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.975,
+                "min_recall": 0.9,
+                "p50_ms": 0.6661560000793543,
+                "p95_ms": 7.177353500026129,
+                "p99_ms": 14.40632510001478,
+                "cpu_p50_ms": 0.04812749995153354,
+                "cpu_p99_ms": 0.15146785003139482,
+                "cpu_mean_ms": 0.05732999998286914,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "and_US_SONY_tight",
+          "predicate_type": "multilabel_and",
+          "band": "tight",
+          "selectivity": 0.00348,
+          "n_match": 348,
+          "spec": {
+            "kind": "and_country_camera",
+            "country": "US",
+            "camera": "SONY",
+            "selectivity": 0.00348
+          },
+          "filter": {
+            "p50_ms": 0.005582499966294563,
+            "p95_ms": 0.012537249915567372,
+            "p99_ms": 0.018554649989255264,
+            "mean_n_match": 348.0,
+            "mean_selectivity": 0.00348,
+            "min_n_match": 348,
+            "max_n_match": 348
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.02467700005581719,
+                "p95_ms": 0.026041000012355653,
+                "p99_ms": 0.026249800123423483,
+                "cpu_p50_ms": 0.024056499967173295,
+                "cpu_p99_ms": 0.02532569995992162,
+                "cpu_mean_ms": 0.023691374970269408,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.021979499933877378,
+                "p95_ms": 0.023414750046413246,
+                "p99_ms": 0.023574950125748728,
+                "cpu_p50_ms": 0.021295999943049537,
+                "cpu_p99_ms": 0.02290029997311649,
+                "cpu_mean_ms": 0.021258124995426897,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.02468650006903772,
+                "p95_ms": 0.06260225001142317,
+                "p99_ms": 0.14020444992866027,
+                "cpu_p50_ms": 0.02395849998038102,
+                "cpu_p99_ms": 0.1394418000018049,
+                "cpu_mean_ms": 0.03287037500143697,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.024601500058452075,
+                "p95_ms": 0.06325400005380288,
+                "p99_ms": 0.11584760005689529,
+                "cpu_p50_ms": 0.023871499990946177,
+                "cpu_p99_ms": 0.1150785999925574,
+                "cpu_mean_ms": 0.031399999976144954,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.05457549991660926,
+                "p95_ms": 0.06030374998999832,
+                "p99_ms": 0.06994394994990216,
+                "cpu_p50_ms": 0.05387549998658869,
+                "cpu_p99_ms": 0.05895699997040538,
+                "cpu_mean_ms": 0.05440649999144398,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.053621500001099776,
+                "p95_ms": 0.060349499904077675,
+                "p99_ms": 0.07074989987359004,
+                "cpu_p50_ms": 0.05294549998779985,
+                "cpu_p99_ms": 0.06986669995399097,
+                "cpu_mean_ms": 0.05425599999853148,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.17403449999164877,
+                "p95_ms": 0.23517624993019126,
+                "p99_ms": 0.25714165010413126,
+                "cpu_p50_ms": 0.17277500006684932,
+                "cpu_p99_ms": 0.25466074999940247,
+                "cpu_mean_ms": 0.18270300000722273,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.17035949997534772,
+                "p95_ms": 0.19049349998567777,
+                "p99_ms": 0.20943069998793362,
+                "cpu_p50_ms": 0.1692190000426308,
+                "cpu_p99_ms": 0.20727010002019597,
+                "cpu_mean_ms": 0.17326381251336898,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.026811999987330637,
+                "p95_ms": 0.03045724997718935,
+                "p99_ms": 0.03208504995200201,
+                "cpu_p50_ms": 0.026197000067895715,
+                "cpu_p99_ms": 0.03089174993533561,
+                "cpu_mean_ms": 0.026722625008801515,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.02542500010349613,
+                "p95_ms": 0.029125249966455158,
+                "p99_ms": 0.03090664995397674,
+                "cpu_p50_ms": 0.024773000006916845,
+                "cpu_p99_ms": 0.029875250038458034,
+                "cpu_mean_ms": 0.025409812501209217,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.25960599987229216,
+                "p95_ms": 0.27799899987712706,
+                "p99_ms": 0.28250859993477206,
+                "cpu_p50_ms": 0.258965000000444,
+                "cpu_p99_ms": 0.2812979499822177,
+                "cpu_mean_ms": 0.2618684374908753,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.85625,
+                "min_recall": 0.6,
+                "p50_ms": 0.08321450002313213,
+                "p95_ms": 0.12205850003965679,
+                "p99_ms": 0.12682849993552736,
+                "cpu_p50_ms": 0.0824014999807332,
+                "cpu_p99_ms": 0.12606799999161922,
+                "cpu_mean_ms": 0.08915125000186208,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.93125,
+                "min_recall": 0.8,
+                "p50_ms": 0.10723650007093966,
+                "p95_ms": 0.11857749996124767,
+                "p99_ms": 0.11949790005019167,
+                "cpu_p50_ms": 0.10648600004969921,
+                "cpu_p99_ms": 0.11868600001889718,
+                "cpu_mean_ms": 0.1071110000125941,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.425,
+                "min_recall": 0.1,
+                "p50_ms": 0.37609649996284134,
+                "p95_ms": 0.48560524987806275,
+                "p99_ms": 0.524781050035017,
+                "cpu_p50_ms": 0.3692999999884705,
+                "cpu_p99_ms": 0.5225604999793632,
+                "cpu_mean_ms": 0.3565959999960455,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 35.055070499993235,
+                "p95_ms": 40.801421749961264,
+                "p99_ms": 42.332717149997734,
+                "cpu_p50_ms": 34.97518699998636,
+                "cpu_p99_ms": 42.32622260001904,
+                "cpu_mean_ms": 34.90172750000653,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 6.1058039999579705,
+                "p95_ms": 12.542679500029408,
+                "p99_ms": 12.920392700061711,
+                "cpu_p50_ms": 6.103069999994659,
+                "cpu_p99_ms": 12.898546600024474,
+                "cpu_mean_ms": 7.187532937500407,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.8814605000679876,
+                "p95_ms": 1.648709499988854,
+                "p99_ms": 2.123649100042257,
+                "cpu_p50_ms": 0.362465500018061,
+                "cpu_p99_ms": 0.4146971999773541,
+                "cpu_mean_ms": 0.36464931249469146,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.90625,
+                "min_recall": 0.7,
+                "p50_ms": 1.5183259999957954,
+                "p95_ms": 5.511028749879188,
+                "p99_ms": 6.576395349929952,
+                "cpu_p50_ms": 0.0650875000474116,
+                "cpu_p99_ms": 0.12805014999344166,
+                "cpu_mean_ms": 0.07152568750967703,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.10625,
+                "min_recall": 0.0,
+                "p50_ms": 0.05777950002539001,
+                "p95_ms": 1.3659377501085146,
+                "p99_ms": 3.5471363500732864,
+                "cpu_p50_ms": 0.028910499963785696,
+                "cpu_p99_ms": 0.10145739999529722,
+                "cpu_mean_ms": 0.035996187499165444,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "year_2007_2007_camera_SONY_medium",
+          "predicate_type": "compound_range_category",
+          "band": "tight",
+          "selectivity": 0.00664,
+          "n_match": 664,
+          "spec": {
+            "kind": "year_range_camera",
+            "year_lo": 2007,
+            "year_hi": 2007,
+            "camera": "SONY",
+            "selectivity": 0.00664
+          },
+          "filter": {
+            "p50_ms": 0.006731500093337672,
+            "p95_ms": 0.013073999923562951,
+            "p99_ms": 0.021622799965825827,
+            "mean_n_match": 664.0,
+            "mean_selectivity": 0.00664,
+            "min_n_match": 664,
+            "max_n_match": 664
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.029287499955898966,
+                "p95_ms": 0.03185725006460416,
+                "p99_ms": 0.03502104989365762,
+                "cpu_p50_ms": 0.02856250000604632,
+                "cpu_p99_ms": 0.03375899999014109,
+                "cpu_mean_ms": 0.02890143748857099,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.02755149989752681,
+                "p95_ms": 0.0332894998109623,
+                "p99_ms": 0.04141229985634708,
+                "cpu_p50_ms": 0.026800000000548607,
+                "cpu_p99_ms": 0.04058100000179365,
+                "cpu_mean_ms": 0.027840374983156835,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.03327950014408998,
+                "p95_ms": 0.03833350007198533,
+                "p99_ms": 0.03876669999272053,
+                "cpu_p50_ms": 0.03251049997743394,
+                "cpu_p99_ms": 0.03781780008011992,
+                "cpu_mean_ms": 0.03295425001681451,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.03201499998795043,
+                "p95_ms": 0.03439824996576135,
+                "p99_ms": 0.034494849899147084,
+                "cpu_p50_ms": 0.03116300001693162,
+                "cpu_p99_ms": 0.0335666999831119,
+                "cpu_mean_ms": 0.03158874999797945,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.10971400001835718,
+                "p95_ms": 0.12283675010849038,
+                "p99_ms": 0.12416095015623796,
+                "cpu_p50_ms": 0.10892349996538542,
+                "cpu_p99_ms": 0.1231244999246428,
+                "cpu_mean_ms": 0.11024724997810154,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.10948049987291597,
+                "p95_ms": 0.11536975006265493,
+                "p99_ms": 0.1186499498885496,
+                "cpu_p50_ms": 0.10870049993627617,
+                "cpu_p99_ms": 0.11770289995070016,
+                "cpu_mean_ms": 0.10913506249465854,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.32463049990383297,
+                "p95_ms": 0.4200770000579723,
+                "p99_ms": 0.5240473998355809,
+                "cpu_p50_ms": 0.3224254999736331,
+                "cpu_p99_ms": 0.5179744499628213,
+                "cpu_mean_ms": 0.34032881251988556,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.31982450002487894,
+                "p95_ms": 0.36422624998522224,
+                "p99_ms": 0.4259140499925706,
+                "cpu_p50_ms": 0.3175599999281076,
+                "cpu_p99_ms": 0.4234452999526183,
+                "cpu_mean_ms": 0.3264238124884855,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.03201999993507343,
+                "p95_ms": 0.07006250007179915,
+                "p99_ms": 0.13843970000380063,
+                "cpu_p50_ms": 0.03128449998257565,
+                "cpu_p99_ms": 0.13766820002274466,
+                "cpu_mean_ms": 0.03997806250310987,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.032981499998641084,
+                "p95_ms": 0.040534750041842926,
+                "p99_ms": 0.04439094991539605,
+                "cpu_p50_ms": 0.03228650001574351,
+                "cpu_p99_ms": 0.04357709998430437,
+                "cpu_mean_ms": 0.03354143751010952,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.2714569999398009,
+                "p95_ms": 0.29638974996260004,
+                "p99_ms": 0.3209123499686939,
+                "cpu_p50_ms": 0.2707225000335711,
+                "cpu_p99_ms": 0.3192659000376352,
+                "cpu_mean_ms": 0.27519781250617825,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 0.9375,
+                "min_recall": 0.8,
+                "p50_ms": 0.08959249998952146,
+                "p95_ms": 0.14029850001406885,
+                "p99_ms": 0.14288930017301027,
+                "cpu_p50_ms": 0.08889650001719929,
+                "cpu_p99_ms": 0.1419900000087182,
+                "cpu_mean_ms": 0.0981910000277253,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 0.9625,
+                "min_recall": 0.8,
+                "p50_ms": 0.11737199997696734,
+                "p95_ms": 0.13044649983839918,
+                "p99_ms": 0.13341409983240737,
+                "cpu_p50_ms": 0.1166070000522268,
+                "cpu_p99_ms": 0.13248490009232228,
+                "cpu_mean_ms": 0.11604643751184085,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.56875,
+                "min_recall": 0.0,
+                "p50_ms": 0.35604550009793456,
+                "p95_ms": 0.43678374998989966,
+                "p99_ms": 0.44882874989298216,
+                "cpu_p50_ms": 0.35436299998536924,
+                "cpu_p99_ms": 0.44688669999572994,
+                "cpu_mean_ms": 0.34323124999247057,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 20.460392000018146,
+                "p95_ms": 26.876781499993285,
+                "p99_ms": 29.265661100077978,
+                "cpu_p50_ms": 20.43428350003751,
+                "cpu_p99_ms": 29.261515200073518,
+                "cpu_mean_ms": 20.596507625008087,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.9875,
+                "min_recall": 0.9,
+                "p50_ms": 3.7913890000709216,
+                "p95_ms": 6.885210250004548,
+                "p99_ms": 7.616382849948877,
+                "cpu_p50_ms": 3.768854499980989,
+                "cpu_p99_ms": 7.584225550010615,
+                "cpu_mean_ms": 4.29572893747121,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 0.9875,
+                "min_recall": 0.9,
+                "p50_ms": 0.8993800000780539,
+                "p95_ms": 1.3122344999487723,
+                "p99_ms": 1.5101396999057213,
+                "cpu_p50_ms": 0.334869000027993,
+                "cpu_p99_ms": 0.3762626500247279,
+                "cpu_mean_ms": 0.3317601875281184,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.8375,
+                "min_recall": 0.5,
+                "p50_ms": 1.873993000003793,
+                "p95_ms": 11.925664750151554,
+                "p99_ms": 11.955208150129693,
+                "cpu_p50_ms": 0.06805949999488803,
+                "cpu_p99_ms": 0.13040079997495013,
+                "cpu_mean_ms": 0.07469156248163245,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.7375,
+                "min_recall": 0.0,
+                "p50_ms": 0.4299189999983355,
+                "p95_ms": 3.9800927500550642,
+                "p99_ms": 4.011311349916014,
+                "cpu_p50_ms": 0.04028750004181347,
+                "cpu_p99_ms": 0.07484679996423438,
+                "cpu_mean_ms": 0.046782624977481646,
+                "n": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "year_2004_2008_whale",
+          "predicate_type": "range",
+          "band": "whale",
+          "selectivity": 0.30098,
+          "n_match": 30098,
+          "spec": {
+            "kind": "year_range",
+            "year_lo": 2004,
+            "year_hi": 2008,
+            "selectivity": 0.30098
+          },
+          "filter": {
+            "p50_ms": 0.09354600001643121,
+            "p95_ms": 0.10705575004976708,
+            "p99_ms": 0.11006475015165051,
+            "mean_n_match": 30098.0,
+            "mean_selectivity": 0.30098,
+            "min_n_match": 30098,
+            "max_n_match": 30098
+          },
+          "methods": {
+            "ExactSIMD": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.1726750000207176,
+                "p95_ms": 1.1947937499598993,
+                "p99_ms": 1.2124283500952515,
+                "cpu_p50_ms": 1.170198000011169,
+                "cpu_p99_ms": 1.1933933499960858,
+                "cpu_mean_ms": 1.1736637500163738,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.1738284998727977,
+                "p95_ms": 1.4384490000907135,
+                "p99_ms": 1.83239219996949,
+                "cpu_p50_ms": 1.1703110000098604,
+                "cpu_p99_ms": 1.8287986500240547,
+                "cpu_mean_ms": 1.2249539999942272,
+                "n": 16
+              }
+            },
+            "UpfrontQuantExactSIMD": {
+              "R0.95": {
+                "mean_recall": 0.15625,
+                "min_recall": 0.0,
+                "p50_ms": 0.42445999997653416,
+                "p95_ms": 0.6152459998816084,
+                "p99_ms": 0.6728363999741305,
+                "cpu_p50_ms": 0.42202100001986764,
+                "cpu_p99_ms": 0.6692181000289565,
+                "cpu_mean_ms": 0.4498845625207082,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 0.15625,
+                "min_recall": 0.0,
+                "p50_ms": 0.4556935000437079,
+                "p95_ms": 0.7204009999099981,
+                "p99_ms": 0.7561657999872295,
+                "cpu_p50_ms": 0.45261999997592284,
+                "cpu_p99_ms": 0.572917300081599,
+                "cpu_mean_ms": 0.46898018750596293,
+                "n": 16
+              }
+            },
+            "UpfrontSQ4FastScan": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.4881330000425805,
+                "p95_ms": 2.7224232499634127,
+                "p99_ms": 2.9069862499568444,
+                "cpu_p50_ms": 2.4855539999748544,
+                "cpu_p99_ms": 2.903111149993265,
+                "cpu_mean_ms": 2.5204834999996706,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.48497600000519,
+                "p95_ms": 2.6251609999121683,
+                "p99_ms": 2.8552897998793014,
+                "cpu_p50_ms": 2.4825909999890428,
+                "cpu_p99_ms": 2.8405409000527015,
+                "cpu_mean_ms": 2.5117259375164736,
+                "n": 16
+              }
+            },
+            "MaskSwitchedIVF": {
+              "R0.95": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.4718384999241607,
+                "p95_ms": 1.7658914999856279,
+                "p99_ms": 2.278573499938829,
+                "cpu_p50_ms": 1.469399500081181,
+                "cpu_p99_ms": 2.2744124499411096,
+                "cpu_mean_ms": 1.5297737500006292,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.4776870000332565,
+                "p95_ms": 1.7499087500141286,
+                "p99_ms": 2.1619089499267825,
+                "cpu_p50_ms": 1.4750235000065004,
+                "cpu_p99_ms": 2.157876250015533,
+                "cpu_mean_ms": 1.531518312511082,
+                "n": 16
+              }
+            },
+            "AdaptiveFilteredRouter": {
+              "R0.95": {
+                "mean_recall": 0.15625,
+                "min_recall": 0.0,
+                "p50_ms": 0.4338560000860525,
+                "p95_ms": 0.5192147498860322,
+                "p99_ms": 0.6860741499281174,
+                "cpu_p50_ms": 0.431459500020992,
+                "cpu_p99_ms": 0.6826191499897049,
+                "cpu_mean_ms": 0.4514369375030469,
+                "n": 16
+              },
+              "R0.98": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 2.5002119999726347,
+                "p95_ms": 2.559253500066916,
+                "p99_ms": 2.584581900146077,
+                "cpu_p50_ms": 2.4929530000008526,
+                "cpu_p99_ms": 2.5273826500153973,
+                "cpu_mean_ms": 2.4973719999934474,
+                "n": 16
+              }
+            },
+            "FAISS-Flat-IDSelector": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.6885815000478033,
+                "p95_ms": 2.651214250022349,
+                "p99_ms": 3.5563844500984483,
+                "cpu_p50_ms": 1.6756369999484377,
+                "cpu_p99_ms": 3.5471059000201417,
+                "cpu_mean_ms": 1.845348750002529,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe32": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.5472930000678389,
+                "p95_ms": 0.6943127498857393,
+                "p99_ms": 0.7110113499606996,
+                "cpu_p50_ms": 0.5448594999961642,
+                "cpu_p99_ms": 0.7090221499993277,
+                "cpu_mean_ms": 0.5616243749955174,
+                "n": 16
+              }
+            },
+            "FAISS-IVF-IDSelector-nprobe64": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 0.6370510000124341,
+                "p95_ms": 0.7443579999630856,
+                "p99_ms": 0.760603599917431,
+                "cpu_p50_ms": 0.6349749999685628,
+                "cpu_p99_ms": 0.7585265999864532,
+                "cpu_mean_ms": 0.6406313124998064,
+                "n": 16
+              }
+            },
+            "FAISS-HNSW-IDSelector": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 0.444794000031834,
+                "p95_ms": 0.5176277499572279,
+                "p99_ms": 0.5291447499871538,
+                "cpu_p50_ms": 0.44297700003426144,
+                "cpu_p99_ms": 0.5269025000188776,
+                "cpu_mean_ms": 0.4286351250186726,
+                "n": 16
+              }
+            },
+            "hnswlib-filter": {
+              "search": {
+                "mean_recall": 1.0,
+                "min_recall": 1.0,
+                "p50_ms": 1.065439000058177,
+                "p95_ms": 1.6161752499783688,
+                "p99_ms": 1.6632278500537723,
+                "cpu_p50_ms": 1.0630234999666754,
+                "cpu_p99_ms": 1.660799099988708,
+                "cpu_mean_ms": 1.1022796250017564,
+                "n": 16
+              }
+            },
+            "usearch-overfetch-filter": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 0.7880460000251333,
+                "p95_ms": 1.0788750000187974,
+                "p99_ms": 1.120032600090326,
+                "cpu_p50_ms": 0.7861859999707121,
+                "cpu_p99_ms": 1.1177223999652597,
+                "cpu_mean_ms": 0.8262565000052291,
+                "n": 16
+              }
+            },
+            "Qdrant-native": {
+              "search": {
+                "mean_recall": 0.9125,
+                "min_recall": 0.3,
+                "p50_ms": 1.7613359999586464,
+                "p95_ms": 2.212821249941044,
+                "p99_ms": 2.2541282499332738,
+                "cpu_p50_ms": 0.38383200001135265,
+                "cpu_p99_ms": 0.43510020007033745,
+                "cpu_mean_ms": 0.3901805624906274,
+                "n": 16
+              },
+              "includes_native_filter": true
+            },
+            "ACORN-1": {
+              "search": {
+                "mean_recall": 0.38125,
+                "min_recall": 0.0,
+                "p50_ms": 1.8858025000554335,
+                "p95_ms": 9.886184250035512,
+                "p99_ms": 14.708130450026143,
+                "cpu_p50_ms": 0.07052499995552353,
+                "cpu_p99_ms": 0.12225260000491288,
+                "cpu_mean_ms": 0.07481737500114605,
+                "n": 16
+              }
+            },
+            "ACORN-gamma": {
+              "search": {
+                "mean_recall": 0.99375,
+                "min_recall": 0.9,
+                "p50_ms": 1.0507910000114862,
+                "p95_ms": 5.332413749897569,
+                "p99_ms": 7.1201227498249855,
+                "cpu_p50_ms": 0.05491700005677558,
+                "cpu_p99_ms": 0.08205079998333531,
+                "cpu_mean_ms": 0.05884818750701015,
+                "n": 16
+              }
+            }
+          }
+        }
+      ],
+      "builds": {
+        "lab_sidecar_s": 0.15413032199990084,
+        "lab_ivf_s": 1.3051026059999913,
+        "FAISS-Flat-IDSelector": 0.049894811000058326,
+        "FAISS-IVF-IDSelector-nprobe32": 1.8438379309998254,
+        "FAISS-IVF-IDSelector-nprobe64": 0.0,
+        "FAISS-HNSW-IDSelector": 4.571279855000057,
+        "hnswlib-filter": 4.391850283999929,
+        "usearch-overfetch-filter": 4.648001409000017,
+        "Qdrant-native": 6.468357594000054,
+        "ACORN-1": 3.574975986999789,
+        "ACORN-gamma": 22.913837920000105
+      },
+      "disk": {
+        "fp32_bytes": 76800000,
+        "lab_1bit_sidecar_bytes": 2400000,
+        "lab_ivf_bytes": 12017512,
+        "qdrant_bytes": 790770212,
+        "ACORN-1_bytes": 123220878,
+        "ACORN-gamma_bytes": 115047566
+      },
+      "peak_rss_mb": 3709.1484375,
+      "cpu_percent": 85.0,
+      "notes": [
+        "usearch 2.26.6 Python search() has no native predicate; v14 uses over-fetch then keep matches."
+      ],
+      "rabitq_rotation_ablation": {
+        "n_queries": 16,
+        "sweep": [
+          {
+            "rerank_k": 40,
+            "plain_mean_recall": 0.00625,
+            "plain_min_recall": 0.0,
+            "rotated_mean_recall": 0.31875,
+            "rotated_min_recall": 0.0
+          },
+          {
+            "rerank_k": 100,
+            "plain_mean_recall": 0.018750000000000003,
+            "plain_min_recall": 0.0,
+            "rotated_mean_recall": 0.41875,
+            "rotated_min_recall": 0.1
+          },
+          {
+            "rerank_k": 400,
+            "plain_mean_recall": 0.05625,
+            "plain_min_recall": 0.0,
+            "rotated_mean_recall": 0.6875,
+            "rotated_min_recall": 0.3
+          },
+          {
+            "rerank_k": 1000,
+            "plain_mean_recall": 0.15,
+            "plain_min_recall": 0.0,
+            "rotated_mean_recall": 0.79375,
+            "rotated_min_recall": 0.4
+          },
+          {
+            "rerank_k": 4000,
+            "plain_mean_recall": 0.58125,
+            "plain_min_recall": 0.4,
+            "rotated_mean_recall": 1.0,
+            "rotated_min_recall": 1.0
+          }
+        ],
+        "plain_min_rerank_r98": null,
+        "rotated_min_rerank_r98": 4000,
+        "plain_min_rerank_r100": null,
+        "rotated_min_rerank_r100": 4000
+      }
+    }
+  },
+  "verdict": [
+    "dbpedia-openai3-large-1536-100k: recall-holding p50 wins by method: ExactSIMD 5, UpfrontQuantExactSIMD 1",
+    "yfcc-100k-filtered: recall-holding p50 wins by method: ExactSIMD 5, FAISS-IVF-IDSelector-nprobe64 2, FAISS-IVF-IDSelector-nprobe32 1"
+  ]
+}
