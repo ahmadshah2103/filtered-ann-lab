@@ -1,6 +1,6 @@
 # filtered-ann-lab
 
-Reproducible **general predicate-filtered ANN** benchmark lab. v12 takes the v11 compiled winners into five production VectorDB filtered-retrieval scenarios and adds a zero-tuning `AdaptiveFilteredRouter` that chooses a primitive from `(D, k, |S|, target_recall)`.
+Reproducible **general predicate-filtered ANN** benchmark lab. v12 takes the v11 compiled winners into five production VectorDB filtered-retrieval scenarios and adds a zero-tuning `AdaptiveFilteredRouter` that chooses a primitive from `(D, k, |S|, target_recall)`. v13 adds a native Blood-lang VectorDB prototype in `blood_vdb/` and benchmarks it on those same v12 scenarios.
 
 v12 methods, all inside the C99 shared library (`filtered_ann_c99.c` + `mask_switched_ivf.c`):
 
@@ -52,6 +52,18 @@ filtered-ann-v12 --output benchmarks/latest_report.md --run-200k-768
 ```
 
 Each v12 CLI run writes an immutable archive under `benchmarks/runs/v12_20270102/`. Unit tests never download external datasets.
+
+v13 Blood VectorDB (optional toolchain; Python CI stays Blood-free):
+
+```bash
+curl -fsSL https://blood-lang.org/install.sh | sh
+export PATH="$HOME/.blood/bin:$PATH"
+cd blood_vdb && blood test && blood build -o /tmp/blood_vdb && cd ..
+python scripts/export_v12_for_blood.py --out-dir data/v13_blood --n 100000 --dim 768
+python scripts/run_v13_blood_bench.py --binary /tmp/blood_vdb --dim 768
+```
+
+The v13 archive lives under `benchmarks/runs/v13_blood_vdb_20270102/`.
 
 v11 remains `filtered-ann-v11`.
 

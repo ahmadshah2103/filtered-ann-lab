@@ -1,0 +1,37 @@
+test "snapshot round trip preserves vectors and codes" {
+    provide { std.sys.MemFs } {
+        let s = snapshot.Snapshot {
+            n: 2, dim: 4, n_queries: 1, k: 2, n_words: 1, kind: 0, name: "toy",
+            vectors: [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            codes: [15, 15],
+            i32_cols: [[0, 1], [1, 1]],
+            u8_cols: [[0, 0]],
+            f64_cols: [],
+            tags: [],
+            n_tags: 0,
+            now_day: 0.0,
+            queries: [[1.0, 0.0, 0.0, 0.0]],
+            items: [snapshot.Query {
+                variant: "tiny",
+                pred_u: [0, 0, 1],
+                pred_f: [],
+                match_ids: [0],
+                truth: [0, 0],
+            }],
+        }
+        snapshot.save_path("/toy.bvdb", s)?
+        let loaded = snapshot.load_path("/toy.bvdb")?
+        assert loaded.n == 2
+        assert loaded.dim == 4
+        assert loaded.vectors[0] == 1.0
+        assert loaded.codes[1] == 15
+        assert loaded.items[0].match_ids[0] == 0
+        assert loaded.name == "toy"
+    }
+}
+
+test "pack sign bits sets non-negative lanes" {
+    let row: Vec<f32> = [0.1, -0.2, 0.0, -1.0]
+    let words = snapshot.pack_sign_row(row, 4, 1)
+    assert words[0] == 5
+}

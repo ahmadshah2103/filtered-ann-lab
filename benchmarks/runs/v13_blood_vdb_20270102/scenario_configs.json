@@ -1,0 +1,323 @@
+{
+  "n100000_d768": {
+    "meta": {
+      "n_vectors": 100000,
+      "dim": 768,
+      "n_queries": 12,
+      "k": 10,
+      "scenarios": [
+        "multi_tenant_acl",
+        "ecommerce_compound",
+        "time_window_drift",
+        "multilabel_and_not",
+        "geo_compliance"
+      ],
+      "hnsw_build_wall_s": 656.3455692660004,
+      "ivf_build_wall_s": 23.96788750200085
+    },
+    "scenarios": {
+      "multi_tenant_acl": {
+        "config": {
+          "n_tenants": 256,
+          "n_acl_groups": 12,
+          "whale_tenant": 0,
+          "medium_tenant": 58,
+          "tiny_tenant": 2,
+          "whale_size": 25000,
+          "medium_size": 1965,
+          "tiny_size": 100,
+          "deleted_rate": 0.05,
+          "filter": "tenant_id = T AND acl_group IN (...) AND deleted = false"
+        },
+        "variants": [
+          "tiny_0.1pct",
+          "medium_2pct",
+          "whale_25pct"
+        ],
+        "seed": 0
+      },
+      "ecommerce_compound": {
+        "config": {
+          "n_categories": 20,
+          "n_subclusters": 4,
+          "in_stock_rate": 0.82,
+          "filter": "category = X AND price BETWEEN [low, high] AND in_stock = true AND rating >= 4.0"
+        },
+        "variants": [
+          "tight_range",
+          "mid_range",
+          "wide_range"
+        ],
+        "seed": 0
+      },
+      "time_window_drift": {
+        "config": {
+          "horizon_days": 300.0,
+          "now_day": 300.0,
+          "n_sources": 10,
+          "windows": {
+            "7d": 7.0,
+            "30d": 30.0,
+            "90d": 90.0
+          },
+          "target_selectivity": {
+            "7d": 0.02,
+            "30d": 0.1,
+            "90d": 0.3
+          },
+          "filter": "timestamp >= now - window AND source IN (...)",
+          "temporal_drift": true
+        },
+        "variants": [
+          "7d",
+          "30d",
+          "90d"
+        ],
+        "seed": 0
+      },
+      "multilabel_and_not": {
+        "config": {
+          "n_tags": 32,
+          "deprecated_rate": 0.08,
+          "filter_and": "tag_a IN tags AND tag_b IN tags AND NOT deprecated",
+          "filter_or": "tag IN (...) AND NOT deprecated"
+        },
+        "variants": [
+          "and_sparse_rare",
+          "and_sparse_mid",
+          "or_broad_15",
+          "or_broad_40"
+        ],
+        "seed": 0
+      },
+      "geo_compliance": {
+        "config": {
+          "n_regions": 8,
+          "n_doc_types": 6,
+          "pii_cleared_rate": 0.72,
+          "filter": "region IN (...) AND pii_cleared = true AND doc_type = X"
+        },
+        "variants": [
+          "single_region",
+          "neighbor_regions",
+          "bloc_regions"
+        ],
+        "seed": 0
+      }
+    }
+  },
+  "n100000_d1536": {
+    "meta": {
+      "n_vectors": 100000,
+      "dim": 1536,
+      "n_queries": 12,
+      "k": 10,
+      "scenarios": [
+        "multi_tenant_acl",
+        "ecommerce_compound",
+        "time_window_drift",
+        "multilabel_and_not",
+        "geo_compliance"
+      ],
+      "hnsw_build_wall_s": 1381.7816562149992,
+      "ivf_build_wall_s": 56.07576577499913
+    },
+    "scenarios": {
+      "multi_tenant_acl": {
+        "config": {
+          "n_tenants": 256,
+          "n_acl_groups": 12,
+          "whale_tenant": 0,
+          "medium_tenant": 58,
+          "tiny_tenant": 2,
+          "whale_size": 25000,
+          "medium_size": 1965,
+          "tiny_size": 100,
+          "deleted_rate": 0.05,
+          "filter": "tenant_id = T AND acl_group IN (...) AND deleted = false"
+        },
+        "variants": [
+          "tiny_0.1pct",
+          "medium_2pct",
+          "whale_25pct"
+        ],
+        "seed": 0
+      },
+      "ecommerce_compound": {
+        "config": {
+          "n_categories": 20,
+          "n_subclusters": 4,
+          "in_stock_rate": 0.82,
+          "filter": "category = X AND price BETWEEN [low, high] AND in_stock = true AND rating >= 4.0"
+        },
+        "variants": [
+          "tight_range",
+          "mid_range",
+          "wide_range"
+        ],
+        "seed": 0
+      },
+      "time_window_drift": {
+        "config": {
+          "horizon_days": 300.0,
+          "now_day": 300.0,
+          "n_sources": 10,
+          "windows": {
+            "7d": 7.0,
+            "30d": 30.0,
+            "90d": 90.0
+          },
+          "target_selectivity": {
+            "7d": 0.02,
+            "30d": 0.1,
+            "90d": 0.3
+          },
+          "filter": "timestamp >= now - window AND source IN (...)",
+          "temporal_drift": true
+        },
+        "variants": [
+          "7d",
+          "30d",
+          "90d"
+        ],
+        "seed": 0
+      },
+      "multilabel_and_not": {
+        "config": {
+          "n_tags": 32,
+          "deprecated_rate": 0.08,
+          "filter_and": "tag_a IN tags AND tag_b IN tags AND NOT deprecated",
+          "filter_or": "tag IN (...) AND NOT deprecated"
+        },
+        "variants": [
+          "and_sparse_rare",
+          "and_sparse_mid",
+          "or_broad_15",
+          "or_broad_40"
+        ],
+        "seed": 0
+      },
+      "geo_compliance": {
+        "config": {
+          "n_regions": 8,
+          "n_doc_types": 6,
+          "pii_cleared_rate": 0.72,
+          "filter": "region IN (...) AND pii_cleared = true AND doc_type = X"
+        },
+        "variants": [
+          "single_region",
+          "neighbor_regions",
+          "bloc_regions"
+        ],
+        "seed": 0
+      }
+    }
+  },
+  "n200000_d768": {
+    "meta": {
+      "n_vectors": 200000,
+      "dim": 768,
+      "n_queries": 8,
+      "k": 10,
+      "scenarios": [
+        "multi_tenant_acl",
+        "ecommerce_compound",
+        "time_window_drift",
+        "multilabel_and_not",
+        "geo_compliance"
+      ],
+      "hnsw_build_wall_s": 1642.4630919799993,
+      "ivf_build_wall_s": 59.83662140599972
+    },
+    "scenarios": {
+      "multi_tenant_acl": {
+        "config": {
+          "n_tenants": 256,
+          "n_acl_groups": 12,
+          "whale_tenant": 0,
+          "medium_tenant": 58,
+          "tiny_tenant": 2,
+          "whale_size": 50000,
+          "medium_size": 3937,
+          "tiny_size": 200,
+          "deleted_rate": 0.05,
+          "filter": "tenant_id = T AND acl_group IN (...) AND deleted = false"
+        },
+        "variants": [
+          "tiny_0.1pct",
+          "medium_2pct",
+          "whale_25pct"
+        ],
+        "seed": 0
+      },
+      "ecommerce_compound": {
+        "config": {
+          "n_categories": 20,
+          "n_subclusters": 4,
+          "in_stock_rate": 0.82,
+          "filter": "category = X AND price BETWEEN [low, high] AND in_stock = true AND rating >= 4.0"
+        },
+        "variants": [
+          "tight_range",
+          "mid_range",
+          "wide_range"
+        ],
+        "seed": 0
+      },
+      "time_window_drift": {
+        "config": {
+          "horizon_days": 300.0,
+          "now_day": 300.0,
+          "n_sources": 10,
+          "windows": {
+            "7d": 7.0,
+            "30d": 30.0,
+            "90d": 90.0
+          },
+          "target_selectivity": {
+            "7d": 0.02,
+            "30d": 0.1,
+            "90d": 0.3
+          },
+          "filter": "timestamp >= now - window AND source IN (...)",
+          "temporal_drift": true
+        },
+        "variants": [
+          "7d",
+          "30d",
+          "90d"
+        ],
+        "seed": 0
+      },
+      "multilabel_and_not": {
+        "config": {
+          "n_tags": 32,
+          "deprecated_rate": 0.08,
+          "filter_and": "tag_a IN tags AND tag_b IN tags AND NOT deprecated",
+          "filter_or": "tag IN (...) AND NOT deprecated"
+        },
+        "variants": [
+          "and_sparse_rare",
+          "and_sparse_mid",
+          "or_broad_15",
+          "or_broad_40"
+        ],
+        "seed": 0
+      },
+      "geo_compliance": {
+        "config": {
+          "n_regions": 8,
+          "n_doc_types": 6,
+          "pii_cleared_rate": 0.72,
+          "filter": "region IN (...) AND pii_cleared = true AND doc_type = X"
+        },
+        "variants": [
+          "single_region",
+          "neighbor_regions",
+          "bloc_regions"
+        ],
+        "seed": 0
+      }
+    }
+  }
+}

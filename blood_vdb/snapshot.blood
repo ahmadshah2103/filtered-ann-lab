@@ -1,0 +1,352 @@
+/// BVDB12 compact snapshot: FP32 vectors, packed 1-bit codes, metadata, queries, predicates, ground truth.
+namespace snapshot
+
+pub const MAGIC0: u8 = 'B'
+pub const MAGIC1: u8 = 'V'
+pub const MAGIC2: u8 = 'D'
+pub const MAGIC3: u8 = 'B'
+pub const MAGIC4: u8 = '1'
+pub const MAGIC5: u8 = '2'
+pub const VERSION: u32 = 1
+
+pub const KIND_ACL: u32 = 0
+pub const KIND_ECOM: u32 = 1
+pub const KIND_TIME: u32 = 2
+pub const KIND_TAGS: u32 = 3
+pub const KIND_GEO: u32 = 4
+
+@derive(Copy)
+pub enum LoadError {
+    BadMagic
+    Truncated
+    BadKind
+    BadUtf8
+}
+
+pub struct Query {
+    pub variant: str
+    pub pred_u: Vec<i32>
+    pub pred_f: Vec<f64>
+    pub match_ids: Vec<i32>
+    pub truth: Vec<i32>
+}
+
+pub struct Snapshot {
+    pub n: u64
+    pub dim: u64
+    pub n_queries: u64
+    pub k: u64
+    pub n_words: u64
+    pub kind: u32
+    pub name: str
+    pub vectors: Vec<f32>
+    pub codes: Vec<u64>
+    pub i32_cols: Vec<Vec<i32>>
+    pub u8_cols: Vec<Vec<u8>>
+    pub f64_cols: Vec<Vec<f64>>
+    pub tags: Vec<u8>
+    pub n_tags: u64
+    pub now_day: f64
+    pub queries: Vec<Vec<f32>>
+    pub items: Vec<Query>
+}
+
+priv fn need(r: std.bytes.Reader, n: u64) -> bool {
+    r.remaining() >= n
+}
+
+priv fn read_u32(mut r: std.bytes.Reader) -> u32 fails { LoadError } {
+    let .Some(v) = r.u32_le() else { fail .Truncated }
+    v
+}
+
+priv fn read_i32(mut r: std.bytes.Reader) -> i32 fails { LoadError } {
+    let .Some(v) = r.i32_le() else { fail .Truncated }
+    v
+}
+
+priv fn read_u64(mut r: std.bytes.Reader) -> u64 fails { LoadError } {
+    let .Some(v) = r.u64_le() else { fail .Truncated }
+    v
+}
+
+priv fn read_u8(mut r: std.bytes.Reader) -> u8 fails { LoadError } {
+    let .Some(v) = r.u8() else { fail .Truncated }
+    v
+}
+
+priv fn read_f32(mut r: std.bytes.Reader) -> f32 fails { LoadError } {
+    std.f32.from_bits(read_u32(mut r)?)
+}
+
+priv fn read_f64(mut r: std.bytes.Reader) -> f64 fails { LoadError } {
+    std.f64.from_bits(read_u64(mut r)?)
+}
+
+priv fn read_str(mut r: std.bytes.Reader) -> str fails { LoadError } {
+    let n = read_u32(mut r)?
+    let .Some(bytes) = r.take(n.to_u64()) else { fail .Truncated }
+    std.text.from_utf8_slice(bytes) catch { std.Malformed { .. } => fail .BadUtf8 }
+}
+
+priv fn read_i32_col(mut r: std.bytes.Reader, n: u64) -> Vec<i32> fails { LoadError } {
+    let out = Vec.with_capacity<i32>(n)
+    for _ in 0..n {
+        out.push(read_i32(mut r)?)
+    }
+    out
+}
+
+priv fn read_u8_col(mut r: std.bytes.Reader, n: u64) -> Vec<u8> fails { LoadError } {
+    let out = Vec.with_capacity<u8>(n)
+    for _ in 0..n {
+        out.push(read_u8(mut r)?)
+    }
+    out
+}
+
+priv fn read_f64_col(mut r: std.bytes.Reader, n: u64) -> Vec<f64> fails { LoadError } {
+    let out = Vec.with_capacity<f64>(n)
+    for _ in 0..n {
+        out.push(read_f64(mut r)?)
+    }
+    out
+}
+
+priv fn read_f32_col(mut r: std.bytes.Reader, n: u64) -> Vec<f32> fails { LoadError } {
+    let out = Vec.with_capacity<f32>(n)
+    for _ in 0..n {
+        out.push(read_f32(mut r)?)
+    }
+    out
+}
+
+priv fn read_u64_col(mut r: std.bytes.Reader, n: u64) -> Vec<u64> fails { LoadError } {
+    let out = Vec.with_capacity<u64>(n)
+    for _ in 0..n {
+        out.push(read_u64(mut r)?)
+    }
+    out
+}
+
+pub fn kind_name(kind: u32) -> str {
+    match kind {
+        0 => "multi_tenant_acl"
+        1 => "ecommerce_compound"
+        2 => "time_window_drift"
+        3 => "multilabel_and_not"
+        4 => "geo_compliance"
+        _ => "unknown"
+    }
+}
+
+pub fn load_bytes(data: [u8]) -> Snapshot fails { LoadError } {
+    let r = std.bytes.Reader.new(data)
+    if !need(r, 8) {
+        fail .Truncated
+    }
+    let .Some(m0) = r.u8() else { fail .Truncated }
+    let .Some(m1) = r.u8() else { fail .Truncated }
+    let .Some(m2) = r.u8() else { fail .Truncated }
+    let .Some(m3) = r.u8() else { fail .Truncated }
+    let .Some(m4) = r.u8() else { fail .Truncated }
+    let .Some(m5) = r.u8() else { fail .Truncated }
+    let .Some(_) = r.u8() else { fail .Truncated }
+    let .Some(_) = r.u8() else { fail .Truncated }
+    if m0 != MAGIC0 || m1 != MAGIC1 || m2 != MAGIC2 || m3 != MAGIC3 || m4 != MAGIC4 || m5 != MAGIC5 {
+        fail .BadMagic
+    }
+    let version = read_u32(mut r)?
+    if version != VERSION {
+        fail .BadMagic
+    }
+    let n = read_u32(mut r)?.to_u64()
+    let dim = read_u32(mut r)?.to_u64()
+    let n_queries = read_u32(mut r)?.to_u64()
+    let k = read_u32(mut r)?.to_u64()
+    let n_words = read_u32(mut r)?.to_u64()
+    let kind = read_u32(mut r)?
+    if kind > 4 {
+        fail .BadKind
+    }
+    let name = read_str(mut r)?
+    let vectors = read_f32_col(mut r, n * dim)?
+    let codes = read_u64_col(mut r, n * n_words)?
+    let i32_cols: Vec<Vec<i32>> = []
+    let u8_cols: Vec<Vec<u8>> = []
+    let f64_cols: Vec<Vec<f64>> = []
+    let tags: Vec<u8> = []
+    let n_tags: u64 = 0
+    let now_day: f64 = 0.0
+    match kind {
+        0 => {
+            i32_cols.push(read_i32_col(mut r, n)?)
+            i32_cols.push(read_i32_col(mut r, n)?)
+            u8_cols.push(read_u8_col(mut r, n)?)
+        }
+        1 => {
+            i32_cols.push(read_i32_col(mut r, n)?)
+            f64_cols.push(read_f64_col(mut r, n)?)
+            u8_cols.push(read_u8_col(mut r, n)?)
+            f64_cols.push(read_f64_col(mut r, n)?)
+        }
+        2 => {
+            f64_cols.push(read_f64_col(mut r, n)?)
+            i32_cols.push(read_i32_col(mut r, n)?)
+            now_day = read_f64(mut r)?
+        }
+        3 => {
+            n_tags = read_u32(mut r)?.to_u64()
+            tags = read_u8_col(mut r, n * n_tags)?
+            u8_cols.push(read_u8_col(mut r, n)?)
+        }
+        4 => {
+            i32_cols.push(read_i32_col(mut r, n)?)
+            u8_cols.push(read_u8_col(mut r, n)?)
+            i32_cols.push(read_i32_col(mut r, n)?)
+            u8_cols.push(read_u8_col(mut r, n)?)
+        }
+        _ => fail .BadKind
+    }
+    let queries = Vec.with_capacity<Vec<f32>>(n_queries)
+    let items = Vec.with_capacity<Query>(n_queries)
+    for _ in 0..n_queries {
+        queries.push(read_f32_col(mut r, dim)?)
+        let variant = read_str(mut r)?
+        let n_u = read_u32(mut r)?.to_u64()
+        let pred_u = read_i32_col(mut r, n_u)?
+        let n_f = read_u32(mut r)?.to_u64()
+        let pred_f = read_f64_col(mut r, n_f)?
+        let n_match = read_u32(mut r)?.to_u64()
+        let match_ids = read_i32_col(mut r, n_match)?
+        let truth = read_i32_col(mut r, k)?
+        items.push(Query { variant, pred_u, pred_f, match_ids, truth })
+    }
+    Snapshot {
+        n, dim, n_queries, k, n_words, kind, name, vectors, codes,
+        i32_cols, u8_cols, f64_cols, tags, n_tags, now_day, queries, items,
+    }
+}
+
+pub fn load_path(path: str) -> Snapshot needs { std.sys.Fs } fails { LoadError, std.sys.IoError } {
+    let data = std.sys.Fs.read(path)?
+    load_bytes(data)?
+}
+
+priv fn push_u32(mut out: std.bytes.Bytes, v: u32) {
+    out.push_u32_le(v)
+}
+
+priv fn push_i32(mut out: std.bytes.Bytes, v: i32) {
+    out.push_u32_le(v.to_u32())
+}
+
+priv fn push_u64(mut out: std.bytes.Bytes, v: u64) {
+    out.push_u64_le(v)
+}
+
+priv fn push_f32(mut out: std.bytes.Bytes, v: f32) {
+    out.push_u32_le(std.f32.to_bits(v))
+}
+
+priv fn push_f64(mut out: std.bytes.Bytes, v: f64) {
+    out.push_u64_le(std.f64.to_bits(v))
+}
+
+priv fn push_str(mut out: std.bytes.Bytes, s: str) {
+    push_u32(mut out, s.len().to_u32())
+    out.push_str(s)
+}
+
+pub fn encode(s: Snapshot) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    out.push_byte(MAGIC0)
+    out.push_byte(MAGIC1)
+    out.push_byte(MAGIC2)
+    out.push_byte(MAGIC3)
+    out.push_byte(MAGIC4)
+    out.push_byte(MAGIC5)
+    out.push_byte(0)
+    out.push_byte(0)
+    push_u32(mut out, VERSION)
+    push_u32(mut out, s.n.to_u32())
+    push_u32(mut out, s.dim.to_u32())
+    push_u32(mut out, s.n_queries.to_u32())
+    push_u32(mut out, s.k.to_u32())
+    push_u32(mut out, s.n_words.to_u32())
+    push_u32(mut out, s.kind)
+    push_str(mut out, s.name)
+    for x in s.vectors {
+        push_f32(mut out, x)
+    }
+    for x in s.codes {
+        push_u64(mut out, x)
+    }
+    match s.kind {
+        0 => {
+            for x in s.i32_cols[0] { push_i32(mut out, x) }
+            for x in s.i32_cols[1] { push_i32(mut out, x) }
+            for x in s.u8_cols[0] { out.push_byte(x) }
+        }
+        1 => {
+            for x in s.i32_cols[0] { push_i32(mut out, x) }
+            for x in s.f64_cols[0] { push_f64(mut out, x) }
+            for x in s.u8_cols[0] { out.push_byte(x) }
+            for x in s.f64_cols[1] { push_f64(mut out, x) }
+        }
+        2 => {
+            for x in s.f64_cols[0] { push_f64(mut out, x) }
+            for x in s.i32_cols[0] { push_i32(mut out, x) }
+            push_f64(mut out, s.now_day)
+        }
+        3 => {
+            push_u32(mut out, s.n_tags.to_u32())
+            for x in s.tags { out.push_byte(x) }
+            for x in s.u8_cols[0] { out.push_byte(x) }
+        }
+        _ => {
+            for x in s.i32_cols[0] { push_i32(mut out, x) }
+            for x in s.u8_cols[0] { out.push_byte(x) }
+            for x in s.i32_cols[1] { push_i32(mut out, x) }
+            for x in s.u8_cols[1] { out.push_byte(x) }
+        }
+    }
+    for qi in 0..s.n_queries {
+        for x in s.queries[qi] {
+            push_f32(mut out, x)
+        }
+        let q = s.items[qi]
+        push_str(mut out, q.variant)
+        push_u32(mut out, q.pred_u.len().to_u32())
+        for x in q.pred_u { push_i32(mut out, x) }
+        push_u32(mut out, q.pred_f.len().to_u32())
+        for x in q.pred_f { push_f64(mut out, x) }
+        push_u32(mut out, q.match_ids.len().to_u32())
+        for x in q.match_ids { push_i32(mut out, x) }
+        for x in q.truth { push_i32(mut out, x) }
+    }
+    std.bytes.Bytes.into_vec(move out)
+}
+
+pub fn save_path(path: str, s: Snapshot) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.write(path, encode(s))?
+}
+
+pub fn pack_sign_row(row: [f32], dim: u64, n_words: u64) -> Vec<u64> {
+    let out = Vec.filled(n_words, 0)
+    for w in 0..n_words {
+        let word: u64 = 0
+        let base = w * 64
+        for b in 0..64u64 {
+            let d = base + b
+            if d >= dim {
+                break
+            }
+            if row[d] >= 0.0 {
+                word = word | (1u64 << b)
+            }
+        }
+        out.set(w, word) ?? ()
+    }
+    out
+}
