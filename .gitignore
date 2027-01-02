@@ -16,3 +16,6 @@ htmlcov/
 data/
 *.hdf5
 /tmp/ann-data/
+blood_vdb/.blood/
+blood_vdb/blood_vdb
+*.bvdb

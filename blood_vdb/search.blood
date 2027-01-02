@@ -1,0 +1,295 @@
+/// Filtered-ANN engines: BloodExact, BloodQuant1Bit, BloodAdaptive.
+namespace search
+
+@derive(Copy)
+pub struct Hit {
+    pub id: u64
+    pub dist: f32
+}
+
+pub struct Hits {
+    pub ids: Vec<u64>
+    pub dists: Vec<f32>
+}
+
+@inline
+pub fn l2sq_at(vectors: [f32], query: [f32], dim: u64, id: u64) -> f32 {
+    let base = id * dim
+    let acc = std.simd.f32x8.splat(0.0)
+    let d: u64 = 0
+    while d + 8 <= dim {
+        let va = std.simd.f32x8.load_slice(vectors, base + d)
+        let vb = std.simd.f32x8.load_slice(query, d)
+        let diff = std.simd.f32x8.sub(va, vb)
+        acc = std.simd.f32x8.fma(diff, diff, acc)
+        d += 8
+    }
+    let sum = std.simd.f32x8.reduce_add(acc)
+    while d < dim {
+        let diff = vectors[base + d] - query[d]
+        sum += diff * diff
+        d += 1
+    }
+    sum
+}
+
+priv fn worse(a_dist: f32, a_id: u64, b_dist: f32, b_id: u64) -> bool {
+    if a_dist > b_dist {
+        true
+    } else if a_dist < b_dist {
+        false
+    } else {
+        a_id > b_id
+    }
+}
+
+priv fn sift_down_f32(mut dist: Vec<f32>, mut ids: Vec<u64>, start: u64, n: u64) {
+    let i = start
+    while true {
+        let l = i * 2 + 1
+        if l >= n {
+            break
+        }
+        let r = l + 1
+        let best = if r < n && worse(dist[r], ids[r], dist[l], ids[l]) { r } else { l }
+        if worse(dist[best], ids[best], dist[i], ids[i]) {
+            let td = dist[i]
+            let ti = ids[i]
+            dist.set(i, dist[best]) ?? ()
+            ids.set(i, ids[best]) ?? ()
+            dist.set(best, td) ?? ()
+            ids.set(best, ti) ?? ()
+            i = best
+        } else {
+            break
+        }
+    }
+}
+
+priv fn offer_f32(mut dist: Vec<f32>, mut ids: Vec<u64>, k: u64, d: f32, id: u64) {
+    if dist.len() < k {
+        dist.push(d)
+        ids.push(id)
+        let i = dist.len() - 1
+        while i > 0 {
+            let p = (i - 1) / 2
+            if worse(dist[i], ids[i], dist[p], ids[p]) {
+                let td = dist[i]
+                let ti = ids[i]
+                dist.set(i, dist[p]) ?? ()
+                ids.set(i, ids[p]) ?? ()
+                dist.set(p, td) ?? ()
+                ids.set(p, ti) ?? ()
+                i = p
+            } else {
+                break
+            }
+        }
+    } else if k > 0 && worse(dist[0], ids[0], d, id) {
+        dist.set(0, d) ?? ()
+        ids.set(0, id) ?? ()
+        sift_down_f32(mut dist, mut ids, 0, k)
+    }
+}
+
+priv fn sort_hits(mut dist: Vec<f32>, mut ids: Vec<u64>) {
+    let n = dist.len()
+    if n <= 1 {
+        return
+    }
+    let i = n / 2
+    while i > 0 {
+        i -= 1
+        sift_down_f32(mut dist, mut ids, i, n)
+    }
+    let end = n
+    while end > 1 {
+        end -= 1
+        let td = dist[0]
+        let ti = ids[0]
+        dist.set(0, dist[end]) ?? ()
+        ids.set(0, ids[end]) ?? ()
+        dist.set(end, td) ?? ()
+        ids.set(end, ti) ?? ()
+        sift_down_f32(mut dist, mut ids, 0, end)
+    }
+}
+
+pub fn exact(s: snapshot.Snapshot, query: [f32], cand: mask.Mask, k: u64) -> Hits {
+    let dist = Vec.with_capacity<f32>(k)
+    let ids = Vec.with_capacity<u64>(k)
+    let words = cand.words
+    for wi in 0..words.len() {
+        let bits = words[wi]
+        while bits != 0 {
+            let b = std.u64.trailing_zeros(bits)
+            let id = wi * 64 + b
+            if id < s.n {
+                let d = l2sq_at(s.vectors, query, s.dim, id)
+                offer_f32(mut dist, mut ids, k, d, id)
+            }
+            bits = bits & (bits - 1)
+        }
+    }
+    sort_hits(mut dist, mut ids)
+    Hits { ids, dists: dist }
+}
+
+pub fn hamming_row(codes: [u64], query_words: [u64], n_words: u64, id: u64) -> u64 {
+    let base = id * n_words
+    let acc: u64 = 0
+    for w in 0..n_words {
+        acc += std.u64.popcount(codes[base + w] ^ query_words[w])
+    }
+    acc
+}
+
+priv fn worse_u(a_dist: u64, a_id: u64, b_dist: u64, b_id: u64) -> bool {
+    if a_dist > b_dist {
+        true
+    } else if a_dist < b_dist {
+        false
+    } else {
+        a_id > b_id
+    }
+}
+
+priv fn sift_down_u(mut dist: Vec<u64>, mut ids: Vec<u64>, start: u64, n: u64) {
+    let i = start
+    while true {
+        let l = i * 2 + 1
+        if l >= n {
+            break
+        }
+        let r = l + 1
+        let best = if r < n && worse_u(dist[r], ids[r], dist[l], ids[l]) { r } else { l }
+        if worse_u(dist[best], ids[best], dist[i], ids[i]) {
+            let td = dist[i]
+            let ti = ids[i]
+            dist.set(i, dist[best]) ?? ()
+            ids.set(i, ids[best]) ?? ()
+            dist.set(best, td) ?? ()
+            ids.set(best, ti) ?? ()
+            i = best
+        } else {
+            break
+        }
+    }
+}
+
+priv fn offer_u(mut dist: Vec<u64>, mut ids: Vec<u64>, k: u64, d: u64, id: u64) {
+    if dist.len() < k {
+        dist.push(d)
+        ids.push(id)
+        let i = dist.len() - 1
+        while i > 0 {
+            let p = (i - 1) / 2
+            if worse_u(dist[i], ids[i], dist[p], ids[p]) {
+                let td = dist[i]
+                let ti = ids[i]
+                dist.set(i, dist[p]) ?? ()
+                ids.set(i, ids[p]) ?? ()
+                dist.set(p, td) ?? ()
+                ids.set(p, ti) ?? ()
+                i = p
+            } else {
+                break
+            }
+        }
+    } else if k > 0 && worse_u(dist[0], ids[0], d, id) {
+        dist.set(0, d) ?? ()
+        ids.set(0, id) ?? ()
+        sift_down_u(mut dist, mut ids, 0, k)
+    }
+}
+
+pub fn pack_query(query: [f32], dim: u64, n_words: u64) -> Vec<u64> {
+    snapshot.pack_sign_row(query, dim, n_words)
+}
+
+pub fn quant1bit(s: snapshot.Snapshot, query: [f32], cand: mask.Mask, k: u64, rerank_k: u64) -> Hits {
+    let n_match = mask.count(cand)
+    if n_match <= rerank_k || n_match <= k {
+        return exact(s, query, cand, k)
+    }
+    let qwords = pack_query(query, s.dim, s.n_words)
+    let hd = Vec.with_capacity<u64>(rerank_k)
+    let hid = Vec.with_capacity<u64>(rerank_k)
+    let words = cand.words
+    for wi in 0..words.len() {
+        let bits = words[wi]
+        while bits != 0 {
+            let b = std.u64.trailing_zeros(bits)
+            let id = wi * 64 + b
+            if id < s.n {
+                let h = hamming_row(s.codes, qwords, s.n_words, id)
+                offer_u(mut hd, mut hid, rerank_k, h, id)
+            }
+            bits = bits & (bits - 1)
+        }
+    }
+    let short = mask.from_ids(s.n, hid)
+    exact(s, query, short, k)
+}
+
+pub fn exact_cutoff(n: u64, dim: u64) -> u64 {
+    let scaled = n * 17 / 100
+    let floor = if scaled < 512 { 512 } else if scaled > 8500 { 8500 } else { scaled }
+    if dim >= 1536 {
+        let c = n * 12 / 1000
+        let cut = if c < 256 { 256 } else { c }
+        if cut < floor { cut } else { floor }
+    } else if dim >= 768 {
+        let c = n * 20 / 1000
+        let cut = if c < 256 { 256 } else { c }
+        if cut < floor { cut } else { floor }
+    } else {
+        let c = n * 5 / 100
+        let cut = if c < 512 { 512 } else { c }
+        if cut < floor { cut } else { floor }
+    }
+}
+
+pub fn recall_safe_rerank(n_vectors: u64, target_recall: f64) -> u64 {
+    let floor: u64 = if target_recall + 0.000000000001 >= 0.95 { 4000 } else { 400 }
+    if n_vectors >= 150000 {
+        if floor < 8000 { 8000 } else { floor }
+    } else {
+        floor
+    }
+}
+
+pub fn adaptive(s: snapshot.Snapshot, query: [f32], cand: mask.Mask, k: u64, target_recall: f64) -> (Hits, str) {
+    let n_match = mask.count(cand)
+    let cutoff = exact_cutoff(s.n, s.dim)
+    if n_match <= k || n_match <= cutoff {
+        (exact(s, query, cand, k), "BloodExact")
+    } else {
+        let rk = recall_safe_rerank(s.n, target_recall)
+        (quant1bit(s, query, cand, k, rk), "BloodQuant1Bit")
+    }
+}
+
+pub fn recall_at_k(pred: Vec<u64>, truth: Vec<i32>, k: u64) -> f64 {
+    let valid: u64 = 0
+    for t in truth {
+        if t >= 0 {
+            valid += 1
+        }
+    }
+    if valid == 0 {
+        return if pred.len() == 0 { 1.0 } else { 0.0 }
+    }
+    let kk = if k < valid { k } else { valid }
+    let hit: u64 = 0
+    let lim = if pred.len() < kk { pred.len() } else { kk }
+    for i in 0..lim {
+        for j in 0..truth.len() {
+            if truth[j] >= 0 && pred[i] == truth[j].to_u64() {
+                hit += 1
+                break
+            }
+        }
+    }
+    hit.to_f64() / kk.to_f64()
+}

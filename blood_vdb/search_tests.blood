@@ -1,0 +1,84 @@
+priv fn toy_snapshot() -> snapshot.Snapshot {
+    let n: u64 = 6
+    let dim: u64 = 4
+    let n_words: u64 = 1
+    let vectors: Vec<f32> = [
+        1.0, 0.0, 0.0, 0.0,
+        0.9, 0.1, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        -1.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 1.0, 0.0,
+        0.8, 0.2, 0.0, 0.0,
+    ]
+    let codes = Vec.with_capacity<u64>(n)
+    for i in 0..n {
+        let row = snapshot.pack_sign_row(vectors, dim, n_words)
+        // pack_sign_row reads from start of the slice; pack each row explicitly
+        let _ = row
+        let word: u64 = 0
+        for d in 0..dim {
+            if vectors[i * dim + d] >= 0.0 {
+                word = word | (1u64 << d)
+            }
+        }
+        codes.push(word)
+    }
+    let q: snapshot.Query = snapshot.Query {
+        variant: "toy",
+        pred_u: [0, 0, 1],
+        pred_f: [],
+        match_ids: [0, 1, 5],
+        truth: [0, 1, 5, 0, 0, 0, 0, 0, 0, 0],
+    }
+    snapshot.Snapshot {
+        n, dim, n_queries: 1, k: 3, n_words, kind: 0, name: "toy",
+        vectors, codes,
+        i32_cols: [[0, 0, 1, 0, 1, 0], [1, 1, 1, 2, 1, 1]],
+        u8_cols: [[0, 0, 0, 0, 0, 0]],
+        f64_cols: [],
+        tags: [],
+        n_tags: 0,
+        now_day: 0.0,
+        queries: [[1.0, 0.0, 0.0, 0.0]],
+        items: [q],
+    }
+}
+
+test "exact top-k prefers nearest filtered ids" {
+    let s = toy_snapshot()
+    let cand = mask.from_ids(s.n, [0, 1, 2, 5])
+    let hits = search.exact(s, s.queries[0], cand, 3)
+    assert hits.ids.len() == 3
+    assert hits.ids[0] == 0
+    assert hits.ids[1] == 1 || hits.ids[1] == 5
+}
+
+test "hamming ranking prefers matching signs" {
+    let s = toy_snapshot()
+    let qwords = search.pack_query(s.queries[0], s.dim, s.n_words)
+    let h0 = search.hamming_row(s.codes, qwords, s.n_words, 0)
+    let h3 = search.hamming_row(s.codes, qwords, s.n_words, 3)
+    assert h0 < h3
+}
+
+test "quant1bit recall on toy filter is exact with large rerank" {
+    let s = toy_snapshot()
+    let cand = filter.evaluate(s, s.items[0])
+    let hits = search.quant1bit(s, s.queries[0], cand, 3, 16)
+    let rec = search.recall_at_k(hits.ids, [0, 1, 5], 3)
+    assert rec == 1.0
+}
+
+test "adaptive routes tiny sets to exact" {
+    let s = toy_snapshot()
+    let cand = filter.evaluate(s, s.items[0])
+    let (_, route) = search.adaptive(s, s.queries[0], cand, 3, 0.98)
+    assert route == "BloodExact"
+}
+
+test "acl filter matches expected ids" {
+    let s = toy_snapshot()
+    let cand = filter.evaluate(s, s.items[0])
+    let ids = mask.ids(cand)
+    assert filter.ids_equal(ids, s.items[0].match_ids)
+}

@@ -1,0 +1,79 @@
+{
+  "engine": "blood_vdb",
+  "snapshot": "data/v13_blood/multilabel_and_not_n100000_d768.bvdb",
+  "scenario": "multilabel_and_not",
+  "n": 100000,
+  "dim": 768,
+  "n_queries": 12,
+  "k": 10,
+  "load_ms": 419.238966,
+  "peak_rss_bytes": 643637248,
+  "rerank_k": 4000,
+  "filter": {
+    "queries": [
+      {"variant": "and_sparse_rare", "latency_ms": 0.877055, "n_match": 180},
+      {"variant": "and_sparse_rare", "latency_ms": 0.442961, "n_match": 180},
+      {"variant": "and_sparse_rare", "latency_ms": 0.417610, "n_match": 180},
+      {"variant": "and_sparse_mid", "latency_ms": 0.639579, "n_match": 3974},
+      {"variant": "and_sparse_mid", "latency_ms": 0.663490, "n_match": 3974},
+      {"variant": "and_sparse_mid", "latency_ms": 0.683776, "n_match": 3974},
+      {"variant": "or_broad_15", "latency_ms": 0.605320, "n_match": 13696},
+      {"variant": "or_broad_15", "latency_ms": 0.555200, "n_match": 13696},
+      {"variant": "or_broad_15", "latency_ms": 0.592794, "n_match": 13696},
+      {"variant": "or_broad_40", "latency_ms": 1.697980, "n_match": 42116},
+      {"variant": "or_broad_40", "latency_ms": 1.744447, "n_match": 42116},
+      {"variant": "or_broad_40", "latency_ms": 1.745866, "n_match": 42116}
+    ],
+    "mismatches": 0
+  },
+  "methods": {
+    "BloodExact": {
+      "queries": [
+        {"variant": "and_sparse_rare", "latency_ms": 0.090137, "recall": 1.000000, "n_match": 180, "ids": [69271, 27603, 26202, 45435, 80546, 22410, 61135, 66094, 56798, 3339]},
+        {"variant": "and_sparse_rare", "latency_ms": 0.071803, "recall": 1.000000, "n_match": 180, "ids": [35911, 52270, 66094, 33627, 74025, 51520, 18215, 12469, 58209, 51931]},
+        {"variant": "and_sparse_rare", "latency_ms": 0.071541, "recall": 1.000000, "n_match": 180, "ids": [4004, 2056, 20201, 79611, 41527, 52892, 63050, 38529, 69271, 52522]},
+        {"variant": "and_sparse_mid", "latency_ms": 2.139960, "recall": 1.000000, "n_match": 3974, "ids": [71032, 93467, 86984, 43844, 34387, 66663, 18348, 14658, 22776, 3816]},
+        {"variant": "and_sparse_mid", "latency_ms": 2.024990, "recall": 1.000000, "n_match": 3974, "ids": [26638, 70466, 23030, 42436, 24053, 78190, 97107, 33029, 44556, 91202]},
+        {"variant": "and_sparse_mid", "latency_ms": 1.015682, "recall": 1.000000, "n_match": 3974, "ids": [79024, 3034, 60942, 61762, 17900, 39911, 90346, 31726, 86728, 30330]},
+        {"variant": "or_broad_15", "latency_ms": 6.500353, "recall": 1.000000, "n_match": 13696, "ids": [10897, 43949, 19191, 84058, 26425, 53270, 52761, 76610, 91642, 40169]},
+        {"variant": "or_broad_15", "latency_ms": 6.537950, "recall": 1.000000, "n_match": 13696, "ids": [17420, 50788, 88097, 37354, 13610, 95431, 45064, 7228, 98710, 6071]},
+        {"variant": "or_broad_15", "latency_ms": 4.147321, "recall": 1.000000, "n_match": 13696, "ids": [42687, 79976, 19570, 87737, 77729, 72883, 29385, 21663, 49719, 13840]},
+        {"variant": "or_broad_40", "latency_ms": 18.839575, "recall": 1.000000, "n_match": 42116, "ids": [28097, 57738, 5576, 57828, 23991, 79009, 26425, 64552, 66205, 51635]},
+        {"variant": "or_broad_40", "latency_ms": 18.163931, "recall": 1.000000, "n_match": 42116, "ids": [52073, 78203, 79207, 5707, 26184, 9849, 34539, 43298, 19896, 43975]},
+        {"variant": "or_broad_40", "latency_ms": 18.057846, "recall": 1.000000, "n_match": 42116, "ids": [23931, 45354, 25783, 61402, 98362, 20749, 30465, 3034, 98784, 87070]}
+      ]
+    },
+    "BloodQuant1Bit": {
+      "queries": [
+        {"variant": "and_sparse_rare", "latency_ms": 0.074133, "recall": 1.000000, "n_match": 180, "ids": [69271, 27603, 26202, 45435, 80546, 22410, 61135, 66094, 56798, 3339]},
+        {"variant": "and_sparse_rare", "latency_ms": 0.070713, "recall": 1.000000, "n_match": 180, "ids": [35911, 52270, 66094, 33627, 74025, 51520, 18215, 12469, 58209, 51931]},
+        {"variant": "and_sparse_rare", "latency_ms": 0.060410, "recall": 1.000000, "n_match": 180, "ids": [4004, 2056, 20201, 79611, 41527, 52892, 63050, 38529, 69271, 52522]},
+        {"variant": "and_sparse_mid", "latency_ms": 1.655527, "recall": 1.000000, "n_match": 3974, "ids": [71032, 93467, 86984, 43844, 34387, 66663, 18348, 14658, 22776, 3816]},
+        {"variant": "and_sparse_mid", "latency_ms": 1.276374, "recall": 1.000000, "n_match": 3974, "ids": [26638, 70466, 23030, 42436, 24053, 78190, 97107, 33029, 44556, 91202]},
+        {"variant": "and_sparse_mid", "latency_ms": 0.934895, "recall": 1.000000, "n_match": 3974, "ids": [79024, 3034, 60942, 61762, 17900, 39911, 90346, 31726, 86728, 30330]},
+        {"variant": "or_broad_15", "latency_ms": 2.886375, "recall": 1.000000, "n_match": 13696, "ids": [10897, 43949, 19191, 84058, 26425, 53270, 52761, 76610, 91642, 40169]},
+        {"variant": "or_broad_15", "latency_ms": 2.875412, "recall": 1.000000, "n_match": 13696, "ids": [17420, 50788, 88097, 37354, 13610, 95431, 45064, 7228, 98710, 6071]},
+        {"variant": "or_broad_15", "latency_ms": 2.254817, "recall": 1.000000, "n_match": 13696, "ids": [42687, 79976, 19570, 87737, 77729, 72883, 29385, 21663, 49719, 13840]},
+        {"variant": "or_broad_40", "latency_ms": 3.689307, "recall": 1.000000, "n_match": 42116, "ids": [28097, 57738, 5576, 57828, 23991, 79009, 26425, 64552, 66205, 51635]},
+        {"variant": "or_broad_40", "latency_ms": 3.656472, "recall": 1.000000, "n_match": 42116, "ids": [52073, 78203, 79207, 5707, 26184, 9849, 34539, 43298, 19896, 43975]},
+        {"variant": "or_broad_40", "latency_ms": 3.371740, "recall": 1.000000, "n_match": 42116, "ids": [23931, 45354, 25783, 61402, 98362, 20749, 30465, 3034, 98784, 87070]}
+      ]
+    },
+    "BloodAdaptive": {
+      "queries": [
+        {"variant": "and_sparse_rare", "latency_ms": 0.060097, "recall": 1.000000, "n_match": 180, "ids": [69271, 27603, 26202, 45435, 80546, 22410, 61135, 66094, 56798, 3339]},
+        {"variant": "and_sparse_rare", "latency_ms": 0.058746, "recall": 1.000000, "n_match": 180, "ids": [35911, 52270, 66094, 33627, 74025, 51520, 18215, 12469, 58209, 51931]},
+        {"variant": "and_sparse_rare", "latency_ms": 0.053138, "recall": 1.000000, "n_match": 180, "ids": [4004, 2056, 20201, 79611, 41527, 52892, 63050, 38529, 69271, 52522]},
+        {"variant": "and_sparse_mid", "latency_ms": 1.156486, "recall": 1.000000, "n_match": 3974, "ids": [71032, 93467, 86984, 43844, 34387, 66663, 18348, 14658, 22776, 3816]},
+        {"variant": "and_sparse_mid", "latency_ms": 1.073709, "recall": 1.000000, "n_match": 3974, "ids": [26638, 70466, 23030, 42436, 24053, 78190, 97107, 33029, 44556, 91202]},
+        {"variant": "and_sparse_mid", "latency_ms": 0.856122, "recall": 1.000000, "n_match": 3974, "ids": [79024, 3034, 60942, 61762, 17900, 39911, 90346, 31726, 86728, 30330]},
+        {"variant": "or_broad_15", "latency_ms": 2.345239, "recall": 1.000000, "n_match": 13696, "ids": [10897, 43949, 19191, 84058, 26425, 53270, 52761, 76610, 91642, 40169]},
+        {"variant": "or_broad_15", "latency_ms": 2.245554, "recall": 1.000000, "n_match": 13696, "ids": [17420, 50788, 88097, 37354, 13610, 95431, 45064, 7228, 98710, 6071]},
+        {"variant": "or_broad_15", "latency_ms": 2.200206, "recall": 1.000000, "n_match": 13696, "ids": [42687, 79976, 19570, 87737, 77729, 72883, 29385, 21663, 49719, 13840]},
+        {"variant": "or_broad_40", "latency_ms": 3.361280, "recall": 1.000000, "n_match": 42116, "ids": [28097, 57738, 5576, 57828, 23991, 79009, 26425, 64552, 66205, 51635]},
+        {"variant": "or_broad_40", "latency_ms": 3.336061, "recall": 1.000000, "n_match": 42116, "ids": [52073, 78203, 79207, 5707, 26184, 9849, 34539, 43298, 19896, 43975]},
+        {"variant": "or_broad_40", "latency_ms": 3.309055, "recall": 1.000000, "n_match": 42116, "ids": [23931, 45354, 25783, 61402, 98362, 20749, 30465, 3034, 98784, 87070]}
+      ]
+    }
+  }
+}

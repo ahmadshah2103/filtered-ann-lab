@@ -1,0 +1,100 @@
+/// Packed candidate bitset used by the native filter engine.
+namespace mask
+
+pub struct Mask {
+    pub n: u64
+    pub words: Vec<u64>
+}
+
+pub fn word_count(n: u64) -> u64 {
+    (n + 63) / 64
+}
+
+pub fn empty(n: u64) -> Mask {
+    Mask { n, words: Vec.filled(word_count(n), 0) }
+}
+
+pub fn set(mut m: Mask, i: u64) {
+    if i < m.n {
+        let w = i / 64
+        let b = i % 64
+        let cur = m.words[w]
+        m.words.set(w, cur | (1u64 << b)) ?? ()
+    }
+}
+
+pub fn get(m: Mask, i: u64) -> bool {
+    if i >= m.n {
+        false
+    } else {
+        let w = i / 64
+        let b = i % 64
+        (m.words[w] & (1u64 << b)) != 0
+    }
+}
+
+pub fn count(m: Mask) -> u64 {
+    let acc: u64 = 0
+    for w in m.words {
+        acc += std.u64.popcount(w)
+    }
+    acc
+}
+
+pub fn ids(m: Mask) -> Vec<u64> {
+    let out = Vec.with_capacity<u64>(count(m))
+    for wi in 0..m.words.len() {
+        let bits = m.words[wi]
+        while bits != 0 {
+            let b = std.u64.trailing_zeros(bits)
+            let id = wi * 64 + b
+            if id < m.n {
+                out.push(id)
+            }
+            bits = bits & (bits - 1)
+        }
+    }
+    out
+}
+
+pub fn intersect(a: Mask, b: Mask) -> Mask {
+    let n = a.n
+    let words = Vec.with_capacity<u64>(a.words.len())
+    for i in 0..a.words.len() {
+        words.push(a.words[i] & b.words[i])
+    }
+    Mask { n, words }
+}
+
+pub fn union(a: Mask, b: Mask) -> Mask {
+    let n = a.n
+    let words = Vec.with_capacity<u64>(a.words.len())
+    for i in 0..a.words.len() {
+        words.push(a.words[i] | b.words[i])
+    }
+    Mask { n, words }
+}
+
+pub fn complement(a: Mask) -> Mask {
+    let n = a.n
+    let words = Vec.with_capacity<u64>(a.words.len())
+    for i in 0..a.words.len() {
+        words.push(~a.words[i])
+    }
+    if n % 64 != 0 && words.len() > 0 {
+        let last = words.len() - 1
+        let keep = n % 64
+        let mask_bits = (1u64 << keep) - 1
+        let cur = words[last]
+        words.set(last, cur & mask_bits) ?? ()
+    }
+    Mask { n, words }
+}
+
+pub fn from_ids(n: u64, xs: Vec<u64>) -> Mask {
+    let m = empty(n)
+    for id in xs {
+        set(mut m, id)
+    }
+    m
+}

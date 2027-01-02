@@ -1,3 +1,24 @@
+# Filtered ANN Lab — v13 Blood VectorDB summary
+
+Native Blood prototype `blood_vdb/` was benchmarked on the exact v12 real-world VectorDB scenarios at N=100000, D=`768` and `1536`, Q=12, k=10, seed=0. Full tables, raw JSON, manifests, and toolchain metadata: [`benchmarks/runs/v13_blood_vdb_20270102/`](runs/v13_blood_vdb_20270102/).
+
+Blood: `blood 0.0.30 (#b47e811c, store vintage #0a10e4f8)`. Clang 18.1.3. `blood test`: 9/9 passed.
+
+Headline at D=768, min Recall@10 = **1.000** on every Blood cell, including whale tenants:
+
+| Scenario | Variant | BloodAdaptive p50 | BloodQuant1Bit p50 | v12 winner p50 |
+|---|---|---:|---:|---:|
+| `multi_tenant_acl` | tiny | 0.020 ms | 0.021 ms | ExactSIMD 0.022 ms |
+| `multi_tenant_acl` | whale | 1.966 ms | 2.303 ms | MaskSwitchedIVF 1.624 ms |
+| `time_window_drift` | 90d | 2.391 ms | 2.663 ms | BudgetQuantHNSW 1.549 ms |
+| `multilabel_and_not` | or_broad_40 | 3.336 ms | 3.656 ms | BudgetQuantHNSW 2.017 ms |
+
+`BloodExact` matches v12 ExactSIMD on tiny ACL (~0.02 ms) and is slower on large `|S|` because the Blood kernel is `f32x8` while v12 C99 uses AVX-512. Blood filter scans rebuild bitsets from columns each query, so ACL/tag/geo filter p50 is higher than v12 Roaring postings. Snapshots are ~305 MB at D=768 and ~607 MB at D=1536. Peak RSS ~638 MB / ~1.27 GB.
+
+The remainder of this file is the archived v12 report.
+
+---
+
 # Filtered ANN Lab — v12 Benchmark Report
 
 v12 real-world VectorDB filtered-retrieval scenarios: methods `ExactSIMD, UpfrontQuantExactSIMD, UpfrontSQ4FastScan, MaskSwitchedIVF, BudgetQuantHNSW, AdaptiveFilteredRouter`. Scenarios `multi_tenant_acl, ecommerce_compound, time_window_drift, multilabel_and_not, geo_compliance`. D=`768, 1536`, N=100000, k=10. Wall time **4352.47s**.

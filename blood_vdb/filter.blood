@@ -1,0 +1,163 @@
+/// Native VectorDB predicate evaluation: equality, range, AND/OR/NOT, multi-label, geo.
+namespace filter
+
+priv fn eq_i32(col: Vec<i32>, n: u64, want: i32) -> mask.Mask {
+    let m = mask.empty(n)
+    for i in 0..n {
+        if col[i] == want {
+            mask.set(mut m, i)
+        }
+    }
+    m
+}
+
+priv fn eq_u8(col: Vec<u8>, n: u64, want: u8) -> mask.Mask {
+    let m = mask.empty(n)
+    for i in 0..n {
+        if col[i] == want {
+            mask.set(mut m, i)
+        }
+    }
+    m
+}
+
+priv fn in_i32(col: Vec<i32>, n: u64, keys: Vec<i32>) -> mask.Mask {
+    let acc = mask.empty(n)
+    for key in keys {
+        acc = mask.union(acc, eq_i32(col, n, key))
+    }
+    acc
+}
+
+priv fn range_f64(col: Vec<f64>, n: u64, lo: f64, hi: f64) -> mask.Mask {
+    let m = mask.empty(n)
+    for i in 0..n {
+        if col[i] >= lo && col[i] <= hi {
+            mask.set(mut m, i)
+        }
+    }
+    m
+}
+
+priv fn ge_f64(col: Vec<f64>, n: u64, lo: f64) -> mask.Mask {
+    let m = mask.empty(n)
+    for i in 0..n {
+        if col[i] >= lo {
+            mask.set(mut m, i)
+        }
+    }
+    m
+}
+
+priv fn tag_mask(tags: Vec<u8>, n: u64, n_tags: u64, tag: u64) -> mask.Mask {
+    let m = mask.empty(n)
+    for i in 0..n {
+        if tags[i * n_tags + tag] != 0 {
+            mask.set(mut m, i)
+        }
+    }
+    m
+}
+
+priv fn eval_acl(s: snapshot.Snapshot, q: snapshot.Query) -> mask.Mask {
+    let tenant = q.pred_u[0]
+    let deleted_want: u8 = if q.pred_u.len() > 1 && q.pred_u[1] != 0 { 1 } else { 0 }
+    let groups = Vec.with_capacity<i32>(if q.pred_u.len() > 2 { q.pred_u.len() - 2 } else { 0 })
+    if q.pred_u.len() > 2 {
+        for i in 2..q.pred_u.len() {
+            groups.push(q.pred_u[i])
+        }
+    }
+    let tenant_m = eq_i32(s.i32_cols[0], s.n, tenant)
+    let acl_m = in_i32(s.i32_cols[1], s.n, groups)
+    let deleted_m = eq_u8(s.u8_cols[0], s.n, deleted_want)
+    mask.intersect(mask.intersect(tenant_m, acl_m), deleted_m)
+}
+
+priv fn eval_ecom(s: snapshot.Snapshot, q: snapshot.Query) -> mask.Mask {
+    let cat = q.pred_u[0]
+    let stock_want: u8 = if q.pred_u.len() > 1 && q.pred_u[1] != 0 { 1 } else { 0 }
+    let plo = q.pred_f[0]
+    let phi = q.pred_f[1]
+    let min_rating = q.pred_f[2]
+    let cat_m = eq_i32(s.i32_cols[0], s.n, cat)
+    let price_m = range_f64(s.f64_cols[0], s.n, plo, phi)
+    let stock_m = eq_u8(s.u8_cols[0], s.n, stock_want)
+    let rating_m = ge_f64(s.f64_cols[1], s.n, min_rating)
+    mask.intersect(mask.intersect(cat_m, price_m), mask.intersect(stock_m, rating_m))
+}
+
+priv fn eval_time(s: snapshot.Snapshot, q: snapshot.Query) -> mask.Mask {
+    let window = q.pred_f[0]
+    let now = if q.pred_f.len() > 1 { q.pred_f[1] } else { s.now_day }
+    let lo = now - window
+    let hi = now + 0.000000001
+    let ts_m = range_f64(s.f64_cols[0], s.n, lo, hi)
+    let src_m = in_i32(s.i32_cols[0], s.n, q.pred_u)
+    mask.intersect(ts_m, src_m)
+}
+
+priv fn eval_tags(s: snapshot.Snapshot, q: snapshot.Query) -> mask.Mask {
+    let op = q.pred_u[0]
+    let not_dep = q.pred_u.len() > 1 && q.pred_u[1] != 0
+    let live = if not_dep {
+        mask.complement(eq_u8(s.u8_cols[0], s.n, 1))
+    } else {
+        let all = mask.empty(s.n)
+        for i in 0..s.n {
+            mask.set(mut all, i)
+        }
+        all
+    }
+    let tags_m = if op == 0 {
+        let a = q.pred_u[2].to_u64()
+        let b = q.pred_u[3].to_u64()
+        mask.intersect(tag_mask(s.tags, s.n, s.n_tags, a), tag_mask(s.tags, s.n, s.n_tags, b))
+    } else {
+        let acc = mask.empty(s.n)
+        if q.pred_u.len() > 2 {
+            for t in 2..q.pred_u.len() {
+                acc = mask.union(acc, tag_mask(s.tags, s.n, s.n_tags, q.pred_u[t].to_u64()))
+            }
+        }
+        acc
+    }
+    mask.intersect(tags_m, live)
+}
+
+priv fn eval_geo(s: snapshot.Snapshot, q: snapshot.Query) -> mask.Mask {
+    let dtype = q.pred_u[0]
+    let pii_want: u8 = if q.pred_u.len() > 1 && q.pred_u[1] != 0 { 1 } else { 0 }
+    let regions = Vec.with_capacity<i32>(if q.pred_u.len() > 2 { q.pred_u.len() - 2 } else { 0 })
+    if q.pred_u.len() > 2 {
+        for i in 2..q.pred_u.len() {
+            regions.push(q.pred_u[i])
+        }
+    }
+    let region_m = in_i32(s.i32_cols[0], s.n, regions)
+    let pii_m = eq_u8(s.u8_cols[0], s.n, pii_want)
+    let doc_m = eq_i32(s.i32_cols[1], s.n, dtype)
+    mask.intersect(mask.intersect(region_m, pii_m), doc_m)
+}
+
+pub fn evaluate(s: snapshot.Snapshot, q: snapshot.Query) -> mask.Mask {
+    match s.kind {
+        0 => eval_acl(s, q)
+        1 => eval_ecom(s, q)
+        2 => eval_time(s, q)
+        3 => eval_tags(s, q)
+        _ => eval_geo(s, q)
+    }
+}
+
+pub fn ids_equal(a: Vec<u64>, b: Vec<i32>) -> bool {
+    if a.len() != b.len() {
+        return false
+    }
+    for i in 0..a.len() {
+        if a[i] != b[i].to_u64() {
+            return false
+        }
+    }
+    true
+}
