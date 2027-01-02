@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{v13 native Blood VectorDB prototype on the v12 scenarios. p50 is the mean of 16 scenario-variant cells.}
+\label{tab:blood}
+\begin{tabular}{llrr}
+\toprule
+Scale & Method & p50 ms & min R \\
+\midrule
+$100$K/$768$ & BloodExact & 3.495 & 1.000 \\
+ & BloodQuant1Bit & 1.154 & 1.000 \\
+ & BloodAdaptive & 1.007 & 1.000 \\
+\midrule
+$100$K/$1536$ & BloodExact & 7.053 & 1.000 \\
+ & BloodQuant1Bit & 2.320 & 1.000 \\
+ & BloodAdaptive & 1.946 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}

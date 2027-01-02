@@ -1,0 +1,350 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.72in,columnsep=0.24in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{natbib}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{placeins}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist[itemize]{leftmargin=1.1em,itemsep=0.15em,topsep=0.25em}
+\setlist[enumerate]{leftmargin=1.2em,itemsep=0.15em,topsep=0.25em}
+\graphicspath{{figures/}}
+\setlength{\parskip}{0.25em}
+\setlength{\parindent}{1em}
+
+\input{tables/numbers.tex}
+
+\title{Exact Match-Set Scans versus Filtered Graphs and Production Engines:\\
+A Public-Corpus Benchmark of Predicate-Filtered ANN at $N=100{,}000$}
+\author{Ahmad Shah\\Independent Researcher}
+\date{January 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Predicate-filtered approximate nearest-neighbor (ANN) search returns the $k$ closest vectors that also satisfy a structured predicate.
+This paper reports a falsification-first experimental analysis of compiled match-set methods against FAISS, hnswlib, native Qdrant, usearch, and the Stanford ACORN FAISS fork, all measured on the same machine and the same public queries.
+Two public corpora are used at $N=100{,}000$: DBpedia entities with $1536$-d OpenAI embeddings, and the BigANN YFCC filtered CLIP slice at $D=192$.
+Every latency and recall number in the paper is generated from immutable archives by a deterministic script.
+On DBpedia, compiled ExactSIMD is the recall-holding p50 winner on \DbpediaExactWins{}/\DbpediaNRegimes{} regimes; a 1-bit scan wins the $30\%$ text-length whale at \DbpediaWhaleOneBitPfifty\,ms versus ExactSIMD \DbpediaWhaleExactPfifty\,ms and FAISS-Flat \DbpediaWhaleFlatPfifty\,ms.
+On YFCC, ExactSIMD wins \YfccExactWins{}/\YfccNRegimes{} recall-holding regimes and FAISS-IVF wins the remaining \YfccIvfWins{}.
+Unrotated 1-bit search collapses at $D=192$.
+\texttt{AdaptiveFilteredRouter} holds min Recall@10 $=$\PublicRouterMinR{} on all \PublicNRegimes{} public regimes, and also on the earlier v12 production suite, but it is not an aggregate latency oracle.
+The study is limited to single-node, single-query latency at $N=100{,}000$.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Vector databases now serve mixed queries: retrieve the nearest embeddings, but only among rows that satisfy tenant, time, geography, or tag predicates.
+Graph indexes such as HNSW~\citep{malkov2020hnsw} and IVF indexes in FAISS~\citep{johnson2021faiss} are strong on unfiltered search.
+Filters break those assumptions.
+A selective predicate can disconnect a proximity graph, and a broad predicate can make an exact scan of the matching identifiers cheaper than a long approximate walk.
+
+This lab previously measured compiled filtered-ANN kernels on synthetic vectors, GloVe with generated attributes, and production-shaped synthetic metadata.
+The remaining experimental question is whether those rankings survive \emph{real} public embeddings, \emph{real} public attributes, and \emph{real} external engines.
+We answer that question at $N=100{,}000$, $k=\VfourteenK$, $Q=\VfourteenQ$, seed $0$, on one Intel Xeon host.
+
+The contribution is empirical.
+We do not propose a new RaBitQ codec~\citep{gao2024rabitq} or a new ACORN graph~\citep{patel2024acorn}.
+We measure compiled exact and quantized scans of the match set $A$, a zero-tuning router, and widely used engines under one recall floor: a method is eligible to win a regime only if min Recall@10 $\ge 0.98$ over the query set.
+A fast miss is reported as a miss.
+
+\paragraph{Headline findings.}
+\begin{itemize}
+  \item ExactSIMD holds min Recall@10 $=1.000$ on every public regime and wins \DbpediaExactWins{}/\DbpediaNRegimes{} DBpedia regimes and \YfccExactWins{}/\YfccNRegimes{} YFCC regimes among recall-holding methods.
+  \item Unrotated 1-bit scan wins the DBpedia $30\%$ whale (\DbpediaWhaleOneBitPfifty\,ms) and fails YFCC medium/whale filters (Canon whale min Recall@10 $=\YfccCanonOneBitMinR$).
+  \item FAISS-IVF with ID-selector bitmaps wins \YfccIvfWins{} broad low-dimensional YFCC regimes when it holds recall, and drops min recall to \YfccTightIvfMinR{} on the tight Germany filter.
+  \item \texttt{AdaptiveFilteredRouter} holds min Recall@10 $=\PublicRouterMinR$ on \PublicNRegimes{}/\PublicNRegimes{} public regimes and \VtwelveRouterMinR{} on all \VtwelveNCells{} v12 cells, while remaining slower than the best static method on several aggregates.
+\end{itemize}
+
+\section{Related work}
+\label{sec:related}
+
+HNSW~\citep{malkov2020hnsw} is the default graph index in many engines.
+Filtered-DiskANN~\citep{gollapudi2023filtereddiskann} builds graphs that remain navigable under label filters.
+ACORN~\citep{patel2024acorn} densifies HNSW neighbor lists so a walk can hop across predicate-failing nodes; ACORN-1 uses $\gamma=1$ and ACORN-$\gamma$ uses a larger expansion.
+FAISS~\citep{johnson2021faiss} provides exact, IVF, and HNSW indexes with ID selectors.
+RaBitQ~\citep{gao2024rabitq} compresses vectors to randomized 1-bit codes after an orthogonal rotation, usually for unfiltered ANN.
+The lab's 1-bit scan borrows the ``cheap bits, then exact rerank'' idea.
+It does not implement RaBitQ's residual codec, IVF layout, or unbiased estimator.
+v14 additionally tests a RaBitQ-style random orthogonal rotation before taking coordinate signs.
+
+The BigANN NeurIPS 2023 competition~\citep{simhadri2024bigann} introduced a filtered-search track.
+YFCC100M~\citep{thomee2016yfcc} is the multimedia source of the YFCC imagery and metadata used by that track.
+Qdrant published a public DBpedia subset with OpenAI \texttt{text-embedding-3-large} vectors~\citep{qdrant_dbpedia100k}.
+Those three sources fix the public half of this study.
+The earlier v12 archive fixes the production-shaped half: five compound scenarios, two recall tiers, and a router that must hold recall without per-query tuning.
+
+\section{Methods under test}
+\label{sec:methods}
+
+All lab search kernels run in one C99 shared library compiled with \texttt{-O3 -march=native}.
+Filter evaluation materializes the matching-id set $A$.
+Lab methods, FAISS, hnswlib, usearch, and ACORN then receive that same set; mask rebuild is timed separately.
+Native Qdrant evaluates an equivalent payload filter itself, so its p50 includes localhost HTTP and Qdrant's filter path.
+
+\paragraph{Compiled lab methods.}
+\texttt{ExactSIMD} is an FP32 L2 scan of $A$ plus top-$k$ and is the ground-truth method.
+\texttt{UpfrontQuantExactSIMD} (1-bit) popcount-scans sign codes of $A$ and FP32-reranks a shortlist of length $R$.
+\texttt{UpfrontSQ4FastScan} scores 4-bit codes with an AVX2 shuffle kernel, then reranks.
+\texttt{MaskSwitchedIVF} stores vectors in cluster order and scores the match set with a density switch between dense FastScan and sparse nibble gathers.
+v14 sets the IVF yield budget to the full match set so correlated filters keep recall.
+\texttt{AdaptiveFilteredRouter} dispatches from $(D,k,|A|,$ target recall$)$ with no online tuning: ExactSIMD on small $|A|$, SQ4 FastScan when $D<256$ and the recall target is at least $0.98$, otherwise the frozen high-dimensional 1-bit path with a recall-safe rerank floor.
+
+\paragraph{External engines.}
+FAISS~\FaissVersion{} is run as \texttt{IndexFlatL2}, \texttt{IndexIVFFlat} (\texttt{nprobe} $32$ and $64$), and \texttt{IndexHNSWFlat} (\texttt{efSearch}$=128$), all with \texttt{IDSelectorBitmap}.
+hnswlib $0.8.0$ uses the public Python \texttt{knn\_query(..., filter=)} callback.
+Native \QdrantVersion{} stores the real attributes as payload.
+usearch~\UsearchVersion{} has no native predicate in the Python \texttt{search()} API used here, so v14 over-fetches and keeps matches.
+ACORN is the compiled Stanford FAISS fork: ACORN-1 and ACORN-$\gamma$ with $\gamma=12$, both at \texttt{efSearch}$=64$.
+
+\section{Experimental setup}
+\label{sec:setup}
+
+\paragraph{Dataset A: DBpedia + OpenAI 1536-d.}
+Source: Qdrant DBpedia $100$K embeddings~\citep{qdrant_dbpedia100k}.
+$N=100{,}000$, $D=1536$.
+Attributes are deterministic extracts of the real \texttt{\_id}/\texttt{title}/\texttt{text} fields: keyword tags, text length, and title first letter.
+Queries are a deterministic sample of corpus vectors; the query id is removed from its own match set.
+The Hugging Face card does not declare a license field; DBpedia text is CC-BY-SA 3.0 and the OpenAI vectors follow OpenAI terms.
+SHA-256 digests of the three parquet shards are recorded in the v14 dataset manifest.
+
+\paragraph{Dataset B: BigANN YFCC-100K filtered.}
+Source: public BigANN YFCC files~\citep{bigann_yfcc_filtered,simhadri2024bigann,thomee2016yfcc}.
+The first $100{,}000$ vectors of the public $1$M CLIP \texttt{uint8} slice are promoted to FP32, $D=192$.
+Metadata fields are year, month, camera, and country.
+Queries are official BigANN public query vectors.
+License: CC BY 4.0.
+
+\paragraph{Regimes and metrics.}
+Each corpus has tight ($\approx 0.1$--$1\%$), medium ($\approx 2$--$10\%$), and whale ($\approx 20$--$40\%$) predicates, including equality, multi-label AND, compound range+category, and skewed whale classes.
+DBpedia contributes \DbpediaNRegimes{} regimes; YFCC contributes \YfccNRegimes{}.
+Table captions map the short IDs used in the result tables back to the archive regime names.
+Ground truth is exact FP32 search over $A$.
+We report min and mean Recall@10, ANN p50/p95/p99, and filter p50.
+The recall-holding winner of a regime is the eligible method with the lowest p50.
+Eligibility requires min Recall@10 $\ge 0.98$ over the $Q=\VfourteenQ$ queries.
+Mean recall alone is not enough: a method that is perfect on 15 queries and empty on one query is a miss.
+v14 wall time is \VfourteenWall\,s.
+Peak RSS is \DbpediaPeakRss\,MB on DBpedia and \YfccPeakRss\,MB on YFCC.
+SHA-256 digests of every downloaded shard are stored in the v14 dataset manifest.
+
+\paragraph{Timing protocol.}
+Each query is timed as a single-thread search.
+Filter mask rebuild is reported separately for every in-process engine.
+The router pays dispatch plus the chosen primitive.
+We do not report multi-thread QPS.
+Build times are wall-clock seconds on the same host and are not included in query p50.
+
+\paragraph{Hardware.}
+Intel Xeon with AVX2, AVX-512, FMA, and POPCNT.
+C99 runtime ISA flags include the AVX2 FastScan path.
+FAISS IVF \texttt{nprobe}$=64$ reuses the \texttt{nprobe}$=32$ index, so its logged build time is $0$.
+
+\section{DBpedia results}
+\label{sec:dbpedia}
+
+Figure~\ref{fig:dbpedia} and Tables~\ref{tab:dbpedia}--\ref{tab:dbpedia-ext} summarize DBpedia.
+Lab methods hold min Recall@10 $=1.000$ on every regime.
+ExactSIMD is the recall-holding p50 winner on \DbpediaExactWins{} of \DbpediaNRegimes{} regimes.
+The exception is the $30.1\%$ text-length whale: 1-bit scan takes \DbpediaWhaleOneBitPfifty\,ms, ExactSIMD \DbpediaWhaleExactPfifty\,ms, and FAISS-Flat \DbpediaWhaleFlatPfifty\,ms.
+The router follows the 1-bit path on that whale (Table~\ref{tab:dbpedia}).
+
+FAISS-Flat holds recall and is slower than compiled ExactSIMD on every DBpedia regime.
+FAISS IVF and HNSW at the primary settings miss the $0.98$ floor on every DBpedia regime in Table~\ref{tab:dbpedia-ext}.
+A retune to \texttt{efSearch}$=512$ and \texttt{nprobe}$=128$ still leaves tight and medium min recall below $0.98$ (Table~\ref{tab:retune}); only the whale recovers min recall $1.000$.
+Those faster FAISS points are therefore recall failures, not wins.
+
+hnswlib holds high recall on most DBpedia cells and is latency-bound by the per-node Python predicate.
+That measurement is of the public Python API, not of a C++ bitset callback.
+On tight filters the Python callback costs tens to hundreds of milliseconds; on the whale it remains recall-holding and still slower than 1-bit (Table~\ref{tab:dbpedia}).
+
+Qdrant holds min recall $1.000$ on the three tight DBpedia cells and drops on medium and whale cells (min recall $0.200$, $0.500$, and $0.800$).
+ACORN-1 and ACORN-$\gamma$ miss $0.98$ on every DBpedia cell at the logged \texttt{efSearch}.
+ACORN-1 min recall falls to $0.000$ on the whale.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig1_dbpedia_pareto.pdf}
+  \caption{DBpedia $100\mathrm{K}\times 1536$. Each point is one method on one regime. The dashed line is the $0.98$ min-recall floor. Tight and medium panels use a log latency axis; the whale panel is linear. Points below the line are recall failures even when they are fast.}
+  \label{fig:dbpedia}
+\end{figure*}
+
+\input{tables/tab_dbpedia.tex}
+
+\section{YFCC results and the low-dimensional crossover}
+\label{sec:yfcc}
+
+Figure~\ref{fig:yfcc} and Tables~\ref{tab:yfcc}--\ref{tab:yfcc-ext} summarize YFCC at $D=192$.
+ExactSIMD again holds min Recall@10 $=1.000$ and wins the three tight cells; the Germany filter costs \YfccDeExactPfifty\,ms.
+Unrotated 1-bit search holds recall on the tight cells and then collapses: SONY medium min recall $\YfccSonyOneBitMinR$, Canon whale min recall $\YfccCanonOneBitMinR$.
+That matches the lab's earlier low-$D$ result that 1-bit signs need either a stronger code or a much larger rerank.
+
+FAISS-IVF wins \YfccIvfWins{} recall-holding regimes: SONY medium and February medium at \texttt{nprobe}$=64$, and the $2004$--$2008$ year whale at \texttt{nprobe}$=32$ (\YfccYearIvfPfifty\,ms versus ExactSIMD \YfccYearExactPfifty\,ms).
+On tight YFCC filters the same IVF settings drop min recall, including \YfccTightIvfMinR{} on Germany.
+The Canon whale is a useful counter-example: IVF is faster than ExactSIMD but misses the $0.98$ floor, so ExactSIMD remains the recall-holding winner (Table~\ref{tab:yfcc}).
+
+The router holds min recall $1.000$ on every YFCC regime by switching to SQ4 FastScan when $D<256$ and the match set is not tiny.
+That choice is recall-safe and is not always latency-optimal: on the two whale cells the router tracks FastScan while ExactSIMD stays cheaper (Table~\ref{tab:yfcc}).
+
+Qdrant holds $1.000$ on several YFCC equality and AND cells and drops to min recall $0.300$ on the year-range whale.
+ACORN-$\gamma$ holds min recall $1.000$ on the two medium camera/month cells and misses the floor elsewhere.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig2_yfcc_pareto.pdf}
+  \caption{YFCC $100\mathrm{K}\times 192$. ExactSIMD occupies the high-recall, low-latency corner on tight filters. Unrotated 1-bit points fall well below the $0.98$ line on medium and whale regimes. FAISS-IVF points that stay above the line are the broad low-$D$ winners.}
+  \label{fig:yfcc}
+\end{figure*}
+
+\input{tables/tab_yfcc.tex}
+
+\section{RaBitQ-style rotation ablation}
+\label{sec:rotation}
+
+Figure~\ref{fig:rotation} and Table~\ref{tab:rotation} sweep rerank budget $R$ for plain 1-bit signs and for signs taken after a random orthogonal rotation (seed $0$).
+On DBpedia $D=1536$, rotation does not reduce the rerank needed for min recall $0.98$ or $1.000$: both plain and rotated scans need $R=\DbpediaPlainRninetyeight$.
+On YFCC $D=192$, rotation is decisive.
+Plain 1-bit never reaches min recall $0.98$ even at $R=4000$ (best min recall $\YfccPlainRfourkMinR$).
+Rotated 1-bit reaches min recall $\YfccRotRfourkMinR$ at $R=\YfccRotRninetyeight$.
+Rotation helps low-dimensional 1-bit search.
+It does not replace a large rerank budget, and the v14 head-to-head tables keep the unrotated 1-bit kernel that the router actually dispatched on DBpedia.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig3_rotation_ablation.pdf}
+  \caption{Plain versus rotated 1-bit Recall@10 against rerank budget $R$. Solid lines are min recall; dashed lines are mean recall. The dotted horizontal line is $0.98$.}
+  \label{fig:rotation}
+\end{figure*}
+
+\input{tables/tab_rotation.tex}
+
+\section{Router stability, v12 production scenarios, and a Blood prototype}
+\label{sec:router}
+
+Figure~\ref{fig:router} places the public-corpus router next to the earlier v12 production suite.
+v12 used synthetic vectors with production-shaped predicates at $D\in\{768,1536\}$ and $N\in\{100{,}000,200{,}000\}$, wall time \VtwelveWall\,s.
+Table~\ref{tab:vtwelve} reports the $R\ge 0.98$ aggregates.
+The router holds min Recall@10 $=\VtwelveRouterMinR$ on all \VtwelveNCells{} cells.
+It does not beat every static method on aggregate p50: 1-bit is faster at $100$K/$D=768$ (\VtwelveSevenSixEightOneBitPfifty{} vs.\ \VtwelveSevenSixEightRouterPfifty\,ms) and at $200$K/$D=768$ (\VtwelveTwoHundredKOneBitPfifty{} vs.\ \VtwelveTwoHundredKRouterPfifty\,ms), and BudgetQuantHNSW is faster at $100$K/$D=1536$ (\VtwelveFifteenThirtySixBudgetPfifty{} vs.\ \VtwelveFifteenThirtySixRouterPfifty\,ms).
+BudgetQuantHNSW drops to min recall \VtwelveTwoHundredKBudgetMinR{} at $200$K.
+Mean filter p50 is \VtwelveSevenSixEightFilterPfifty\,ms at $100$K/$D=768$, \VtwelveFifteenThirtySixFilterPfifty\,ms at $100$K/$D=1536$, and \VtwelveTwoHundredKFilterPfifty\,ms at $200$K/$D=768$.
+
+On the \PublicNRegimes{} public regimes the same router again holds min Recall@10 $=\PublicRouterMinR$.
+On DBpedia it tracks ExactSIMD on tight and medium filters and 1-bit on the whale.
+On YFCC medium and whale filters it tracks SQ4, which keeps recall after unrotated 1-bit fails.
+
+v13 reimplemented a native Blood-language VectorDB prototype on the v12 scenarios.
+BloodAdaptive holds min Recall@10 $=\VthirteenAdaptiveMinRseven$ at $D=768$ and $\VthirteenAdaptiveMinRfifteen$ at $D=1536$, with mean p50 \VthirteenAdaptivePfiftySeven\,ms and \VthirteenAdaptivePfiftyFifteen\,ms (Table~\ref{tab:blood}).
+Those prototype latencies sit above the compiled C99 router on the same scenarios.
+The Blood archive is a correctness and feasibility note, not a claim that the prototype is competitive with the C99 kernels.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig4_router_stability.pdf}
+  \caption{Left: v12 aggregate ANN p50 at $R\ge 0.98$. BudgetQuantHNSW is fastest at $200$K/$D=768$ and misses the recall floor. Right: v14 public-regime p50 for ExactSIMD and the router. Every router point has min Recall@10 $=1.000$. On YFCC whales the recall-safe SQ4 route is slower than ExactSIMD.}
+  \label{fig:router}
+\end{figure*}
+
+\input{tables/tab_v12.tex}
+\input{tables/tab_faiss_retune.tex}
+\input{tables/tab_builds.tex}
+\input{tables/tab_v13.tex}
+
+\section{Discussion}
+\label{sec:discussion}
+
+At $N=100{,}000$, scanning the match set is often the recall-holding latency winner.
+That outcome is strongest on tight filters, where $|A|$ is a few hundred identifiers and graph walks pay for failed predicate tests.
+It remains true on several medium filters.
+The high-dimensional whale is the regime where 1-bit compression pays for itself: DBpedia $D=1536$ makes FP32 bandwidth expensive, and $R=4000$ is enough for min recall $1.000$.
+The low-dimensional whale is the opposite: YFCC $D=192$ makes ExactSIMD cheap, unrotated 1-bit inaccurate, and IVF competitive when the probed lists still cover the true neighbors.
+
+External engines are not uniformly slower.
+They are often faster when the recall floor is ignored.
+The FAISS retune shows that raising \texttt{efSearch} or \texttt{nprobe} does not automatically repair tight DBpedia filters.
+Qdrant numbers answer a different question from the in-process engines: they include a localhost server hop and native payload evaluation.
+hnswlib numbers answer the Python-callback question, not the C++ bitset question.
+
+\paragraph{Threats to validity.}
+Internal validity rests on one host, one seed, and $Q=16$ public queries.
+A different query sample could change a close p50 ranking, which is why the paper uses min recall rather than mean recall as the eligibility test.
+External validity is limited to the two public corpora and the logged engine versions.
+FAISS 1.16.1, Qdrant 1.21.0, and ACORN at \texttt{efSearch}$=64$ are snapshots, not the last possible tune of those systems.
+The FAISS retune is included precisely because a reviewer should ask whether a larger \texttt{efSearch} repairs the misses; on DBpedia tight and medium filters it does not.
+Construct validity of the 1-bit comparison is limited to unrotated signs in the head-to-head tables; the rotation ablation is the separate test of the RaBitQ-style transform.
+
+\section{Limitations}
+\label{sec:limitations}
+
+The public study is single-node, single-query latency at $N=100{,}000$.
+It does not measure $N=10^6$--$10^7$ scaling, multi-thread QPS, or NUMA effects.
+hnswlib is measured through the Python filter callback.
+A C++ bitset callback could change that engine's latency without changing the recall protocol.
+Qdrant p50 is not comparable as a pure ANN-kernel time.
+ACORN is measured at one \texttt{efSearch}; a fuller ACORN sweep is future work.
+v12 and v13 use synthetic vectors with production-shaped metadata; they support the router-stability claim and do not replace the public-corpus results.
+DBpedia attributes are deterministic extracts of public text fields, not an official Qdrant filter schema.
+The 1-bit kernel in the head-to-head tables is unrotated; the rotation ablation is reported separately.
+
+\section{Reproducibility and AI assistance disclosure}
+\label{sec:repro}
+
+\paragraph{Artifacts.}
+Immutable archives:
+\texttt{benchmarks/runs/v14\_public\_external\_20270102/},
+\texttt{benchmarks/runs/v12\_20270102/},
+and \texttt{benchmarks/runs/v13\_blood\_vdb\_20270102/}.
+Working notes: \texttt{docs/paper\_v14.md}.
+Tables, macros, and figures in this PDF are generated by \texttt{scripts/generate\_paper\_assets.py}, which reads only those archives.
+The generator asserts the headline win counts before writing files.
+Rebuild with \texttt{make -C paper}.
+
+\paragraph{What CI does and does not do.}
+Repository CI runs \texttt{ruff} and \texttt{pytest} offline.
+Unit tests never download the public corpora and never require FAISS, Qdrant, ACORN, or LaTeX.
+Re-running the live v14 benchmark requires the optional dataset fetch, FAISS/hnswlib/usearch, and optionally the Qdrant musl binary and compiled ACORN CLI.
+
+\paragraph{AI assistance.}
+The author used AI coding assistants to help draft prose, generate the deterministic asset script, and compile the PDF.
+All reported measurements were taken from the immutable archives listed above.
+No number in a table or figure was typed by hand.
+The author reviewed the claims against those archives and remains responsible for the scientific content.
+This disclosure is intended to satisfy arXiv, VLDB EA\&B, TMLR, and Agents4Science/OpenReview expectations that AI assistance be stated plainly.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+On two public $100$K filtered-ANN corpora, the recall-holding latency winner is usually an exact compiled scan of the matching identifiers.
+A 1-bit scan wins one high-dimensional whale and fails low-dimensional YFCC unless a rotation and a large rerank are used.
+FAISS-IVF wins three broad low-dimensional YFCC regimes and misses tight filters at the logged \texttt{nprobe}.
+ACORN compiled and ran; it did not take the recall-constrained crown on this suite.
+The router is recall-stable across v12 production cells and all \PublicNRegimes{} public regimes, and it is not a latency oracle.
+Scale beyond $100$K, multi-thread QPS, and C++ hnswlib bitset callbacks remain open measurements.
+
+\FloatBarrier
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\FloatBarrier
+\section{Full v14 extracts}
+\label{app:full}
+
+\input{tables/tab_appendix_dbpedia.tex}
+\input{tables/tab_appendix_yfcc.tex}
+
+\end{document}
