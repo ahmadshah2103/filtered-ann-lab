@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{v12 production-scenario aggregates at recall tier $R\ge 0.98$. p50 is the mean of per-cell ANN p50 values.}
+\label{tab:vtwelve}
+\begin{tabular}{llrr}
+\toprule
+Scale & Method & p50 ms & min R \\
+\midrule
+$100$K/$768$ & ExactSIMD & 1.396 & 1.000 \\
+ & 1-bit & 0.817 & 1.000 \\
+ & BudgetHNSW & 0.955 & 1.000 \\
+ & Router & 0.896 & 1.000 \\
+\midrule
+$100$K/$1536$ & ExactSIMD & 3.013 & 1.000 \\
+ & 1-bit & 1.119 & 1.000 \\
+ & BudgetHNSW & 1.052 & 1.000 \\
+ & Router & 1.322 & 1.000 \\
+\midrule
+$200$K/$768$ & ExactSIMD & 7.810 & 1.000 \\
+ & 1-bit & 1.759 & 1.000 \\
+ & BudgetHNSW & 1.242 & \textit{0.600} \\
+ & Router & 1.911 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}

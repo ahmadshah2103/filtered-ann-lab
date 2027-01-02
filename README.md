@@ -77,6 +77,8 @@ filtered-ann-v14 --queries 16 --output benchmarks/latest_report.md
 
 The v14 archive lives under `benchmarks/runs/v14_public_external_20270102/`. Paper: [`docs/paper_v14.md`](docs/paper_v14.md). Lay terminology: [`docs/terminology_guide.md`](docs/terminology_guide.md).
 
+The compiled LaTeX draft is [`paper/main.pdf`](paper/main.pdf). Rebuild tables, figures, and the PDF with `make -C paper`. Every number is generated from the immutable v12/v13/v14 archives by `scripts/generate_paper_assets.py`.
+
 v11 remains `filtered-ann-v11`.
 
 ## Measured v14 results

@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{RaBitQ-style orthogonal rotation before 1-bit signs. Each cell is mean/min Recall@10 over the public query set.}
+\label{tab:rotation}
+\begin{tabular}{lcccc}
+\toprule
+$R$ & \multicolumn{2}{c}{DBpedia $D=1536$} & \multicolumn{2}{c}{YFCC $D=192$} \\
+ & plain & rotated & plain & rotated \\
+\midrule
+40 & 0.887/0.700 & 0.931/0.700 & 0.006/0.000 & 0.319/0.000 \\
+100 & 0.975/0.900 & 0.969/0.800 & 0.019/0.000 & 0.419/0.100 \\
+400 & 1.000/1.000 & 1.000/1.000 & 0.056/0.000 & 0.688/0.300 \\
+1000 & 1.000/1.000 & 1.000/1.000 & 0.150/0.000 & 0.794/0.400 \\
+4000 & 1.000/1.000 & 1.000/1.000 & 0.581/0.400 & 1.000/1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}

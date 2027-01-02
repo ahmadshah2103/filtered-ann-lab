@@ -1,0 +1,39 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{v14 archive extract for dbpedia-openai3-large-1536-100k (lab methods). Each cell is min Recall@10 / p50 ms.}
+\label{tab:app-dbpedia-lab}
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+ID & ExactSIMD & 1-bit & SQ4 & MaskIVF & Router & usearch \\
+\midrule
+D-and & 1.000/0.156 & 1.000/0.182 & 1.000/0.529 & 1.000/1.046 & 1.000/0.167 & 0.900/74.054 \\
+D-cmp & 1.000/0.061 & 1.000/0.069 & 1.000/0.286 & 1.000/0.670 & 1.000/0.068 & 0.900/116.378 \\
+D-genus & 1.000/0.261 & 1.000/0.293 & 1.000/0.819 & 1.000/0.605 & 1.000/0.277 & 0.700/107.269 \\
+D-born & 1.000/1.066 & 1.000/1.122 & 1.000/2.725 & 1.000/2.215 & 1.000/1.159 & 0.800/6.574 \\
+D-band & 1.000/1.079 & 1.000/1.234 & 1.000/2.927 & 1.000/2.456 & 1.000/1.284 & 0.800/16.371 \\
+D-whale & 1.000/10.775 & 1.000/3.418 & 1.000/18.624 & 1.000/6.372 & 1.000/3.684 & 1.000/3.878 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\small
+\caption{v14 archive extract for dbpedia-openai3-large-1536-100k (ext methods). Each cell is min Recall@10 / p50 ms.}
+\label{tab:app-dbpedia-ext}
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ID & FAISS-Flat & FAISS-IVF64 & FAISS-HNSW & Qdrant & ACORN-1 & ACORN-$\gamma$ & hnswlib & FAISS-IVF32 \\
+\midrule
+D-and & 1.000/0.465 & 0.100/0.387 & 0.000/2.042 & 1.000/2.237 & 0.800/4.874 & 0.700/0.909 & 1.000/112.769 & 0.000/0.250 \\
+D-cmp & 1.000/0.336 & 0.500/0.235 & 0.100/1.877 & 1.000/1.821 & 0.700/7.965 & 0.000/0.610 & 1.000/154.038 & 0.300/0.277 \\
+D-genus & 1.000/0.604 & 0.000/0.209 & 0.000/1.751 & 1.000/2.166 & 0.800/3.388 & 0.600/15.555 & 1.000/97.577 & 0.000/0.197 \\
+D-born & 1.000/1.614 & 0.000/0.478 & 0.000/1.856 & 0.500/3.018 & 0.700/14.051 & 0.500/11.933 & 1.000/25.823 & 0.000/0.464 \\
+D-band & 1.000/1.669 & 0.200/0.519 & 0.200/1.665 & 0.200/2.625 & 0.500/11.903 & 0.100/3.152 & 0.800/38.578 & 0.200/0.416 \\
+D-whale & 1.000/21.467 & 0.900/4.021 & 0.900/1.735 & 0.800/3.193 & 0.000/11.869 & 0.900/11.910 & 1.000/5.165 & 0.900/2.789 \\
+\bottomrule
+\end{tabular}
+\end{table*}

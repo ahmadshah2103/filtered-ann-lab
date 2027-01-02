@@ -19,3 +19,10 @@ data/
 blood_vdb/.blood/
 blood_vdb/blood_vdb
 *.bvdb
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/preview/

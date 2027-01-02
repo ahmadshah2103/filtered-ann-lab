@@ -1,0 +1,41 @@
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{DBpedia $100\mathrm{K}\times 1536$ compiled lab methods. IDs: D-genus $=$ \texttt{tag\_genus\_tight}, D-and $=$ \texttt{and\_tight\_american\_school}, D-cmp $=$ \texttt{compound\_range\_category\_medium}, D-band $=$ \texttt{tag\_band\_medium}, D-born $=$ \texttt{and\_medium\_born\_american}, D-whale $=$ \texttt{text\_len\_whale}. p50 is ANN latency in milliseconds; minR is min Recall@10 over $Q=16$ queries. Bold p50 marks the recall-holding winner among \emph{all} methods (min Recall@10 $\ge 0.98$). Italic minR marks a miss of that floor.}
+\label{tab:dbpedia}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{llrrrrrrrrrrr}
+\toprule
+ID & Band & sel. & \multicolumn{2}{c}{ExactSIMD} & \multicolumn{2}{c}{1-bit} & \multicolumn{2}{c}{SQ4} & \multicolumn{2}{c}{MaskIVF} & \multicolumn{2}{c}{Router} \\
+ &  &  & p50 & minR & p50 & minR & p50 & minR & p50 & minR & p50 & minR \\
+\midrule
+D-and & tight & 0.0054 & \textbf{0.156} & 1.000 & 0.182 & 1.000 & 0.529 & 1.000 & 1.046 & 1.000 & 0.167 & 1.000 \\
+D-cmp & tight & 0.0026 & \textbf{0.061} & 1.000 & 0.069 & 1.000 & 0.286 & 1.000 & 0.670 & 1.000 & 0.068 & 1.000 \\
+D-genus & tight & 0.0095 & \textbf{0.261} & 1.000 & 0.293 & 1.000 & 0.819 & 1.000 & 0.605 & 1.000 & 0.277 & 1.000 \\
+D-born & medium & 0.0395 & \textbf{1.066} & 1.000 & 1.122 & 1.000 & 2.725 & 1.000 & 2.215 & 1.000 & 1.159 & 1.000 \\
+D-band & medium & 0.0433 & \textbf{1.079} & 1.000 & 1.234 & 1.000 & 2.927 & 1.000 & 2.456 & 1.000 & 1.284 & 1.000 \\
+D-whale & whale & 0.3012 & 10.775 & 1.000 & \textbf{3.418} & 1.000 & 18.624 & 1.000 & 6.372 & 1.000 & 3.684 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{DBpedia external engines on the same queries as Table~\ref{tab:dbpedia}. Qdrant p50 includes localhost HTTP and payload filters. hnswlib uses the Python filter callback. Italic minR misses the $0.98$ floor.}
+\label{tab:dbpedia-ext}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{llrrrrrrrrrrrrrrr}
+\toprule
+ID & Band & sel. & \multicolumn{2}{c}{FAISS-Flat} & \multicolumn{2}{c}{FAISS-IVF64} & \multicolumn{2}{c}{FAISS-HNSW} & \multicolumn{2}{c}{Qdrant} & \multicolumn{2}{c}{ACORN-1} & \multicolumn{2}{c}{ACORN-$\gamma$} & \multicolumn{2}{c}{hnswlib} \\
+ &  &  & p50 & minR & p50 & minR & p50 & minR & p50 & minR & p50 & minR & p50 & minR & p50 & minR \\
+\midrule
+D-and & tight & 0.0054 & 0.465 & 1.000 & 0.387 & \textit{0.100} & 2.042 & \textit{0.000} & 2.237 & 1.000 & 4.874 & \textit{0.800} & 0.909 & \textit{0.700} & 112.769 & 1.000 \\
+D-cmp & tight & 0.0026 & 0.336 & 1.000 & 0.235 & \textit{0.500} & 1.877 & \textit{0.100} & 1.821 & 1.000 & 7.965 & \textit{0.700} & 0.610 & \textit{0.000} & 154.038 & 1.000 \\
+D-genus & tight & 0.0095 & 0.604 & 1.000 & 0.209 & \textit{0.000} & 1.751 & \textit{0.000} & 2.166 & 1.000 & 3.388 & \textit{0.800} & 15.555 & \textit{0.600} & 97.577 & 1.000 \\
+D-born & medium & 0.0395 & 1.614 & 1.000 & 0.478 & \textit{0.000} & 1.856 & \textit{0.000} & 3.018 & \textit{0.500} & 14.051 & \textit{0.700} & 11.933 & \textit{0.500} & 25.823 & 1.000 \\
+D-band & medium & 0.0433 & 1.669 & 1.000 & 0.519 & \textit{0.200} & 1.665 & \textit{0.200} & 2.625 & \textit{0.200} & 11.903 & \textit{0.500} & 3.152 & \textit{0.100} & 38.578 & \textit{0.800} \\
+D-whale & whale & 0.3012 & 21.467 & 1.000 & 4.021 & \textit{0.900} & 1.735 & \textit{0.900} & 3.193 & \textit{0.800} & 11.869 & \textit{0.000} & 11.910 & \textit{0.900} & 5.165 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -1,0 +1,115 @@
+{
+  "dbpedia_wins": {
+    "ExactSIMD": 5,
+    "UpfrontQuantExactSIMD": 1
+  },
+  "yfcc_wins": {
+    "ExactSIMD": 5,
+    "FAISS-IVF-IDSelector-nprobe64": 2,
+    "FAISS-IVF-IDSelector-nprobe32": 1
+  },
+  "dbpedia_winners": [
+    {
+      "regime": "and_tight_american_school",
+      "band": "tight",
+      "winner": "ExactSIMD",
+      "p50_ms": 0.155545,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "compound_range_category_medium",
+      "band": "tight",
+      "winner": "ExactSIMD",
+      "p50_ms": 0.061461,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "tag_genus_tight",
+      "band": "tight",
+      "winner": "ExactSIMD",
+      "p50_ms": 0.261339,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "and_medium_born_american",
+      "band": "medium",
+      "winner": "ExactSIMD",
+      "p50_ms": 1.065756,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "tag_band_medium",
+      "band": "medium",
+      "winner": "ExactSIMD",
+      "p50_ms": 1.078639,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "text_len_whale",
+      "band": "whale",
+      "winner": "UpfrontQuantExactSIMD",
+      "p50_ms": 3.41793,
+      "min_recall": 1.0
+    }
+  ],
+  "yfcc_winners": [
+    {
+      "regime": "and_US_SONY_tight",
+      "band": "tight",
+      "winner": "ExactSIMD",
+      "p50_ms": 0.021979,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "country_DE_tight",
+      "band": "tight",
+      "winner": "ExactSIMD",
+      "p50_ms": 0.026134,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "year_2007_2007_camera_SONY_medium",
+      "band": "tight",
+      "winner": "ExactSIMD",
+      "p50_ms": 0.027551,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "and_US_Canon_medium",
+      "band": "medium",
+      "winner": "ExactSIMD",
+      "p50_ms": 0.104003,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "camera_SONY_medium",
+      "band": "medium",
+      "winner": "FAISS-IVF-IDSelector-nprobe64",
+      "p50_ms": 0.322578,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "month_February_medium",
+      "band": "medium",
+      "winner": "FAISS-IVF-IDSelector-nprobe64",
+      "p50_ms": 0.286953,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "camera_Canon_whale",
+      "band": "whale",
+      "winner": "ExactSIMD",
+      "p50_ms": 1.307817,
+      "min_recall": 1.0
+    },
+    {
+      "regime": "year_2004_2008_whale",
+      "band": "whale",
+      "winner": "FAISS-IVF-IDSelector-nprobe32",
+      "p50_ms": 0.547293,
+      "min_recall": 1.0
+    }
+  ],
+  "public_router_min": 1.0,
+  "v12_router_min": 1.0
+}

@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{Index build wall time in seconds on the v14 host.}
+\label{tab:builds}
+\begin{tabular}{lrr}
+\toprule
+Index & DBpedia & YFCC \\
+\midrule
+Lab 1-bit sidecar & 1.40 & 0.15 \\
+Lab IVF & 10.05 & 1.31 \\
+FAISS-Flat & 0.39 & 0.05 \\
+FAISS-IVF & 10.00 & 1.84 \\
+FAISS-HNSW & 32.44 & 4.57 \\
+hnswlib & 32.41 & 4.39 \\
+usearch & 26.74 & 4.65 \\
+Qdrant native & 97.08 & 6.47 \\
+ACORN-1 & 15.56 & 3.57 \\
+ACORN-$\gamma$ & 190.91 & 22.91 \\
+\bottomrule
+\end{tabular}
+\end{table}
